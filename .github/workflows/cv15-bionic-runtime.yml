@@ -37,9 +37,9 @@ jobs:
           done
           sudo apt-get update -qq
           sudo apt-get install -y -qq e2fsprogs erofs-utils strace
-          docker pull --platform linux/arm64 redroid/redroid:12.0.0_64only-latest
-          docker image inspect --format '{{json .RepoDigests}} {{.Architecture}} {{.Id}}' redroid/redroid:12.0.0_64only-latest | tee receipt/android-image.txt
-          cid="$(docker create --platform linux/arm64 redroid/redroid:12.0.0_64only-latest)"
+          docker pull --platform linux/arm64 redroid/redroid@sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6ed7c41b0e64e2
+          docker image inspect --format '{{json .RepoDigests}} {{.Architecture}} {{.Id}}' redroid/redroid@sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6ed7c41b0e64e2 | tee receipt/android-image.txt
+          cid="$(docker create --platform linux/arm64 redroid/redroid@sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6ed7c41b0e64e2)"
           trap 'docker rm "$cid" >/dev/null 2>&1 || true' EXIT
           docker export "$cid" | sudo tar -xpf - -C android-root
           docker rm "$cid"
@@ -99,9 +99,9 @@ jobs:
           mount -t proc proc "$R/proc"
           trap 'umount "$R/proc"' EXIT
           ip -brief link | tee "$W/receipt/net.txt"
-          test "$(ls /sys/class/net | wc -l)" -eq 1
-          test "$(ls /sys/class/net)" = lo
-          test -z "$(ip route show)"
+          ip -j link show | python3 -c 'import json,sys; links=json.load(sys.stdin); assert len(links)==1 and links[0]["ifname"]=="lo" and "UP" not in links[0]["flags"], links'
+          test -z "$(ip -4 route show table all)"
+          test -z "$(ip -6 route show table all)"
           # No sockets required by the in-process bridge. Neither Android init nor ADB is launched.
           export ANDROID_ROOT=/system ANDROID_DATA=/data ANDROID_RUNTIME_ROOT=/apex/com.android.runtime ANDROID_TZDATA_ROOT=/apex/com.android.tzdata
           export LD_LIBRARY_PATH=/bf/bin:/apex/com.android.runtime/lib64/bionic:/system/lib64
@@ -142,3 +142,9 @@ jobs:
           path: receipt/
           if-no-files-found: error
           retention-days: 90
+      - name: Gate actual probe outcome (not JSON or gameplay proof)
+        if: always()
+        run: |
+          set -euo pipefail
+          grep -qx 'loader_exit=0' receipt/runtime-status.txt
+          grep -qx 'probe_exit=0' receipt/runtime-status.txt
