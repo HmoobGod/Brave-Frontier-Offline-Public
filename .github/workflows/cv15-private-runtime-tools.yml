@@ -44,7 +44,7 @@ jobs:
           echo 'ce14b6e01f1ad31edb1188ca8711cff55342e4c33434df0d3d3e6472de39d933  kit/apex/com.android.runtime/bin/linker64' | sha256sum -c -
           echo 'd2b993bd513436a26a298a0876ec8f81ce9996073884568bc37a069fbfd779f6  kit/apex/com.android.runtime/lib64/bionic/libc.so' | sha256sum -c -
           # Retain actual published OS/APEX notices, and fail if absent.
-          find "$R/system/etc" apex-extract -type f \( -iname 'NOTICE*' -o -iname 'LICENSE*' \) -print > notice-files.txt
+          sudo find "$R/system/etc" apex-extract -type f \( -iname 'NOTICE*' -o -iname 'LICENSE*' \) -print > notice-files.txt
           test -s notice-files.txt
           while IFS= read -r file; do
             dest="kit/notices/${file#"$PWD/"}"
@@ -64,10 +64,10 @@ jobs:
           test -n "$deb"
           dpkg-deb -x "$deb" extracted
           install -m 755 extracted/usr/bin/qemu-aarch64-static ../kit/qemu-aarch64-static
-          cp extracted/usr/share/doc/qemu-user-static/copyright ../kit/notices/qemu-copyright
+          cp -L extracted/usr/share/doc/qemu-user-static/copyright ../kit/notices/qemu-copyright
           dpkg-deb -f "$deb" > ../kit/notices/qemu-package.txt
           sha256sum "$deb" >> ../kit/notices/qemu-package.txt
-          apt-cache show qemu-user-static | head -45 > ../kit/notices/qemu-index.txt
+          apt-cache show qemu-user-static | sed -n '1,45p' > ../kit/notices/qemu-index.txt
           ../kit/qemu-aarch64-static --version > ../kit/notices/qemu-version.txt
           # Exact distribution source, including packaging and patches, accompanies the binary.
           sudo sed -i '/^Types: deb$/s/$/ deb-src/' /etc/apt/sources.list.d/ubuntu.sources
