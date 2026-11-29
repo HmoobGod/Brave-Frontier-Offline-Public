@@ -53,8 +53,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/bf-cmake"
           "$RUNNER_TEMP/bf-cmake/bin/pip" install 'cmake==4.0.3'
           echo "$RUNNER_TEMP/bf-cmake/bin" >> "$GITHUB_PATH"
-          rustup toolchain install nightly --profile minimal
-          rustup default nightly
+          rustup toolchain install nightly-2026-11-29 --profile minimal
+          rustup default nightly-2026-11-29
+          export RUSTUP_TOOLCHAIN=nightly-2026-11-29
+          echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
           rustc -vV | tee logs/rust.txt
           cargo --version | tee -a logs/rust.txt
           gcc-14 --version | head -n 1
@@ -105,7 +107,10 @@ jobs:
             .ccache
             ~/.cargo/registry
             ~/.cargo/git
-          key: cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}
+          key: cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}-cv06-${{ github.sha }}
+          restore-keys: |
+            cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}-cv06-
+            cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}
       - name: Prepare exact Android embedded candidate
         if: matrix.target == 'android-arm64'
         run: |
@@ -141,6 +146,8 @@ jobs:
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
               -DVCPKG_OVERLAY_TRIPLETS="$GITHUB_WORKSPACE/triplets" \
+              -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/triplets/bf-ndk.cmake" \
+              -DCMAKE_SYSTEM_VERSION=30 -DANDROID_STL=c++_shared \
               -DVCPKG_TARGET_TRIPLET=bf-arm64-android \
               -DVCPKG_HOST_TRIPLET=x64-linux \
               -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
@@ -149,6 +156,13 @@ jobs:
               -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache \
               2>&1 | tee logs/configure.txt
+          fi
+          if [[ '${{ matrix.target }}' == android-arm64 ]]; then
+            # Guard actual NDK compiler selection before spending time on C++.
+            grep -F 'set(CMAKE_SYSTEM_NAME "Android")' build/CMakeFiles/*/CMakeSystem.cmake
+            grep -E 'set\(CMAKE_CXX_COMPILER ".*android-ndk-r29/.*clang\+\+"\)' build/CMakeFiles/*/CMakeCXXCompiler.cmake
+            grep -F 'set(CMAKE_CXX_COMPILER_ID "Clang")' build/CMakeFiles/*/CMakeCXXCompiler.cmake
+            grep -F 'ANDROID_EMBEDDED' upstream/server/CMakeLists.txt
           fi
       - name: Compile and link
         run: |
