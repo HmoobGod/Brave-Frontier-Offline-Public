@@ -1,4 +1,4 @@
-name: Native conversion compile-only CV07
+name: Native conversion compile-only CV08
 on:
   push:
     branches: [native-conversion-ci]
@@ -118,6 +118,25 @@ jobs:
           printf '%s  %s\n' c5449ee9308a93dad02c682258a729290f73734b4fe2c50de5d26cc225ea5618 CV05_compile_candidate.zip | sha256sum -c -
           unzip -q CV05_compile_candidate.zip
           python3 candidate/prepare.py "$GITHUB_WORKSPACE/upstream" | tee logs/preparation.txt
+          # Clang requires external linkage for Glaze aggregate reflection's
+          # external<T> variable template. Change only the two reflected types.
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p=Path("upstream/server/gimuserver/forge/Capture.cpp")
+          b=p.read_bytes()
+          assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()=="2d023064d3a2e4b43246d8caeeaf6ef832240eaf"
+          s=b.decode()
+          a="namespace\n{\n\nstruct RawRule"
+          assert s.count(a)==1
+          s=s.replace(a,"namespace capture_wire\n{\n\nstruct RawRule",1)
+          a="struct CaptureOpts : glz::opts"
+          assert s.count(a)==1
+          s=s.replace(a,"} // namespace capture_wire\n\nnamespace\n{\nusing capture_wire::RawRule;\nusing capture_wire::RawCapture;\n\n"+a,1)
+          p.write_bytes(s.encode())
+          print("CV08 Capture.cpp linkage-only:",hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          git -C upstream diff -- server/gimuserver/forge/Capture.cpp | tee logs/cv08-capture.patch
           git clone --no-checkout --filter=blob:none https://github.com/drogonframework/drogon.git drogon-source
           git -C drogon-source checkout --detach "$DROGON_COMMIT"
           test "$(git -C drogon-source rev-parse HEAD)" = "$DROGON_COMMIT"
@@ -217,6 +236,30 @@ jobs:
           sha256sum "$binary" | tee -a logs/output.txt
           ccache -s | tee logs/ccache.txt
           printf '%s\n' 'COMPILE_LINK_PASS_ONLY: no server startup, APK, or native gameplay executed.' >> logs/output.txt
+      - name: Preserve successful native library and build-source receipt
+        if: success() && matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          mkdir -p native-output
+          cp build/game_frontend/libofflinemod.so native-output/
+          cp logs/output.txt logs/source-pins.txt logs/cv08-capture.patch native-output/
+          cp CV05_compile_candidate.zip native-output/
+          cp LICENSE native-output/
+          git -C upstream diff --binary > native-output/upstream-changes.patch
+          cp .github/workflows/native-conversion-compile.yml native-output/
+          cp -r triplets overlay-ports native-output/
+          cp upstream/server/vcpkg.json upstream/server/vcpkg-configuration.json native-output/
+          cp -r build/vcpkg_installed/bf-arm64-android/share native-output/dependency-notices
+          rm -f native-output/dependency-notices/vcpkg/status
+          (cd native-output; sha256sum libofflinemod.so > SHA256SUMS)
+      - name: Retain source-built server library only
+        if: success() && matrix.target == 'android-arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv08-arm64-source-built-server
+          path: native-output/
+          if-no-files-found: error
+          retention-days: 14
       - name: Save reusable caches even if compilation failed
         if: always() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -242,7 +285,7 @@ jobs:
 
   recover-curated:
     name: Recover pinned curated archive receipt
-    if: github.ref == 'refs/heads/native-conversion-ci'
+    if: github.ref == 'refs/heads/native-conversion-ci' && contains(github.event.head_commit.message, '[recover-data]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
