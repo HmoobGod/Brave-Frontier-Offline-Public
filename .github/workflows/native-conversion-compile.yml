@@ -1,4 +1,4 @@
-name: Native conversion compile-only CV09
+name: Native conversion compile-only CV10
 on:
   push:
     branches: [native-conversion-ci]
@@ -154,6 +154,53 @@ jobs:
           print("CV09 Tuning.cpp linkage-only:",hashlib.sha256(p.read_bytes()).hexdigest())
           PY
           git -C upstream diff -- server/gimuserver/forge/Tuning.cpp | tee logs/cv09-tuning.patch
+          # CV09 -k 0 exposed every remaining compile-time reflection failure.
+          # Move only the reflected aggregate definitions into unique named namespaces.
+          python3 - <<'PY'
+          import hashlib,re
+          from pathlib import Path
+          base=Path("upstream/server/gimuserver/gme/common")
+          specs={
+              "EventRotation":("303f6b13d2415947887a4ab5a20f6929feb01625",[("event_rotation_wire",["RotationEvent","EventRotationFile"]),("event_schedule_wire",["ScheduleEvent","EventSchedule"])]),
+              "Exchange":("b1bbb498af078704cca38a714a1ce08a4693bc73",[("exchange_wire",["ForgeOffer"])]),
+              "NewsPosts":("d87a04f924488715c3c618539cd15cab3715f2a4",[("news_posts_wire",["NewsFile"])]),
+              "SummonRotation":("b48d7758bd630b9501f9eff954367ea488d02aa2",[("summon_rotation_wire",["RotationGate","RotationFile"])]),
+              "UnitPick":("f6e32f93ae2c571d41bb3261f8ad25a5e10323c5",[("unit_pick_wire",["RacePickFile"])])
+          }
+          for file,(pin,groups) in specs.items():
+              p=base/(file+".cpp")
+              raw=p.read_bytes()
+              assert hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()==pin,file
+              s=raw.decode()
+              original=s
+              for ns,types in groups:
+                  starts=[]; ends=[]
+                  for name in types:
+                      pattern=r"(?ms)^struct "+name+r"\n\{\n.*?^\};"
+                      matches=list(re.finditer(pattern,s))
+                      assert len(matches)==1,(file,name)
+                      starts.append(matches[0].start());ends.append(matches[0].end())
+                  lo,hi=starts[0],ends[-1]
+                  # Definitions are contiguous except comments/whitespace; no function or state relocation.
+                  gap=s[lo:hi]
+                  for name in types:
+                      gap=re.sub(r"(?ms)^struct "+name+r"\n\{\n.*?^\};","",gap)
+                  gap=re.sub(r"/\*.*?\*/","",gap,flags=re.S)
+                  assert not gap.strip(),(file,ns,gap)
+                  body=s[lo:hi]
+                  before="} // namespace\nnamespace "+ns+"\n{\n"
+                  after="\n} // namespace "+ns+"\nnamespace\n{\n"+"".join("using "+ns+"::"+t+";\n" for t in types)
+                  # NewsFile is consumed from gme's later anonymous namespace too:
+                  # its alias remains in the original global anonymous namespace.
+                  s=s[:lo]+before+body+after+s[hi:]
+                  # Verify each original aggregate body remains byte-identical.
+                  for name in types:
+                      pattern=r"(?ms)^struct "+name+r"\n\{\n.*?^\};"
+                      assert re.search(pattern,original).group()==re.search(pattern,s).group()
+              p.write_bytes(s.encode())
+              print("CV10 linkage-only",file,hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          git -C upstream diff -- server/gimuserver/gme/common/{EventRotation,Exchange,NewsPosts,SummonRotation,UnitPick}.cpp | tee logs/cv10-reflection.patch
           git clone --no-checkout --filter=blob:none https://github.com/drogonframework/drogon.git drogon-source
           git -C drogon-source checkout --detach "$DROGON_COMMIT"
           test "$(git -C drogon-source rev-parse HEAD)" = "$DROGON_COMMIT"
@@ -260,7 +307,7 @@ jobs:
           set -euo pipefail
           mkdir -p native-output
           cp build/game_frontend/libofflinemod.so native-output/
-          cp logs/output.txt logs/source-pins.txt logs/cv08-capture.patch logs/cv09-tuning.patch native-output/
+          cp logs/output.txt logs/source-pins.txt logs/cv08-capture.patch logs/cv09-tuning.patch logs/cv10-reflection.patch native-output/
           cp CV05_compile_candidate.zip native-output/
           cp LICENSE native-output/
           git -C upstream diff --binary > native-output/upstream-changes.patch
@@ -274,7 +321,7 @@ jobs:
         if: success() && matrix.target == 'android-arm64'
         uses: actions/upload-artifact@v4
         with:
-          name: cv09-arm64-source-built-server
+          name: cv10-arm64-source-built-server
           path: native-output/
           if-no-files-found: error
           retention-days: 14
