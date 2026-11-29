@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-conversion-${{ github.ref }}
+  group: native-conversion-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [linux-host, android-arm64]
+        target: ${{ fromJSON(contains(github.event.head_commit.message, '[android-only]') && '["android-arm64"]' || '["linux-host","android-arm64"]') }}
     defaults:
       run:
         shell: bash
@@ -62,8 +62,15 @@ jobs:
         if: matrix.target == 'android-arm64'
         run: |
           set -euo pipefail
-          sdkmanager --install "ndk;$NDK_VERSION"
-          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          # The hosted runner had no sdkmanager on PATH. Fetch the pinned
+          # official NDK directly, independent of installed Android SDK tools.
+          mkdir -p "$RUNNER_TEMP/bf-ndk"
+          archive="$RUNNER_TEMP/bf-ndk/android-ndk-r29-linux.zip"
+          curl --fail --location --retry 3 --output "$archive" https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+          printf '%s  %s\n' 87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b "$archive" | sha1sum -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP/bf-ndk"
+          rm "$archive"
+          ndk="$RUNNER_TEMP/bf-ndk/android-ndk-r29"
           test -f "$ndk/build/cmake/android.toolchain.cmake"
           grep -F "$NDK_VERSION" "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
