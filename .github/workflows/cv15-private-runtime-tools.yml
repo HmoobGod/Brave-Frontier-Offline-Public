@@ -1,0 +1,97 @@
+name: CV15 recover licensed Android userspace test tools
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv15-private-runtime-tools.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Recover original Android runtime from pinned public image
+        run: |
+          set -euo pipefail
+          mkdir -p image-root kit/apex/com.android.runtime/{bin,lib64/bionic} kit/apex/com.android.tzdata kit/notices
+          IMAGE=redroid/redroid@sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6ed7c41b0e64e2
+          docker pull --platform linux/arm64 "$IMAGE"
+          docker image inspect --format '{{json .RepoDigests}} {{.Architecture}} {{.Id}}' "$IMAGE" > kit/notices/android-image.txt
+          cid="$(docker create --platform linux/arm64 "$IMAGE")"
+          trap 'docker rm "$cid" >/dev/null 2>&1 || true' EXIT
+          docker export "$cid" | sudo tar -xpf - -C image-root
+          docker rm "$cid"
+          trap - EXIT
+          # Only AOSP Bionic and timezone files, no app APK, Google components, or game assets.
+          R="$PWD/image-root"
+          for name in com.android.runtime com.android.tzdata; do
+            mkdir -p "apex-extract/$name"
+            if test -d "$R/system/apex/$name"; then
+              sudo cp -a "$R/system/apex/$name/." "apex-extract/$name/"
+            else
+              src="$(find "$R/system/apex" "$R/apex" -maxdepth 1 -type f -name "$name*.apex" -print -quit)"
+              test -n "$src"
+              unzip -p "$src" apex_payload.img > "$name.img"
+              sudo debugfs -R "rdump / $PWD/apex-extract/$name" "$name.img"
+            fi
+          done
+          sudo cp -L apex-extract/com.android.runtime/bin/linker64 kit/apex/com.android.runtime/bin/
+          for f in libc.so libdl.so libm.so; do sudo cp -L "apex-extract/com.android.runtime/lib64/bionic/$f" kit/apex/com.android.runtime/lib64/bionic/; done
+          if test -d apex-extract/com.android.tzdata/etc; then sudo cp -a apex-extract/com.android.tzdata/etc kit/apex/com.android.tzdata/; fi
+          sudo chown -R "$(id -u):$(id -g)" kit
+          echo 'ce14b6e01f1ad31edb1188ca8711cff55342e4c33434df0d3d3e6472de39d933  kit/apex/com.android.runtime/bin/linker64' | sha256sum -c -
+          echo 'd2b993bd513436a26a298a0876ec8f81ce9996073884568bc37a069fbfd779f6  kit/apex/com.android.runtime/lib64/bionic/libc.so' | sha256sum -c -
+          # Retain actual published OS/APEX notices, and fail if absent.
+          find "$R/system/etc" apex-extract -type f \( -iname 'NOTICE*' -o -iname 'LICENSE*' \) -print > notice-files.txt
+          test -s notice-files.txt
+          while IFS= read -r file; do
+            dest="kit/notices/${file#"$PWD/"}"
+            mkdir -p "$(dirname "$dest")"
+            sudo cp "$file" "$dest"
+          done < notice-files.txt
+          sudo chown -R "$(id -u):$(id -g)" kit
+          printf '%s\n' 'AOSP Bionic source: https://android.googlesource.com/platform/bionic/' 'AOSP timezone source: https://android.googlesource.com/platform/system/timezone/' 'Redroid source/patches: https://github.com/remote-android/redroid-patches' 'Exact public image digest recorded above. For private runtime diagnostics only; no full Android image or APK.' > kit/notices/provenance.txt
+      - name: Obtain QEMU from authenticated Ubuntu package index
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          mkdir qemu-package
+          cd qemu-package
+          apt-get download qemu-user-static
+          deb="$(find . -maxdepth 1 -name 'qemu-user-static*.deb' -print -quit)"
+          test -n "$deb"
+          dpkg-deb -x "$deb" extracted
+          install -m 755 extracted/usr/bin/qemu-aarch64-static ../kit/qemu-aarch64-static
+          cp extracted/usr/share/doc/qemu-user-static/copyright ../kit/notices/qemu-copyright
+          dpkg-deb -f "$deb" > ../kit/notices/qemu-package.txt
+          sha256sum "$deb" >> ../kit/notices/qemu-package.txt
+          apt-cache show qemu-user-static | head -45 > ../kit/notices/qemu-index.txt
+          ../kit/qemu-aarch64-static --version > ../kit/notices/qemu-version.txt
+          # Exact distribution source, including packaging and patches, accompanies the binary.
+          sudo sed -i '/^Types: deb$/s/$/ deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -qq
+          version="$(dpkg-deb -f "$deb" Version)"
+          mkdir ../qemu-source
+          cd ../qemu-source
+          apt-get source --download-only "qemu=$version"
+          sha256sum * > SHA256SUMS
+      - name: Hash eligible runtime kit
+        run: |
+          set -euo pipefail
+          (cd kit; find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/cv15-runtime-sha)
+          cp /tmp/cv15-runtime-sha kit/SHA256SUMS
+          (cd kit; sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv15-ubuntu-qemu-corresponding-source
+          path: qemu-source/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv15-minimal-bionic-qemu-runtime
+          path: kit/
+          if-no-files-found: error
+          retention-days: 90
