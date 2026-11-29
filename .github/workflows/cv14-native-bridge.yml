@@ -1,0 +1,67 @@
+name: CV14 link actual native bridge and startup probe
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv14-native-bridge.yml','tools/native_conversion/cv14/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bridge:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact linked server and matching source header
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15327803920/zip > compact.zip
+          echo '93365549686b4bd1d3e63dcbb0f73d065ffdf55381e98070ec707020d91d13db  compact.zip' | sha256sum -c -
+          unzip -q compact.zip -d retained
+          (cd retained; sha256sum -c SHA256SUMS)
+          echo '20f856501929eb27aa7a5832defaf67dba0919a36a4e1c65a995774e22525d6f  retained/libofflinemod.so' | sha256sum -c -
+          unzip -p retained/CV05_compile_candidate.zip candidate/embedded.hpp > tools/native_conversion/cv14/embedded.hpp
+          echo '01cd3edd79edbb503d8033e2312367588355f1ffcec4fa01fb90e40759f44a54  tools/native_conversion/cv14/embedded.hpp' | sha256sum -c -
+      - name: Install matching NDK r29
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o ndk.zip
+          echo '87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b  ndk.zip' | sha1sum -c -
+          unzip -q ndk.zip
+      - name: Link bridge and standalone startup probe against existing ARM64 library
+        run: |
+          set -euo pipefail
+          NDK="$PWD/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64"
+          CXX="$NDK/bin/aarch64-linux-android30-clang++"
+          src="$PWD/tools/native_conversion/cv14"
+          mkdir output
+          cp retained/libofflinemod.so output/
+          cp "$NDK/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" output/
+          cp retained/LICENSE output/
+          cp -r retained/dependency-notices output/
+          cp retained/CV05_compile_candidate.zip retained/upstream-changes.patch retained/cv08-capture.patch retained/cv09-tuning.patch retained/cv10-reflection.patch retained/source-pins.txt retained/native-conversion-compile.yml output/
+          "$CXX" --version | tee output/compiler.txt
+          "$CXX" -std=c++20 -O2 -fPIC -shared "$src/bridge.cpp" -L"$PWD/output" -lofflinemod -Wl,-z,defs,-z,max-page-size=16384,-soname,libbfbridge.so -Wl,-rpath,'$ORIGIN' -o output/libbfbridge.so
+          "$CXX" -std=c++20 -O2 -fPIE -pie "$src/probe.cpp" -L"$PWD/output" -lbfbridge -Wl,-rpath-link,"$PWD/output" -Wl,-z,defs,-z,max-page-size=16384 -Wl,-rpath,'$ORIGIN' -o output/bf-startup-probe
+          for f in libbfbridge.so bf-startup-probe libc++_shared.so; do
+            "$NDK/bin/llvm-readelf" -h -d -l -W "output/$f" > "output/$f.elf.txt"
+            grep -q AArch64 "output/$f.elf.txt"
+          done
+          "$NDK/bin/llvm-nm" -D --defined-only output/libbfbridge.so > output/bridge-exports.txt
+          for s in bf_bridge_version bf_dispatch_v1 bf_run_v1 bf_state_v1; do grep -E " T $s$" output/bridge-exports.txt; done
+          grep -q 'libofflinemod.so' output/libbfbridge.so.elf.txt
+          grep -q 'libbfbridge.so' output/bf-startup-probe.elf.txt
+          cp "$src/"{bridge.h,bridge.cpp,probe.cpp,embedded.hpp} output/
+          cp .github/workflows/cv14-native-bridge.yml output/
+          (cd output; sha256sum libofflinemod.so libbfbridge.so libc++_shared.so bf-startup-probe > SHA256SUMS)
+          echo 'COMPILE/LINK ONLY. No Android runtime, private data, APK, or gameplay executed.' > output/STATUS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv14-arm64-native-bridge-probe
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
