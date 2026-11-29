@@ -1,0 +1,78 @@
+name: CV13 preserve compact native server
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv13-preserve-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Recover exact successful artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15325893100/zip > original.zip
+          echo '02f8062a2f3a832c6feed0b5542d0df38a3d11b7533d51cc517d9e49d6c06588  original.zip' | sha256sum -c -
+          unzip -q original.zip -d runtime
+          (cd runtime; sha256sum -c SHA256SUMS)
+          mv runtime/libofflinemod.so original.so
+          echo '1a3848464ec01fe9d8f9283c70127563ddfd7a0720766055114a51a80b5cc47f  original.so' | sha256sum -c -
+      - name: Remove debug sections only and prove allocated-byte identity
+        run: |
+          set -euo pipefail
+          if ! command -v llvm-objcopy >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y llvm
+          fi
+          llvm-objcopy --version > runtime/compact-receipt.txt
+          llvm-objcopy --strip-debug original.so runtime/libofflinemod.so
+          python3 - <<'PY' | tee -a runtime/compact-receipt.txt
+          import struct, hashlib, os
+          def read(p):
+              with open(p,'rb') as f:
+                  h=f.read(64)
+                  assert h[:6]==b'\x7fELF\x02\x01'
+                  v=struct.unpack('<16sHHIQQQIHHHHHH',h)
+                  assert v[1:3]==(3,183)
+                  f.seek(v[5])
+                  ph=[struct.unpack('<IIQQQQQQ',f.read(v[9])) for _ in range(v[10])]
+                  f.seek(v[6])
+                  sh=[struct.unpack('<IIQQQQIIQQ',f.read(v[11])) for _ in range(v[12])]
+                  st=sh[v[13]]
+                  f.seek(st[4])
+                  names=f.read(st[5])
+                  a={}
+                  debug=[]
+                  for n,t,flags,addr,off,size,link,info,align,ent in sh:
+                      name=names[n:names.index(b'\0',n)].decode()
+                      if name.startswith('.debug'): debug.append(name)
+                      if flags&2:
+                          f.seek(off)
+                          a[name]=(t,flags,addr,size,align,ent,hashlib.sha256(f.read(size)).hexdigest() if t!=8 else None)
+                  return ph,a,debug
+          x,y=map(read,['original.so','runtime/libofflinemod.so'])
+          assert x[0]==y[0]
+          assert x[1]==y[1]
+          assert len(x[1])==26 and len(x[0])==11
+          assert len(x[2])==7 and not y[2]
+          assert os.path.getsize('runtime/libofflinemod.so')<50_000_000
+          print('PASS 26 allocated sections byte-identical; 11 program headers identical; 7 debug sections removed')
+          print('sizes:',os.path.getsize('original.so'),os.path.getsize('runtime/libofflinemod.so'))
+          PY
+          mv runtime/SHA256SUMS runtime/ORIGINAL_SHA256SUMS
+          (cd runtime; sha256sum libofflinemod.so > SHA256SUMS)
+          cat runtime/SHA256SUMS | tee -a runtime/compact-receipt.txt
+          printf '%s\n' 'Original artifact 15325893100, run 46299191611, head cd533c8a8e3f5d20640582d3cb07d524687a0f37' 'Static compact derivation only; no Android runtime, startup or APK proof.' >> runtime/compact-receipt.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv13-arm64-compact-server
+          path: runtime/
+          if-no-files-found: error
+          retention-days: 90
