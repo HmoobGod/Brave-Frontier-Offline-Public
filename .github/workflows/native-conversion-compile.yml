@@ -1,4 +1,4 @@
-name: Native conversion compile-only CV05
+name: Native conversion compile-only CV07
 on:
   push:
     branches: [native-conversion-ci]
@@ -128,6 +128,29 @@ jobs:
           done
           test -f drogon-source/lib/src/HttpRequestImpl.h
           sha256sum drogon-source/lib/src/HttpRequestImpl.h drogon-source/lib/src/HttpAppFrameworkImpl.h drogon-source/lib/src/AOPAdvice.h >> logs/source-pins.txt
+      - name: Preserve generated private Drogon configuration
+        if: matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          test "$(git -C "$VCPKG_ROOT" rev-parse HEAD:ports/drogon)" = 17f810b66556e76f71d4c2e8c36e88ce4fe5095d
+          mkdir -p overlay-ports
+          cp -a "$VCPKG_ROOT/ports/drogon" overlay-ports/drogon
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("overlay-ports/drogon/portfile.cmake")
+          s=p.read_text()
+          a="vcpkg_cmake_install(ADD_BIN_TO_PATH)"
+          assert s.count(a)==1
+          # Keep the actual generated Release configuration, not inferred macros.
+          p.write_text(s.replace(a,a+'''
+          set(BF_GENERATED_CONFIG "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-rel/drogon/config.h")
+          if(NOT EXISTS "${BF_GENERATED_CONFIG}")
+              message(FATAL_ERROR "Missing exact generated Drogon config: ${BF_GENERATED_CONFIG}")
+          endif()
+          file(INSTALL "${BF_GENERATED_CONFIG}" DESTINATION "${CURRENT_PACKAGES_DIR}/include/drogon")
+          '''))
+          PY
+          sha256sum overlay-ports/drogon/portfile.cmake | tee logs/drogon-overlay.txt
       - name: Configure real server
         run: |
           set -euo pipefail
@@ -146,6 +169,7 @@ jobs:
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
               -DVCPKG_OVERLAY_TRIPLETS="$GITHUB_WORKSPACE/triplets" \
+              -DVCPKG_OVERLAY_PORTS="$GITHUB_WORKSPACE/overlay-ports" \
               -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/triplets/bf-ndk.cmake" \
               -DCMAKE_SYSTEM_VERSION=30 -DANDROID_STL=c++_shared \
               -DVCPKG_TARGET_TRIPLET=bf-arm64-android \
@@ -163,6 +187,9 @@ jobs:
             grep -E 'set\(CMAKE_CXX_COMPILER ".*android-ndk-r29/.*clang\+\+"\)' build/CMakeFiles/*/CMakeCXXCompiler.cmake
             grep -F 'set(CMAKE_CXX_COMPILER_ID "Clang")' build/CMakeFiles/*/CMakeCXXCompiler.cmake
             grep -F 'ANDROID_EMBEDDED' upstream/server/CMakeLists.txt
+            test -s build/vcpkg_installed/bf-arm64-android/include/drogon/config.h
+            sha256sum build/vcpkg_installed/bf-arm64-android/include/drogon/config.h | tee -a logs/drogon-overlay.txt
+            grep -F '#define USE_SQLITE3 1' build/vcpkg_installed/bf-arm64-android/include/drogon/config.h
           fi
       - name: Compile and link
         run: |
@@ -211,4 +238,47 @@ jobs:
             build/CMakeFiles/CMakeConfigureLog.yaml
             build/vcpkg-manifest-install.log
           if-no-files-found: warn
+          retention-days: 14
+
+  recover-curated:
+    name: Recover pinned curated archive receipt
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Read exact public upstream data checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout --filter=blob:none https://github.com/joppe2001/bf-private-server-data.git curated
+          git -C curated checkout --detach 480a8e4f78e13b1501ca77adc5b50090a8405983
+          mkdir -p receipts
+          python3 - <<'PY' | tee receipts/curated.json
+          import hashlib,json,subprocess
+          from pathlib import Path
+          pin="480a8e4f78e13b1501ca77adc5b50090a8405983"
+          assert subprocess.check_output(["git","-C","curated","rev-parse","HEAD"]).decode().strip()==pin
+          expected={
+            "ai.json":(3464883,"4c2928cb5460a2f44f4651c3abed89045b326427"),
+            "mission.json":(56703679,"dcb1bf1740613f537fe94c58e8e3080037f66d73"),
+            "mission_sources.json":(753965,"bb217fa9dd6bc10b709b33b3c076eba5904286e8"),
+            "mission_variants.json":(18556511,"b51d8c403152e52a92cd16d8f476da54714c2d51"),
+            "unit.json":(1739317,"1ba6738fb6333d0ba52a51eac7b02da4592d68d7")}
+          result={}
+          for name,(size,blob) in expected.items():
+              path="archive/"+name
+              raw=Path("curated",path).read_bytes()
+              assert len(raw)==size
+              assert hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()==blob
+              parsed=json.loads(raw)
+              result[path]={"bytes":size,"git_blob":blob,"sha256":hashlib.sha256(raw).hexdigest(),"top_level_type":type(parsed).__name__,"entries":len(parsed)}
+          assert result["archive/mission_sources.json"]["sha256"]=="33e24a92bcada523bf715b17f8e65562d982b888a95763052b1a431dc80b5eac"
+          print(json.dumps({"commit":pin,"files":result},indent=2))
+          PY
+      - name: Retain hashes only, not raw game data
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv07-curated-recovery-receipt
+          path: receipts/curated.json
+          if-no-files-found: error
           retention-days: 14
