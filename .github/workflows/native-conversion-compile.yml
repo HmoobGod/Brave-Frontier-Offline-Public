@@ -1,4 +1,4 @@
-name: Native conversion compile-only CV08
+name: Native conversion compile-only CV09
 on:
   push:
     branches: [native-conversion-ci]
@@ -137,6 +137,23 @@ jobs:
           print("CV08 Capture.cpp linkage-only:",hashlib.sha256(p.read_bytes()).hexdigest())
           PY
           git -C upstream diff -- server/gimuserver/forge/Capture.cpp | tee logs/cv08-capture.patch
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p=Path("upstream/server/gimuserver/forge/Tuning.cpp")
+          b=p.read_bytes()
+          assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()=="5651b143957dffb7f5664f2535df144be8378c87"
+          s=b.decode()
+          a="namespace\n{\n\nstruct RawTuning"
+          assert s.count(a)==1
+          s=s.replace(a,"namespace tuning_wire\n{\n\nstruct RawTuning",1)
+          a="struct TuningOpts : glz::opts"
+          assert s.count(a)==1
+          s=s.replace(a,"} // namespace tuning_wire\n\nnamespace\n{\nusing tuning_wire::RawTuning;\n\n"+a,1)
+          p.write_bytes(s.encode())
+          print("CV09 Tuning.cpp linkage-only:",hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          git -C upstream diff -- server/gimuserver/forge/Tuning.cpp | tee logs/cv09-tuning.patch
           git clone --no-checkout --filter=blob:none https://github.com/drogonframework/drogon.git drogon-source
           git -C drogon-source checkout --detach "$DROGON_COMMIT"
           test "$(git -C drogon-source rev-parse HEAD)" = "$DROGON_COMMIT"
@@ -215,7 +232,8 @@ jobs:
           set -euo pipefail
           target=gimuserverw
           if [[ '${{ matrix.target }}' == android-arm64 ]]; then target=offlinemod; fi
-          cmake --build build --target "$target" --parallel 2 2>&1 | tee logs/build.txt
+          # Collect independent failures in one run; Ninja still exits nonzero on any failure.
+          cmake --build build --target "$target" --parallel 2 -- -k 0 2>&1 | tee logs/build.txt
       - name: Verify compiled output
         run: |
           set -euo pipefail
@@ -242,7 +260,7 @@ jobs:
           set -euo pipefail
           mkdir -p native-output
           cp build/game_frontend/libofflinemod.so native-output/
-          cp logs/output.txt logs/source-pins.txt logs/cv08-capture.patch native-output/
+          cp logs/output.txt logs/source-pins.txt logs/cv08-capture.patch logs/cv09-tuning.patch native-output/
           cp CV05_compile_candidate.zip native-output/
           cp LICENSE native-output/
           git -C upstream diff --binary > native-output/upstream-changes.patch
@@ -256,7 +274,7 @@ jobs:
         if: success() && matrix.target == 'android-arm64'
         uses: actions/upload-artifact@v4
         with:
-          name: cv08-arm64-source-built-server
+          name: cv09-arm64-source-built-server
           path: native-output/
           if-no-files-found: error
           retention-days: 14
