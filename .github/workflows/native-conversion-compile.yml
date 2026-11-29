@@ -1,0 +1,193 @@
+name: Native conversion compile-only CV05
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths:
+      - '.github/workflows/native-conversion-compile.yml'
+      - 'CV05_compile_candidate.zip'
+      - 'triplets/**'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-conversion-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BF_SERVER_COMMIT: f9d0b5a324ecb517e257d8d0c39413840caa851b
+  VCPKG_COMMIT: efa4634bd526b87559684607d2cbbdeeec0f07d8
+  DROGON_COMMIT: 89aca8c7993c8194f2c109c1d06a3b45bf363d5d
+  NDK_VERSION: 29.0.14206865
+  VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
+  VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-bincache,readwrite
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  VCPKG_FORCE_SYSTEM_BINARIES: "1"
+
+jobs:
+  compile:
+    name: ${{ matrix.target }}
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux-host, android-arm64]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          mkdir -p logs .vcpkg-bincache .ccache .cargo-target
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-14 g++-14 ninja-build pkg-config zip unzip autoconf automake autoconf-archive libtool bison flex linux-libc-dev ccache
+          python3 -m venv "$RUNNER_TEMP/bf-cmake"
+          "$RUNNER_TEMP/bf-cmake/bin/pip" install 'cmake==4.0.3'
+          echo "$RUNNER_TEMP/bf-cmake/bin" >> "$GITHUB_PATH"
+          rustup toolchain install nightly --profile minimal
+          rustup default nightly
+          rustc -vV | tee logs/rust.txt
+          cargo --version | tee -a logs/rust.txt
+          gcc-14 --version | head -n 1
+      - name: Install Android NDK r29
+        if: matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          sdkmanager --install "ndk;$NDK_VERSION"
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          grep -F "$NDK_VERSION" "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version | tee logs/ndk.txt
+      - name: Recover exact public source
+        run: |
+          set -euo pipefail
+          git clone --no-checkout --filter=blob:none https://github.com/joppe2001/bf-private-server.git upstream
+          git -C upstream checkout --detach "$BF_SERVER_COMMIT"
+          test "$(git -C upstream rev-parse HEAD)" = "$BF_SERVER_COMMIT"
+          git -C upstream submodule update --init --recursive
+          test -f upstream/server/packet-generator/Cargo.lock
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout --detach "$VCPKG_COMMIT"
+          test "$(git -C "$VCPKG_ROOT" rev-parse HEAD)" = "$VCPKG_COMMIT"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("upstream/server/vcpkg-configuration.json").read_text())
+          assert d["default-registry"]["baseline"] == "efa4634bd526b87559684607d2cbbdeeec0f07d8"
+          PY
+          printf '%s\n' "$BF_SERVER_COMMIT" "$VCPKG_COMMIT" > logs/source-pins.txt
+      - name: Restore reusable dependency and compiler caches
+        uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            .vcpkg-bincache
+            .cargo-target
+            .ccache
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}
+      - name: Prepare exact Android embedded candidate
+        if: matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' c5449ee9308a93dad02c682258a729290f73734b4fe2c50de5d26cc225ea5618 CV05_compile_candidate.zip | sha256sum -c -
+          unzip -q CV05_compile_candidate.zip
+          python3 candidate/prepare.py "$GITHUB_WORKSPACE/upstream" | tee logs/preparation.txt
+          git clone --no-checkout --filter=blob:none https://github.com/drogonframework/drogon.git drogon-source
+          git -C drogon-source checkout --detach "$DROGON_COMMIT"
+          test "$(git -C drogon-source rev-parse HEAD)" = "$DROGON_COMMIT"
+          # Match the dependency's vcpkg port modifications, not a newer internal header API.
+          for patch in 0001-vcpkg.patch 0002-drogon-config.patch 0003-deps-redis.patch 0004-drogon-ctl.patch; do
+            git -C drogon-source apply --check "$VCPKG_ROOT/ports/drogon/$patch"
+            git -C drogon-source apply "$VCPKG_ROOT/ports/drogon/$patch"
+          done
+          test -f drogon-source/lib/src/HttpRequestImpl.h
+          sha256sum drogon-source/lib/src/HttpRequestImpl.h drogon-source/lib/src/HttpAppFrameworkImpl.h drogon-source/lib/src/AOPAdvice.h >> logs/source-pins.txt
+      - name: Configure real server
+        run: |
+          set -euo pipefail
+          cmake --version | tee logs/cmake.txt
+          if [[ '${{ matrix.target }}' == linux-host ]]; then
+            export CC=gcc-14 CXX=g++-14
+            cmake -S upstream/server -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+              -DVCPKG_TARGET_TRIPLET=x64-linux-release \
+              -DGIMUSRV_FRONTEND=STANDALONE -DGIMU_ENABLE_DEBUG_CLI=OFF \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+              2>&1 | tee logs/configure.txt
+          else
+            cmake -S upstream/server -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+              -DVCPKG_OVERLAY_TRIPLETS="$GITHUB_WORKSPACE/triplets" \
+              -DVCPKG_TARGET_TRIPLET=bf-arm64-android \
+              -DVCPKG_HOST_TRIPLET=x64-linux \
+              -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
+              -DGIMUSRV_FRONTEND=ANDROID_EMBEDDED \
+              -DBF_DROGON_SOURCE_DIR="$GITHUB_WORKSPACE/drogon-source" \
+              -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+              2>&1 | tee logs/configure.txt
+          fi
+      - name: Compile and link
+        run: |
+          set -euo pipefail
+          target=gimuserverw
+          if [[ '${{ matrix.target }}' == android-arm64 ]]; then target=offlinemod; fi
+          cmake --build build --target "$target" --parallel 2 2>&1 | tee logs/build.txt
+      - name: Verify compiled output
+        run: |
+          set -euo pipefail
+          if [[ '${{ matrix.target }}' == linux-host ]]; then
+            binary=build/standalone_frontend/gimuserverw
+            test -x "$binary"
+            file "$binary" | tee logs/output.txt
+          else
+            binary=build/game_frontend/libofflinemod.so
+            test -s "$binary"
+            readelf -h "$binary" | tee logs/output.txt
+            grep -q AArch64 logs/output.txt
+            readelf -d "$binary" | tee -a logs/output.txt
+            readelf -Ws "$binary" > logs/symbols.txt
+            grep -q 'Java_it_arves100_gimuserver_OfflineMod_startup' logs/symbols.txt
+            grep -q 'Java_it_arves100_gimuserver_OfflineMod_nativeState' logs/symbols.txt
+          fi
+          sha256sum "$binary" | tee -a logs/output.txt
+          ccache -s | tee logs/ccache.txt
+          printf '%s\n' 'COMPILE_LINK_PASS_ONLY: no server startup, APK, or native gameplay executed.' >> logs/output.txt
+      - name: Save reusable caches even if compilation failed
+        if: always() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .vcpkg-bincache
+            .cargo-target
+            .ccache
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Retain compilation diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv05-${{ matrix.target }}-compile-logs
+          path: |
+            logs/
+            build/CMakeFiles/CMakeConfigureLog.yaml
+            build/vcpkg-manifest-install.log
+          if-no-files-found: warn
+          retention-days: 14
