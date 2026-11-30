@@ -25,7 +25,9 @@ meta="$(find . -name 'linux-image-generic-hwe-24.04_*.deb' -print -quit)"
 kernel="$(dpkg-deb -f "$meta" Depends | grep -oE 'linux-image-[0-9][A-Za-z0-9.+~-]*-generic' | head -1)"
 test -n "$kernel"
 suffix="${kernel#linux-image-}"
-apt-get download "linux-image-unsigned-$suffix:arm64" "linux-modules-$suffix:arm64" "linux-modules-extra-$suffix:arm64"
+apt-get download "linux-image-unsigned-$suffix:arm64" "linux-modules-$suffix:arm64"
+extra="linux-modules-extra-$suffix:arm64"
+if apt-cache show "$extra" 2>/dev/null | grep -q '^Package:'; then apt-get download "$extra"; fi
 for p in *.deb; do dpkg-deb -f "$p" >> ../package-metadata.txt; done
 sha256sum *.deb > ../packages.sha256
 for p in linux-image-unsigned-*.deb linux-modules-*.deb; do dpkg-deb -x "$p" ../root; done

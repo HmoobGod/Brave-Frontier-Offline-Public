@@ -11,7 +11,7 @@ mkdir -p "$W"/{debs,guest,init} "$K"/{bin,lib,modules,share,guest,provenance} "$
 dpkg --add-architecture arm64
 sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
 apt-get update -qq
-apt-get install -y --no-install-recommends qemu-system-arm qemu-utils cpio kmod gzip xz-utils zstd binutils gcc-aarch64-linux-gnu libc6-dev-arm64-cross ca-certificates python3 file
+apt-get install -y --no-install-recommends cpio kmod gzip xz-utils zstd binutils gcc-aarch64-linux-gnu libc6-dev-arm64-cross ca-certificates python3 file
 cd "$W/debs"
 apt-get download busybox-static:arm64
 bb="$(find . -name 'busybox-static_*.deb' -print -quit)"
@@ -72,32 +72,15 @@ while :; do sleep 1; done
 INIT
 chmod 755 "$R/init"
 (cd "$R"; find . -print0 | cpio --null -o --format=newc --owner=0:0 | gzip -1 > "$K/guest/initramfs.cpio.gz")
-# Retain executable, its dependency closure, firmware and modules, without
-# installing host packages in the private sandbox. Same Debian release.
-for n in qemu-system-aarch64 qemu-img; do cp -L "/usr/bin/$n" "$K/bin/$n"; done
-cp -aL /usr/share/qemu/. "$K/share/"
-if [ -d /usr/lib/x86_64-linux-gnu/qemu ]; then
-  find /usr/lib/x86_64-linux-gnu/qemu -maxdepth 1 -name '*.so' -exec cp -L '{}' "$K/modules/" \;
-fi
-for p in "$K"/bin/* "$K"/modules/*.so; do
- [ -f "$p" ] || continue
- ldd "$p" > "$W/ldd"
- ! grep -q 'not found' "$W/ldd"
- awk '/=> \// {print $3} /^\s*\// {print $1}' "$W/ldd" | while read -r lib; do cp -L "$lib" "$K/lib/$(basename "$lib")"; done
-done
-cp -L /lib64/ld-linux-x86-64.so.2 "$K/lib/"
-cat > "$K/run-qemu.sh" <<'RUN'
-#!/bin/sh
-set -eu
-p=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export QEMU_MODULE_DIR="$p/modules"
-exec "$p/lib/ld-linux-x86-64.so.2" --library-path "$p/lib" "$p/bin/qemu-system-aarch64" -L "$p/share" "$@"
-RUN
-chmod 755 "$K/run-qemu.sh"
+# Reuse exact already verified host kit; no host package rebuild.
+test -d "$O/host-kit"
+(cd "$O/host-kit"; sha256sum -c SHA256SUMS)
+cp -a "$O/host-kit/." "$K/"
+rm "$K/SHA256SUMS"
 cp "$S/boot_guest.sh" "$K/"
 cp "$S/binder_probe.c" "$K/provenance/"
 cp "$S/build_vm.sh" "$S/ubuntu_kernel.sh" "$K/provenance/"
-dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$K/provenance/installed-package-versions.tsv"
+dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$K/provenance/guest-build-package-versions.tsv"
 mkdir -p "$K/provenance/copyright"
 for f in /usr/share/doc/*/copyright; do
  [ -f "$f" ] || continue
@@ -109,7 +92,7 @@ for f in "$W"/guest/usr/share/doc/*/copyright; do
  cp -L "$f" "$K/provenance/copyright/guest-$(basename "$(dirname "$f")").txt"
 done
 # Exact source metadata and actual corresponding archives for QEMU, Linux, BusyBox.
-qver="$(dpkg-query -W -f='${source:Version}' qemu-system-arm)"
+qver="$(sed 's/^qemu=//' "$O/host-kit/provenance/source-versions.txt")"
 bsource="$(dpkg-deb -f "$bb" Source)"
 bver="$(printf '%s' "$bsource" | sed -n 's/^busybox (\(.*\))$/\1/p')"
 if [ -z "$bver" ]; then bver="$(dpkg-deb -f "$bb" Version)"; fi
@@ -117,7 +100,7 @@ lspec="$(cat "$O/ubuntu-kernel/source-version.txt")"
 # Linux binary package can come from linux-signed-arm64; source dependency
 # is the same-version linux package. Record source package metadata separately.
 cd "$O/source"
-for spec in "qemu=$qver" "busybox=$bver"; do
+for spec in "busybox=$bver"; do
  apt-get source --download-only "$spec"
 done
 (sha256sum *.dsc *.tar.* > SHA256SUMS)
