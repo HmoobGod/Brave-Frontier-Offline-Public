@@ -1,0 +1,31 @@
+name: CV37 trusted source worker downloads
+on:
+  push:
+    branches: [native-conversion-cv30]
+    paths: ['.github/workflows/cv37-files.yml','tools/native_conversion/cv37/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-files:
+    if: github.ref == 'refs/heads/native-conversion-cv30'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test trusted worker delivery and original response queue contract
+        run: |
+          set -euo pipefail
+          cd tools/native_conversion
+          clang -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -fsanitize=address,undefined -c cv21/file_delivery.c -o /tmp/cv37-publish.o
+          clang++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined cv37/test_trusted_download.cpp /tmp/cv37-publish.o -lcrypto -o /tmp/cv37-test
+          /tmp/cv37-test
+          clang++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined cv36/test_offline_http.cpp -o /tmp/cv36-regression
+          /tmp/cv36-regression
+          mkdir -p /tmp/cv37-upstream
+          for f in HttpClient.cpp HttpRequest.h HttpResponse.h; do
+            curl --fail --location --retry 2 "https://raw.githubusercontent.com/decompfrontier/client/1964d51a53adcf330fc9549c75ada565da72ab76/libs/cocos2d-x/extensions/network/$f" -o "/tmp/cv37-upstream/$f"
+          done
+          python3 cv37/test_community.py /tmp/cv37-upstream
+          python3 cv37/prepare_community.py /tmp/cv37-upstream/HttpClient.cpp /tmp/cv37-upstream/HttpClient.offline.cpp
+          sha256sum /tmp/cv37-upstream/HttpClient.offline.cpp
