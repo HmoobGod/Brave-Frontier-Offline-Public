@@ -10,14 +10,36 @@ image=redroid/redroid@sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6
 docker pull --platform linux/arm64 "$image"
 docker image inspect --format '{{.Architecture}} {{json .RepoDigests}}' "$image" | tee "$out/image.txt"
 sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
-ls -l /dev/{binder,hwbinder,vndbinder} | tee "$out/binder.txt"
+# Modern kernel may expose binderfs only. Allocate actual Binder devices using its UAPI.
+devices=()
+if [ ! -c /dev/binder ] || [ ! -c /dev/hwbinder ] || [ ! -c /dev/vndbinder ]; then
+  sudo mkdir -p /dev/cv24-binderfs
+  sudo mount -t binder binder /dev/cv24-binderfs
+  sudo python3 - <<'PY'
+import fcntl,struct
+with open('/dev/cv24-binderfs/binder-control','rb+',buffering=0) as ctl:
+ for name in (b'binder',b'hwbinder',b'vndbinder'):
+  data=bytearray(struct.pack('=256sII',name,0,0))
+  # _IOWR('b', 1, struct binderfs_device), 264 bytes
+  fcntl.ioctl(ctl.fileno(),0xC1086201,data,True)
+  print(name.decode(),struct.unpack_from('=II',data,256))
+PY
+  for dev in binder hwbinder vndbinder; do
+    test -c "/dev/cv24-binderfs/$dev"
+    devices+=(--device "/dev/cv24-binderfs/$dev:/dev/$dev")
+  done
+  ls -l /dev/cv24-binderfs | tee "$out/binder.txt"
+else
+  ls -l /dev/{binder,hwbinder,vndbinder} | tee "$out/binder.txt"
+fi
 cleanup() {
  docker logs --tail 150 "$name" > "$out/container-tail.txt" 2>&1 || true
  docker exec "$name" logcat -d -t 500 > "$out/android-tail.txt" 2>&1 || true
  docker rm -fv "$name" >/dev/null 2>&1 || true
+ if mountpoint -q /dev/cv24-binderfs; then sudo umount /dev/cv24-binderfs || true; fi
 }
 trap cleanup EXIT
-docker run -d --name "$name" --privileged --network none "$image" androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest androidboot.redroid_width=720 androidboot.redroid_height=1280
+docker run -d --name "$name" --privileged --network none "${devices[@]}" "$image" androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest androidboot.redroid_width=720 androidboot.redroid_height=1280
 test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$name")" = none
 docker inspect --format '{{json .NetworkSettings.Networks}}' "$name" > "$out/network.json"
 docker exec "$name" ip -o link show > "$out/interfaces.txt"
