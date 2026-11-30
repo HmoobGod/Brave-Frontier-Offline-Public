@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.bravefrontier.cv28client" android:versionCode="28001" android:versionName="CV28.1">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>
+    <application android:label="BF Offline CV28 Client Test" android:allowBackup="false" android:extractNativeLibs="true" android:debuggable="false">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+        <activity android:name=".ClientActivity" android:exported="false" android:process=":client" android:configChanges="orientation|screenSize|keyboardHidden"/>
+    </application>
+</manifest>
