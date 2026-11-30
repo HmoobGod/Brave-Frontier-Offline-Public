@@ -1,0 +1,24 @@
+name: CV24 native ARM64 Android boot via isolated Redroid
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv24-redroid.yml','tools/native_conversion/cv24/redroid_probe.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-arm64:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot pinned Android on actual ARM64 runner, no network
+        run: bash tools/native_conversion/cv24/redroid_probe.sh "$RUNNER_TEMP/cv24-redroid"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv24-redroid-boot-receipt
+          path: ${{ runner.temp }}/cv24-redroid/
+          if-no-files-found: warn
+          retention-days: 30
