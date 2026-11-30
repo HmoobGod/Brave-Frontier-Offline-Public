@@ -1,0 +1,50 @@
+name: CV26 recover portable ARM64 full-system VM and Binder guest
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv26-arm64-vm.yml','tools/native_conversion/cv26/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Acquire authenticated Debian packages and corresponding sources
+        run: |
+          set -euo pipefail
+          mkdir out
+          docker pull --platform linux/amd64 debian:trixie-slim
+          id="$(docker image inspect --format '{{.Id}}' debian:trixie-slim)"
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Architecture}}' "$id" > image.txt
+          docker run --rm --platform linux/amd64 -v "$PWD/tools/native_conversion/cv26:/src:ro" -v "$PWD/out:/out" "$id" bash /src/build_vm.sh
+          sudo chown -R "$(id -u):$(id -g)" out
+          cp image.txt out/kit/provenance/debian-image.txt
+          echo "$id" > image-id.txt
+      - name: Actual ARM64 full-system TCG boot in networkless container
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --platform linux/amd64 -v "$PWD/out:/out" "$(cat image-id.txt)" bash /out/kit/boot_guest.sh /out/kit/guest-boot.log
+          sudo chown -R "$(id -u):$(id -g)" out
+          (cd out/kit; find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/cv26-pins; cp /tmp/cv26-pins SHA256SUMS; sha256sum -c SHA256SUMS)
+          tar -C out -czf cv26-kit.tar.gz kit
+          sha256sum cv26-kit.tar.gz > cv26-kit.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv26-portable-qemu-arm64-kit
+          path: |
+            cv26-kit.tar.gz
+            cv26-kit.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv26-corresponding-source
+          path: out/source/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
