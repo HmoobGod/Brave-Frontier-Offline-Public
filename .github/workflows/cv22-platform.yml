@@ -1,0 +1,67 @@
+name: CV22 recover Android client platform dependency candidates
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv22-platform.yml','tools/native_conversion/cv22/platform_closure.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  closure:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover only public platform dependencies from pinned image
+        run: |
+          set -euo pipefail
+          mkdir -p image-root apex-extract
+          IMAGE=redroid/redroid@sha256:a6c464bbedcf1dcb67dbf91f329fbb19bee5b50631f0ca6bda6ed7c41b0e64e2
+          docker pull --platform linux/arm64 "$IMAGE"
+          docker image inspect --format '{{json .RepoDigests}} {{.Architecture}} {{.Id}}' "$IMAGE" > image-pin.txt
+          cid="$(docker create --platform linux/arm64 "$IMAGE")"
+          trap 'docker rm "$cid" >/dev/null 2>&1 || true' EXIT
+          docker export "$cid" | sudo tar -xpf - -C image-root
+          docker rm "$cid"
+          trap - EXIT
+          R="$PWD/image-root"
+          # Match the exact previously retained Bionic runtime. Only public AOSP APEX
+          # candidates are considered; no vendor/ODM, client APKs, or game data.
+          for name in com.android.runtime com.android.art com.android.vndk.v31; do
+            mkdir -p "apex-extract/$name"
+            if test -d "$R/system/apex/$name"; then
+              sudo cp -a "$R/system/apex/$name/." "apex-extract/$name/"
+            else
+              src="$(find "$R/system/apex" "$R/apex" -maxdepth 1 -type f -name "$name*.apex" -print -quit 2>/dev/null || true)"
+              if test -n "$src"; then
+                unzip -p "$src" apex_payload.img > "$name.img"
+                sudo debugfs -R "rdump / $PWD/apex-extract/$name" "$name.img"
+              fi
+            fi
+          done
+          sudo sha256sum apex-extract/com.android.runtime/bin/linker64 | grep '^ce14b6e01f1ad31edb1188ca8711cff55342e4c33434df0d3d3e6472de39d933 '
+          sudo sha256sum apex-extract/com.android.runtime/lib64/bionic/libc.so | grep '^d2b993bd513436a26a298a0876ec8f81ce9996073884568bc37a069fbfd779f6 '
+          # Discovery runs only on public OS bytes. If closure is incomplete, retain a
+          # diagnostic receipt, never mark it complete or substitute fake graphics APIs.
+          mkdir output
+          set +e
+          sudo python3 tools/native_conversion/cv22/platform_closure.py image-root apex-extract output/lib64
+          rc=$?
+          set -e
+          sudo chown -R "$(id -u):$(id -g)" output
+          test -s output/lib64/CLOSURE.json
+          cp image-pin.txt output/
+          sudo cp "$R/system/etc/NOTICE.xml.gz" output/
+          sudo chown "$(id -u):$(id -g)" output/NOTICE.xml.gz
+          printf '%s\n' 'AOSP source: https://android.googlesource.com/' 'Redroid source and patches: https://github.com/remote-android/redroid-patches' 'Exact public image pinned; system/ and selected public APEX candidates only. No proprietary app binaries. Audit notice/source obligations before distribution. No GPU or Android app proof.' > output/PROVENANCE.txt
+          echo "$rc" > output/CLOSURE_EXIT.txt
+          (cd output; find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/cv22-platform-sha; cp /tmp/cv22-platform-sha SHA256SUMS; sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv22-platform-candidate-closure
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Enforce complete dependency discovery
+        run: test "$(cat output/CLOSURE_EXIT.txt)" = 0
