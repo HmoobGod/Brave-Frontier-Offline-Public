@@ -39,17 +39,15 @@ jobs:
           cp image.txt out/kit/provenance/debian-image.txt
           cp ubuntu-image.txt out/kit/provenance/ubuntu-image.txt
           echo "$id" > image-id.txt
-      - name: Actual ARM64 full-system TCG boot in networkless container
+      - name: Seal acquired guest candidate before execution
         run: |
           set -euo pipefail
-          docker run --rm --network none --platform linux/amd64 -v "$PWD/out:/out" "$(cat image-id.txt)" bash /out/kit/boot_guest.sh /out/kit/guest-boot.log
-          sudo chown -R "$(id -u):$(id -g)" out
           (cd out/kit; find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/cv26-pins; cp /tmp/cv26-pins SHA256SUMS; sha256sum -c SHA256SUMS)
           tar -C out -czf cv26-kit.tar.gz kit
           sha256sum cv26-kit.tar.gz > cv26-kit.tar.gz.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: cv26-portable-qemu-arm64-kit
+          name: cv26-portable-qemu-arm64-guest-candidate
           path: |
             cv26-kit.tar.gz
             cv26-kit.tar.gz.sha256
@@ -58,8 +56,25 @@ jobs:
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
-          name: cv26-corresponding-source
+          name: cv26-guest-corresponding-source
           path: out/source/
           if-no-files-found: error
           retention-days: 90
           compression-level: 0
+      - name: Actual ARM64 full-system TCG boot in networkless container
+        run: |
+          set -uo pipefail
+          mkdir -p out/receipt
+          docker run --rm --network none --platform linux/amd64 -v "$PWD/out:/out" "$(cat image-id.txt)" bash /out/kit/boot_guest.sh /out/receipt/guest-boot.log
+          rc=$?
+          sudo chown -R "$(id -u):$(id -g)" out/receipt
+          printf '%s\n' "$rc" > out/receipt/exit.txt
+          if test -f out/receipt/guest-boot.log; then tail -100 out/receipt/guest-boot.log; fi
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv26-guest-boot-receipt
+          path: out/receipt/
+          if-no-files-found: warn
+          retention-days: 90
