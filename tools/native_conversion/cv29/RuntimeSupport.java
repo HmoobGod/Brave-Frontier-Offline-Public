@@ -62,7 +62,7 @@ public final class RuntimeSupport {
         return activity;
     }
     public static void attachResources(Resources res){
-        if(!res.getLoaders().contains(resources))res.addLoaders(resources);
+        res.addLoaders(resources); // public, idempotent API; no hidden getLoaders call
         try(InputStream in=res.getAssets().open("104BattleEffectThunderAdd.sam")){
             MessageDigest d=MessageDigest.getInstance("SHA-256");byte[] b=new byte[4096];int total=0;
             for(int n;(n=in.read(b))!=-1;){total+=n;if(total>1451)throw new IOException("asset size mismatch");d.update(b,0,n);}
