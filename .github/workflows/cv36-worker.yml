@@ -1,0 +1,28 @@
+name: CV36 source-level offline worker
+on:
+  push:
+    branches: [native-conversion-cv30]
+    paths: ['.github/workflows/cv36-worker.yml','tools/native_conversion/cv36/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-worker:
+    if: github.ref == 'refs/heads/native-conversion-cv30'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise exact source adapter
+        run: |
+          set -euo pipefail
+          cd tools/native_conversion/cv36
+          clang++ -std=c++17 -Wall -Wextra -Werror -pthread -fsanitize=address,undefined test_offline_http.cpp -o /tmp/cv36-test
+          /tmp/cv36-test
+          mkdir -p /tmp/cv36-upstream
+          for f in HttpClient.cpp HttpRequest.h HttpResponse.h; do
+            curl --fail --location --retry 2 "https://raw.githubusercontent.com/decompfrontier/client/1964d51a53adcf330fc9549c75ada565da72ab76/libs/cocos2d-x/extensions/network/$f" -o "/tmp/cv36-upstream/$f"
+          done
+          python3 test_community.py /tmp/cv36-upstream
+          python3 prepare_community.py /tmp/cv36-upstream/HttpClient.cpp /tmp/cv36-upstream/HttpClient.offline.cpp
+          sha256sum /tmp/cv36-upstream/HttpClient.offline.cpp
