@@ -1,0 +1,44 @@
+name: CV26 independent portable QEMU host acquisition
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv26-host.yml','tools/native_conversion/cv26/host_only.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover public host tools and sources
+        run: |
+          set -euo pipefail
+          mkdir out
+          docker pull --platform linux/amd64 debian:trixie-slim
+          id="$(docker image inspect --format '{{.Id}}' debian:trixie-slim)"
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Architecture}}' "$id" > image.txt
+          docker run --rm -v "$PWD/tools/native_conversion/cv26:/src:ro" -v "$PWD/out:/out" "$id" bash /src/host_only.sh
+          sudo chown -R "$(id -u):$(id -g)" out
+          cp image.txt out/host-kit/provenance/debian-image.txt
+          (cd out/host-kit; find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/cv26-host-pins; cp /tmp/cv26-host-pins SHA256SUMS; sha256sum -c SHA256SUMS)
+          tar -C out -czf cv26-host-kit.tar.gz host-kit
+          sha256sum cv26-host-kit.tar.gz > cv26-host-kit.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv26-host-kit
+          path: |
+            cv26-host-kit.tar.gz
+            cv26-host-kit.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv26-host-qemu-source
+          path: out/qemu-source/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0

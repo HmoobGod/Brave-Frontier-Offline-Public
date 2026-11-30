@@ -113,7 +113,7 @@ qver="$(dpkg-query -W -f='${source:Version}' qemu-system-arm)"
 bsource="$(dpkg-deb -f "$bb" Source)"
 bver="$(printf '%s' "$bsource" | sed -n 's/^busybox (\(.*\))$/\1/p')"
 if [ -z "$bver" ]; then bver="$(dpkg-deb -f "$bb" Version)"; fi
-lver="$(sed 's/^linux=//' "$O/ubuntu-kernel/source-version.txt")"
+lspec="$(cat "$O/ubuntu-kernel/source-version.txt")"
 # Linux binary package can come from linux-signed-arm64; source dependency
 # is the same-version linux package. Record source package metadata separately.
 cd "$O/source"
@@ -122,5 +122,5 @@ for spec in "qemu=$qver" "busybox=$bver"; do
 done
 (sha256sum *.dsc *.tar.* > SHA256SUMS)
 cp /etc/apt/sources.list.d/debian.sources "$K/provenance/apt-sources.txt"
-printf '%s\n' "qemu=$qver" "linux=$lver" "busybox=$bver" > "$K/provenance/source-versions.txt"
+printf '%s\n' "qemu=$qver" "$lspec" "busybox=$bver" > "$K/provenance/source-versions.txt"
 "$K/run-qemu.sh" --version | tee "$K/provenance/qemu-version.txt"
