@@ -1,0 +1,19 @@
+name: CV40 asynchronous owner mailbox
+on:
+  push:
+    branches: [native-conversion-cv30]
+    paths: ['.github/workflows/cv40-async.yml','tools/native_conversion/cv40/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-mailbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate asynchronous lifecycle
+        run: |
+          cd tools/native_conversion
+          clang -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -fsanitize=address,undefined -pthread -Icv14 cv40/async_dls.c cv40/test_async.c -o /tmp/cv40-test
+          /tmp/cv40-test
