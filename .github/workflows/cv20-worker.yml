@@ -1,0 +1,50 @@
+name: CV20 link CV19 worker against verified ARM64 server
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv20-worker.yml','tools/native_conversion/cv20/worker_probe.cpp']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  worker:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact CV14 binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15329430289/zip > cv14.zip
+          echo '3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b  cv14.zip' | sha256sum -c -
+          unzip -q cv14.zip -d retained
+          (cd retained; sha256sum -c SHA256SUMS)
+          echo '259e2f3d9f503621bb53072e99df58d0c26f9c30035959fc036adaf2fe32ece8  tools/native_conversion/cv19/worker_transport.hpp' | sha256sum -c -
+      - name: Install exact matching NDK
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o ndk.zip
+          echo '87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b  ndk.zip' | sha1sum -c -
+          unzip -q ndk.zip
+      - name: Link only worker diagnostic
+        run: |
+          set -euo pipefail
+          NDK="$PWD/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64"
+          mkdir output
+          "$NDK/bin/aarch64-linux-android30-clang++" -std=c++17 -O2 -Wall -Wextra -Werror -fPIE -pie tools/native_conversion/cv20/worker_probe.cpp -L"$PWD/retained" -lbfbridge -Wl,-rpath-link,"$PWD/retained" -Wl,-z,defs,-z,max-page-size=16384 -Wl,-rpath,'$ORIGIN' -o output/bf-worker-probe
+          "$NDK/bin/llvm-readelf" -h -d -l -W output/bf-worker-probe > output/worker.elf.txt
+          grep -q AArch64 output/worker.elf.txt
+          grep -q libbfbridge.so output/worker.elf.txt
+          cp tools/native_conversion/cv20/worker_probe.cpp tools/native_conversion/cv19/worker_transport.hpp tools/native_conversion/cv14/bridge.h output/
+          (cd output; sha256sum bf-worker-probe worker_probe.cpp worker_transport.hpp bridge.h > SHA256SUMS)
+          echo 'LINK ONLY; private data runtime not executed; no APK.' > output/STATUS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv20-worker-probe
+          path: output/
+          if-no-files-found: error
+          retention-days: 90
