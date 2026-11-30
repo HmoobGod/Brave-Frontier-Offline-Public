@@ -16,9 +16,14 @@ if [ ! -c /dev/binder ] || [ ! -c /dev/hwbinder ] || [ ! -c /dev/vndbinder ]; th
   sudo mkdir -p /dev/cv24-binderfs
   sudo mount -t binder binder /dev/cv24-binderfs
   sudo python3 - <<'PY'
-import fcntl,struct
+import fcntl,struct,os,stat
 with open('/dev/cv24-binderfs/binder-control','rb+',buffering=0) as ctl:
  for name in (b'binder',b'hwbinder',b'vndbinder'):
+  existing='/dev/cv24-binderfs/'+name.decode()
+  if os.path.exists(existing):
+   assert stat.S_ISCHR(os.stat(existing).st_mode), existing
+   print(name.decode(),'already allocated by kernel')
+   continue
   data=bytearray(struct.pack('=256sII',name,0,0))
   # _IOWR('b', 1, struct binderfs_device), 264 bytes
   fcntl.ioctl(ctl.fileno(),0xC1086201,data,True)
@@ -39,7 +44,7 @@ cleanup() {
  if mountpoint -q /dev/cv24-binderfs; then sudo umount /dev/cv24-binderfs || true; fi
 }
 trap cleanup EXIT
-docker run -d --name "$name" --privileged --network none "${devices[@]}" "$image" androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest androidboot.redroid_width=720 androidboot.redroid_height=1280
+docker run -d --name "$name" --privileged --network none --mount type=volume,destination=/data "${devices[@]}" "$image" androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest androidboot.redroid_width=720 androidboot.redroid_height=1280
 test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$name")" = none
 docker inspect --format '{{json .NetworkSettings.Networks}}' "$name" > "$out/network.json"
 docker exec "$name" ip -o link show > "$out/interfaces.txt"
