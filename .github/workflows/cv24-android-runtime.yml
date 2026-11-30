@@ -1,0 +1,53 @@
+name: CV24 isolated Android ARM64 translation lifecycle
+on:
+  push:
+    branches: [native-conversion-ci]
+    paths: ['.github/workflows/cv24-android-runtime.yml','tools/native_conversion/cv24/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-host-capability:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Report ARM host readiness without modifying the kernel
+        run: |
+          uname -m
+          uname -r
+          for f in /dev/kvm /dev/binder /dev/binderfs /dev/ashmem; do if test -e "$f"; then ls -ld "$f"; else echo "$f absent"; fi; done
+          grep -E 'binder|ashmem' /proc/filesystems || true
+          modinfo binder_linux || true
+  translated-android:
+    if: github.ref == 'refs/heads/native-conversion-ci'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover pinned public bridge artifact and SDK tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15329430289/zip > cv14.zip
+          echo '3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b  cv14.zip' | sha256sum -c -
+          unzip -q cv14.zip -d retained
+          sdkmanager --install "platform-tools" "emulator" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name cv24 --package "system-images;android-35;google_apis;x86_64"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Build independently authored diagnostic APK
+        run: bash tools/native_conversion/cv24/build_probe.sh retained "$RUNNER_TEMP/cv24-build"
+      - name: Boot full Android in loopback-only network namespace and execute JNI and GL
+        run: bash tools/native_conversion/cv24/run_probe.sh "$RUNNER_TEMP/cv24-build/probe.apk" "$RUNNER_TEMP/cv24-receipt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv24-runtime-receipt
+          path: |
+            ${{ runner.temp }}/cv24-receipt/
+            ${{ runner.temp }}/cv24-build/permissions.txt
+          if-no-files-found: warn
+          retention-days: 30
