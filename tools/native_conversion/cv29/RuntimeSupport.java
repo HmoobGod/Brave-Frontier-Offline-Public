@@ -26,19 +26,19 @@ public final class RuntimeSupport {
     private static ResourcesLoader resources;
     private static ClassLoader loader;
     private static Class<?> originalClass;
-    private static boolean originalCreated;
+    private static boolean originalCreated,engine;
     private static final Handler main=new Handler(Looper.getMainLooper());
     public static void record(String s){
         if(app==null)app=HostApplication.current;
-        if(app!=null)try{PrivateInputs.stage(app,s);}catch(IOException e){throw new IllegalStateException("cannot preserve diagnostic receipt",e);}
+        if(app!=null)try{PrivateInputs.stage(app,engine,s);}catch(IOException e){throw new IllegalStateException("cannot preserve diagnostic receipt",e);}
     }
-    static Activity create(HostApplication a,ClassLoader parent)throws Exception{
-        app=a;PrivateInputs.check(app!=null,"host Application missing");PrivateInputs.requireOffline(app);
-        PrivateInputs.check(PrivateInputs.receipt(app).createNewFile(),"test already attempted; preserve receipt");
-        record("START: real Android Activity factory; host package identity; no INTERNET");
+    static Activity create(HostApplication a,ClassLoader parent,boolean engineMode)throws Exception{
+        app=a;engine=engineMode;PrivateInputs.check(app!=null,"host Application missing");PrivateInputs.requireOffline(app);
+        PrivateInputs.check(PrivateInputs.receipt(app,engine).createNewFile(),"test already attempted; preserve receipt");
+        record("START: "+(engine?"original Cocos engine Activity (not full game launcher)":"full original launcher Activity")+"; host identity; no INTERNET");
         File root=PrivateInputs.root(app);PrivateInputs.verify(app,root);original=PrivateInputs.apk(root);
         record("PASS: unchanged original APK and native library pins");
-        File shim=new File(app.getCodeCacheDir(),"cv29-adapter.dex");
+        File shim=new File(app.getCodeCacheDir(),engine?"cv29-engine-adapter.dex":"cv29-adapter.dex");
         PrivateInputs.check(!shim.exists(),"unexpected existing adapter");
         try(InputStream in=app.getAssets().open("cv29-adapter.dex")){
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] b=new byte[8192];
@@ -55,10 +55,11 @@ public final class RuntimeSupport {
         Class<?> helper=Class.forName("org.cocos2dx.lib.Cocos2dxHelper",false,loader);
         PrivateInputs.check(originalClass.getClassLoader()==loader&&Boolean.TRUE.equals(helper.getMethod("isNativeLibraryLoaded").invoke(null)),"original initializer failed");
         record("PASS: original initializer in Activity class loader");
-        Class<?> adapter=Class.forName("org.bravefrontier.cv29adapter.OriginalActivity",true,loader);
-        PrivateInputs.check(adapter.getSuperclass()==originalClass,"original superclass mismatch");
+        Class<?> expected=engine?Class.forName("org.cocos2dx.lib.Cocos2dxActivity",false,loader):originalClass;
+        Class<?> adapter=Class.forName(engine?"org.bravefrontier.cv29adapter.EngineActivity":"org.bravefrontier.cv29adapter.OriginalActivity",true,loader);
+        PrivateInputs.check(adapter.getSuperclass()==expected,"original superclass mismatch");
         Activity activity=(Activity)adapter.getDeclaredConstructor().newInstance();
-        record("PASS: actual original BraveFrontier constructor returned");
+        record("PASS: actual "+expected.getName()+" constructor returned");
         return activity;
     }
     public static void attachResources(Resources res){
@@ -79,7 +80,7 @@ public final class RuntimeSupport {
     }
     public static String originalPath(){return original.getAbsolutePath();}
     public static void beforeCreate(Activity a){
-        record("START: original BraveFrontier.onCreate (real framework Activity)");
+        record("START: "+(engine?"original Cocos2dxActivity.onCreate":"original BraveFrontier.onCreate")+" (real framework Activity)");
         try{PrivateInputs.requireOffline(a);}catch(Exception e){throw new IllegalStateException(e);}
         attachResources(a.getResources());
         // Preserve the failure before Android process teardown; no crash suppression.
@@ -90,7 +91,7 @@ public final class RuntimeSupport {
     }
     public static void failed(String phase,Throwable t){record("FAIL "+phase+": "+PrivateInputs.error(t));}
     public static void afterCreate(Activity a){
-        originalCreated=true;record("PASS: original BraveFrontier.onCreate returned");
+        originalCreated=true;record("PASS: "+(engine?"original Cocos2dxActivity.onCreate":"original BraveFrontier.onCreate")+" returned");
         observeSurface(a,"after-create",0);
     }
     public static void resumed(Activity a){record("PASS: original onResume returned");if(originalCreated)observeSurface(a,"after-resume",0);}

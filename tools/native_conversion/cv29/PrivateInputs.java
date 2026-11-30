@@ -25,7 +25,8 @@ final class PrivateInputs {
     static File root(Context c){return new File(c.getFilesDir(),"original-v25");}
     static File apk(File root){return new File(root,"source.apk");}
     static File libs(File root){return new File(root,"arm64");}
-    static File receipt(Context c){return new File(c.getFilesDir(),"client-receipt.txt");}
+    static File receipt(Context c){return receipt(c,false);}
+    static File receipt(Context c,boolean engine){return new File(c.getFilesDir(),engine?"engine-receipt.txt":"client-receipt.txt");}
     static void check(boolean b,String message)throws IOException{if(!b)throw new IOException(message);}
     static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte x:bytes)s.append(String.format(Locale.ROOT,"%02x",x&255));return s.toString();}
     static String sha(byte[] b)throws Exception{return hex(MessageDigest.getInstance("SHA-256").digest(b));}
@@ -94,13 +95,15 @@ final class PrivateInputs {
         if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File x:children)deleteOwn(x);}
         f.delete();
     }
-    static void stage(Context c,String line)throws IOException{
-        try(FileOutputStream out=new FileOutputStream(receipt(c),true)){
+    static void stage(Context c,String line)throws IOException{stage(c,false,line);}
+    static void stage(Context c,boolean engine,String line)throws IOException{
+        try(FileOutputStream out=new FileOutputStream(receipt(c,engine),true)){
             out.write((line+"\n").getBytes(StandardCharsets.UTF_8));out.getFD().sync();
         }
     }
-    static String readReport(Context c){
-        File f=receipt(c);if(!f.isFile())return "No original-client run yet.";
+    static String readReport(Context c){return readReport(c,false);}
+    static String readReport(Context c,boolean engine){
+        File f=receipt(c,engine);if(!f.isFile())return "No original-client run yet.";
         try(FileInputStream in=new FileInputStream(f);ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] b=new byte[4096];for(int n;(n=in.read(b))!=-1;){if(out.size()+n>65536)return "Report size limit reached";out.write(b,0,n);}
             return new String(out.toByteArray(),StandardCharsets.UTF_8);

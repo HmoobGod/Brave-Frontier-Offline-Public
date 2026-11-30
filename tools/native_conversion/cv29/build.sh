@@ -9,10 +9,10 @@ out="$(realpath -m "$1")"
 mkdir -p "$out"/{classes,stub,adapter,adapterdex,dex,lib/arm64-v8a,assets/source,delivery}
 # Compiler-only superclass stub. Never package stub or original classes.
 javac -source 8 -target 8 -classpath "$jar" -d "$out/classes" "$here"/*.java
-javac -source 8 -target 8 -classpath "$jar" -d "$out/stub" "$here/compile-stub/sg/gumi/bravefrontier/BraveFrontier.java"
+javac -source 8 -target 8 -classpath "$jar" -d "$out/stub" "$here/compile-stub/sg/gumi/bravefrontier/BraveFrontier.java" "$here/compile-stub/org/cocos2dx/lib/Cocos2dxActivity.java"
 jar cf "$out/stub.jar" -C "$out/stub" .
 jar cf "$out/host.jar" -C "$out/classes" .
-javac -source 8 -target 8 -classpath "$jar:$out/host.jar:$out/stub.jar" -d "$out/adapter" "$here/adapter/org/bravefrontier/cv29adapter/OriginalActivity.java"
+javac -source 8 -target 8 -classpath "$jar:$out/host.jar:$out/stub.jar" -d "$out/adapter" "$here/adapter/org/bravefrontier/cv29adapter/"*.java
 "$bt/d8" --min-api 30 --lib "$jar" --classpath "$out/stub.jar" --classpath "$out/host.jar" --output "$out/adapterdex" $(find "$out/adapter" -name '*.class')
 cp "$out/adapterdex/classes.dex" "$out/assets/cv29-adapter.dex"
 "$bt/d8" --min-api 30 --lib "$jar" --output "$out/dex" "$out/host.jar"
@@ -48,7 +48,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
  host=classes(z.read('classes.dex')); adapter=classes(z.read('assets/cv29-adapter.dex'))
  assert all(x.startswith('Lorg/bravefrontier/cv29activity/') for x in host),host
- assert adapter=={'Lorg/bravefrontier/cv29adapter/OriginalActivity;'},adapter
+ assert adapter=={'Lorg/bravefrontier/cv29adapter/OriginalActivity;','Lorg/bravefrontier/cv29adapter/EngineActivity;'},adapter
  assert [n for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')]==['lib/arm64-v8a/libcv29marker.so']
  print('Only independent host/adapter classes and ARM64 marker packaged. No original game bytes or superclass stub dex.')
 PY
