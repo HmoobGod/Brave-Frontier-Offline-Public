@@ -27,7 +27,7 @@ vmlinuz="$(find "$W/guest/boot" -name 'vmlinuz-*' -print -quit)"
 test -s "$cfg"; test -s "$vmlinuz"
 cp "$cfg" "$K/guest/kernel.config"
 grep -E '^CONFIG_ANDROID_BINDER_IPC=(m|y)$' "$cfg"
-grep -Fx 'CONFIG_ANDROID_BINDERFS=y' "$cfg"
+grep -E '^CONFIG_ANDROID_BINDERFS=(m|y)$' "$cfg"
 grep -Fx 'CONFIG_BLK_DEV_INITRD=y' "$cfg"
 if gzip -t "$vmlinuz" 2>/dev/null; then gzip -dc "$vmlinuz" > "$K/guest/Image"; else cp "$vmlinuz" "$K/guest/Image"; fi
 file "$K/guest/Image" | tee "$K/provenance/kernel-file.txt"
@@ -38,16 +38,28 @@ test -s "$busybox"; install -m 755 "$busybox" "$R/bin/busybox"
 for n in sh mount insmod mkdir cat uname poweroff sleep sync ls; do ln -s busybox "$R/bin/$n"; done
 mknod -m 600 "$R/dev/console" c 5 1
 mknod -m 666 "$R/dev/null" c 1 3
-if grep -Fxq 'CONFIG_ANDROID_BINDER_IPC=m' "$cfg"; then
- module="$(find "$W/guest" -name 'binder_linux.ko*' -print -quit)"
+# BinderFS may be integrated into binder_linux or packaged separately.
+unpack_module() {
+ local module="$1" dest="$2"
  test -s "$module"
- test -z "$(modinfo -F depends "$module")"
  case "$module" in
-  *.zst) zstd -dc "$module" > "$R/binder.ko";;
-  *.xz) xz -dc "$module" > "$R/binder.ko";;
-  *.gz) gzip -dc "$module" > "$R/binder.ko";;
-  *) cp "$module" "$R/binder.ko";;
+  *.zst) zstd -dc "$module" > "$dest";;
+  *.xz) xz -dc "$module" > "$dest";;
+  *.gz) gzip -dc "$module" > "$dest";;
+  *) cp "$module" "$dest";;
  esac
+ modinfo "$dest" >> "$K/provenance/binder-modinfo.txt"
+}
+if grep -Fxq 'CONFIG_ANDROID_BINDER_IPC=m' "$cfg"; then
+ module="$(find "$W/guest" \( -name 'binder_linux.ko*' -o -name 'binder.ko*' \) -print -quit)"
+ unpack_module "$module" "$R/binder.ko"
+ test -z "$(modinfo -F depends "$R/binder.ko")"
+fi
+fsmod="$(find "$W/guest" -name 'binderfs.ko*' -print -quit)"
+if [ -n "$fsmod" ]; then
+ unpack_module "$fsmod" "$R/binderfs.ko"
+ deps="$(modinfo -F depends "$R/binderfs.ko")"
+ [[ -z "$deps" || "$deps" = binder_linux || "$deps" = binder ]]
 fi
 aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror "$S/binder_probe.c" -o "$R/bin/binder_probe"
 cat > "$R/init" <<'INIT'
@@ -60,7 +72,8 @@ mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 echo "CV26_GUEST_ARCH $(uname -m)"
 test "$(uname -m)" = aarch64
-if [ -f /binder.ko ]; then insmod /binder.ko devices=binder,hwbinder,vndbinder; fi
+if [ -f /binder.ko ]; then insmod /binder.ko; fi
+if [ -f /binderfs.ko ]; then insmod /binderfs.ko; fi
 mkdir -p /dev/binderfs
 mount -t binder binder /dev/binderfs
 /bin/binder_probe

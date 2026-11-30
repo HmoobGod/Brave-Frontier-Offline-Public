@@ -19,6 +19,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          bash -n tools/native_conversion/cv26/ubuntu_kernel.sh
+          bash -n tools/native_conversion/cv26/build_vm.sh
+          bash -n tools/native_conversion/cv26/boot_guest.sh
           mkdir out
           gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15348263880/zip > host.zip
           echo '966a2ed9b6de059ecc5eac308eddcfb6443e60a8f61633f2ecd093d57f09426d  host.zip' | sha256sum -c -
