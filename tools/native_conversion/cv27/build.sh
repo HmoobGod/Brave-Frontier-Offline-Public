@@ -14,7 +14,7 @@ echo '0c52cfab2df0d957d8b346a2bdc5ae8d71feca2591924d77e1cd724d5bf74352  libc++_s
 echo '259e2f3d9f503621bb53072e99df58d0c26f9c30035959fc036adaf2fe32ece8  worker_transport.hpp' | (cd "$here/../cv19"; sha256sum -c -)
 cp "$bundle"/{libofflinemod.so,libbfbridge.so,libc++_shared.so} "$out/lib/arm64-v8a/"
 "$ndk/bin/aarch64-linux-android30-clang" -std=c11 -D_GNU_SOURCE -fPIC -O2 -Wall -Wextra -Werror -c "$here/../cv21/file_delivery.c" -o "$out/file_delivery.o"
-"$ndk/bin/aarch64-linux-android30-clang++" -shared -std=c++17 -O2 -Wall -Wextra -Werror -Wl,-z,defs,-z,max-page-size=16384 -L"$bundle" -Wl,-rpath-link,"$bundle" "$here/tablet.cpp" "$out/file_delivery.o" -lbfbridge -lGLESv2 -o "$out/lib/arm64-v8a/libcv27tablet.so"
+"$ndk/bin/aarch64-linux-android30-clang++" -shared -fPIC -fvisibility=hidden -std=c++17 -O2 -Wall -Wextra -Werror -Wl,-z,defs,-z,max-page-size=16384 -L"$bundle" -Wl,-rpath-link,"$bundle" "$here/tablet.cpp" "$out/file_delivery.o" -lbfbridge -lGLESv2 -o "$out/lib/arm64-v8a/libcv27tablet.so"
 javac -source 8 -target 8 -classpath "$jar" -d "$out/classes" "$here/TabletActivity.java"
 "$bt/d8" --min-api 30 --lib "$jar" --output "$out/dex" $(find "$out/classes" -name '*.class')
 "$bt/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" -o "$out/unsigned.apk"
