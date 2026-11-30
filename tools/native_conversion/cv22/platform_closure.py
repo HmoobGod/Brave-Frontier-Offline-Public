@@ -21,7 +21,7 @@ def collect(root,apex,out):
   name=q.popleft()
   if name in seen:continue
   seen.add(name)
-  if not re.fullmatch(r'lib[A-Za-z0-9_.+-]+\.so',name):raise ValueError('unexpected dependency '+name)
+  if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+@-]*\.so',name):raise ValueError('unexpected dependency '+name)
   found=None
   for d in dirs:
    p=d/name
