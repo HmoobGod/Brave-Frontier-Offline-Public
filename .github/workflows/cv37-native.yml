@@ -1,0 +1,65 @@
+name: CV37 actual ARM64 worker probe compiler (public inputs only)
+on:
+  push:
+    branches: [native-conversion-cv30]
+    paths: ['.github/workflows/cv37-native.yml','tools/native_conversion/cv37/native_probe.cpp']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/native-conversion-cv30'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact public server bridge and pinned SDK tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15329430289/zip > cv14.zip
+          echo '3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b  cv14.zip' | sha256sum -c -
+          unzip -q cv14.zip -d retained
+          export ANDROID_HOME="$RUNNER_TEMP/cv27-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o cli.zip
+          echo '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  cli.zip' | sha256sum -c -
+          unzip -q cli.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
+      - name: Compile exact ARM64 worker against retained public bridge
+        run: |
+          set -euo pipefail
+          cd retained
+          sha256sum -c SHA256SUMS
+          echo '20f856501929eb27aa7a5832defaf67dba0919a36a4e1c65a995774e22525d6f  libofflinemod.so' | sha256sum -c -
+          echo '572ef6335e09b7b64548d8d2afba22daa745fa41a58caa4c8fb7488830db56ab  libbfbridge.so' | sha256sum -c -
+          echo '0c52cfab2df0d957d8b346a2bdc5ae8d71feca2591924d77e1cd724d5bf74352  libc++_shared.so' | sha256sum -c -
+          cd ..
+          mkdir -p "$RUNNER_TEMP/cv37-delivery" "$RUNNER_TEMP/cv37-header/openssl"
+          # Compile-only declaration of the public SHA256 C ABI; actual implementation
+          # is the pinned community server DSO, not a stub or Android private library.
+          printf '#pragma once\n#include <stddef.h>\n#ifdef __cplusplus\nextern "C" {\n#endif\nunsigned char *SHA256(const unsigned char *, size_t, unsigned char *);\n#ifdef __cplusplus\n}\n#endif\n' > "$RUNNER_TEMP/cv37-header/openssl/sha.h"
+          ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cd tools/native_conversion
+          "$ndk/aarch64-linux-android30-clang" -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -O2 -c cv21/file_delivery.c -o "$RUNNER_TEMP/cv37-publish.o"
+          "$ndk/aarch64-linux-android30-clang++" -std=c++17 -Wall -Wextra -Werror -O2 -pthread -I"$RUNNER_TEMP/cv37-header" -Wl,-z,defs,-z,max-page-size=16384 -L"$GITHUB_WORKSPACE/retained" -Wl,-rpath-link,"$GITHUB_WORKSPACE/retained" cv37/native_probe.cpp "$RUNNER_TEMP/cv37-publish.o" -lbfbridge -lofflinemod -o "$RUNNER_TEMP/cv37-delivery/bf-cv37-native-probe"
+          cd "$RUNNER_TEMP/cv37-delivery"
+          "$ndk/llvm-readelf" -h -d -Ws bf-cv37-native-probe > ELF.txt
+          grep -q AArch64 ELF.txt
+          grep -q libbfbridge.so ELF.txt
+          grep -q libofflinemod.so ELF.txt
+          sha256sum bf-cv37-native-probe > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv37-native-probe
+          path: ${{ runner.temp }}/cv37-delivery/
+          if-no-files-found: error
+          retention-days: 90
