@@ -15,7 +15,7 @@ def elf_dynamic(p):
  return re.findall(r'\(NEEDED\).*?\[([^\]]+)\]',s)
 def collect(root,apex,out):
  root=root.resolve(strict=True);apex=apex.resolve(strict=True);out.mkdir(parents=True,exist_ok=False)
- dirs=[root/'system/lib64',root/'system_ext/lib64',root/'product/lib64']+[p/'lib64' for p in sorted(apex.iterdir()) if p.is_dir()]
+ dirs=[root/'system/lib64',root/'system_ext/lib64',root/'product/lib64']+[p/'lib64' for p in sorted(apex.iterdir()) if p.is_dir()]+[apex/'com.android.runtime/lib64/bionic']
  records={};missing=[];q=collections.deque(START);seen=set(BASE)
  while q:
   name=q.popleft()
