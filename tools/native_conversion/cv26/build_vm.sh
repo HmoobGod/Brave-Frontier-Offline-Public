@@ -13,18 +13,14 @@ sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sourc
 apt-get update -qq
 apt-get install -y --no-install-recommends qemu-system-arm qemu-utils cpio kmod gzip xz-utils zstd binutils gcc-aarch64-linux-gnu libc6-dev-arm64-cross ca-certificates python3 file
 cd "$W/debs"
-apt-get download linux-image-arm64:arm64 busybox-static:arm64
-meta="$(find . -name 'linux-image-arm64_*.deb' -print -quit)"
-test -n "$meta"
-kernel="$(dpkg-deb -f "$meta" Depends | grep -oE 'linux-image-[0-9][A-Za-z0-9.+~-]*-arm64' | head -1)"
-test -n "$kernel"
-apt-get download "$kernel:arm64"
-image="$(find . -name "$kernel"'_*.deb' -print -quit)"
+apt-get download busybox-static:arm64
 bb="$(find . -name 'busybox-static_*.deb' -print -quit)"
-test -s "$image"; test -s "$bb"
-sha256sum *.deb > "$K/provenance/guest-packages.sha256"
-for p in "$image" "$bb" "$meta"; do dpkg-deb -f "$p" >> "$K/provenance/guest-packages.txt"; done
-dpkg-deb -x "$image" "$W/guest"
+test -s "$bb"
+sha256sum *.deb > "$K/provenance/guest-busybox.sha256"
+dpkg-deb -f "$bb" > "$K/provenance/guest-busybox.txt"
+test -d "$O/ubuntu-kernel/root"
+cp -a "$O/ubuntu-kernel/root/." "$W/guest/"
+cp "$O/ubuntu-kernel/"{package-metadata.txt,packages.sha256,source-version.txt,apt-sources.txt} "$K/provenance/"
 dpkg-deb -x "$bb" "$W/guest"
 cfg="$(find "$W/guest/boot" -name 'config-*' -print -quit)"
 vmlinuz="$(find "$W/guest/boot" -name 'vmlinuz-*' -print -quit)"
@@ -100,7 +96,7 @@ RUN
 chmod 755 "$K/run-qemu.sh"
 cp "$S/boot_guest.sh" "$K/"
 cp "$S/binder_probe.c" "$K/provenance/"
-cp "$S/build_vm.sh" "$K/provenance/"
+cp "$S/build_vm.sh" "$S/ubuntu_kernel.sh" "$K/provenance/"
 dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$K/provenance/installed-package-versions.tsv"
 mkdir -p "$K/provenance/copyright"
 for f in /usr/share/doc/*/copyright; do
@@ -114,12 +110,14 @@ for f in "$W"/guest/usr/share/doc/*/copyright; do
 done
 # Exact source metadata and actual corresponding archives for QEMU, Linux, BusyBox.
 qver="$(dpkg-query -W -f='${source:Version}' qemu-system-arm)"
-lver="$(dpkg-deb -f "$image" Version)"
-bver="$(dpkg-deb -f "$bb" Version)"
+bsource="$(dpkg-deb -f "$bb" Source)"
+bver="$(printf '%s' "$bsource" | sed -n 's/^busybox (\(.*\))$/\1/p')"
+if [ -z "$bver" ]; then bver="$(dpkg-deb -f "$bb" Version)"; fi
+lver="$(sed 's/^linux=//' "$O/ubuntu-kernel/source-version.txt")"
 # Linux binary package can come from linux-signed-arm64; source dependency
 # is the same-version linux package. Record source package metadata separately.
 cd "$O/source"
-for spec in "qemu=$qver" "linux=$lver" "busybox=$bver"; do
+for spec in "qemu=$qver" "busybox=$bver"; do
  apt-get source --download-only "$spec"
 done
 (sha256sum *.dsc *.tar.* > SHA256SUMS)

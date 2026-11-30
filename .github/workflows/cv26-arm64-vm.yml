@@ -17,12 +17,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir out
+          docker pull --platform linux/amd64 ubuntu:24.04
+          uid="$(docker image inspect --format '{{.Id}}' ubuntu:24.04)"
+          docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Architecture}}' "$uid" > ubuntu-image.txt
+          docker run --rm --platform linux/amd64 -v "$PWD/tools/native_conversion/cv26:/src:ro" -v "$PWD/out:/out" "$uid" bash /src/ubuntu_kernel.sh
           docker pull --platform linux/amd64 debian:trixie-slim
           id="$(docker image inspect --format '{{.Id}}' debian:trixie-slim)"
           docker image inspect --format '{{.Id}} {{json .RepoDigests}} {{.Architecture}}' "$id" > image.txt
           docker run --rm --platform linux/amd64 -v "$PWD/tools/native_conversion/cv26:/src:ro" -v "$PWD/out:/out" "$id" bash /src/build_vm.sh
           sudo chown -R "$(id -u):$(id -g)" out
           cp image.txt out/kit/provenance/debian-image.txt
+          cp ubuntu-image.txt out/kit/provenance/ubuntu-image.txt
           echo "$id" > image-id.txt
       - name: Actual ARM64 full-system TCG boot in networkless container
         run: |
