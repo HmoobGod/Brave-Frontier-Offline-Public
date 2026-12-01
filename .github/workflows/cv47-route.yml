@@ -1,4 +1,4 @@
-name: CV47 signed original DLS route integration (public code only)
+name: CV47 signed original asset transport (public code only)
 on:
   push:
     branches: [native-conversion-cv30]
@@ -39,26 +39,27 @@ jobs:
           set -euo pipefail
           JDK="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
           cd tools/native_conversion
-          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined -pthread -I"$JDK/include" -I"$JDK/include/linux" -Icv40 -Icv41 -Icv14 cv44/test_route.c cv40/async_dls.c cv41/native_queue.c -ldl -o /tmp/cv47-host
-          /tmp/cv47-host
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined -pthread -I"$JDK/include" -I"$JDK/include/linux" -Icv40 -Icv41 -Icv14 cv44/test_route.c cv40/async_dls.c cv41/native_queue.c -ldl -o /tmp/cv46-host
+          /tmp/cv46-host
           clang -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -fsanitize=address,undefined -pthread -Icv14 cv40/async_dls.c cv40/test_async.c -o /tmp/cv40-regression
           /tmp/cv40-regression
           cd ../..
           python3 tools/native_conversion/cv45/test_local_session.py
+          mkdir -p "$RUNNER_TEMP/cv46-policy"
+          javac -d "$RUNNER_TEMP/cv46-policy" tools/native_conversion/cv46/OfflineWebPolicy.java tools/native_conversion/cv46/OfflineWebPolicyTest.java
+          java -cp "$RUNNER_TEMP/cv46-policy" org.bravefrontier.cv29activity.OfflineWebPolicyTest tools/native_conversion/cv46/community_notice.fixture.html retained/LICENSE
           mkdir -p "$RUNNER_TEMP/cv47-policy"
-          javac -d "$RUNNER_TEMP/cv47-policy" tools/native_conversion/cv46/OfflineWebPolicy.java tools/native_conversion/cv46/OfflineWebPolicyTest.java
-          java -cp "$RUNNER_TEMP/cv47-policy" org.bravefrontier.cv29activity.OfflineWebPolicyTest tools/native_conversion/cv46/community_notice.fixture.html retained/LICENSE
           javac -d "$RUNNER_TEMP/cv47-policy" tools/native_conversion/cv47/OfflineResourcePolicy.java tools/native_conversion/cv47/OfflineResourcePolicyTest.java
           java -cp "$RUNNER_TEMP/cv47-policy" org.bravefrontier.cv29activity.OfflineResourcePolicyTest
-          python3 tools/native_conversion/cv47/prepare.py "$RUNNER_TEMP/cv47-source"
-          mkdir -p "$RUNNER_TEMP/cv47-host-test"
-          javac -d "$RUNNER_TEMP/cv47-host-test" "$RUNNER_TEMP/cv47-source/OfflineLifecycle.java" "$RUNNER_TEMP/cv47-source/LauncherContext.java" tools/native_conversion/cv34/LauncherContextTest.java tools/native_conversion/cv35/InheritedLifecycleTest.java
-          java -cp "$RUNNER_TEMP/cv47-host-test" org.bravefrontier.cv29activity.LauncherContextTest
-          java -cp "$RUNNER_TEMP/cv47-host-test" org.bravefrontier.cv29activity.InheritedLifecycleTest
-          bash "$RUNNER_TEMP/cv47-source/build.sh" "$RUNNER_TEMP/cv47-build" retained
+          python3 tools/native_conversion/cv47/prepare.py "$RUNNER_TEMP/cv46-source"
+          mkdir -p "$RUNNER_TEMP/cv46-host-test"
+          javac -d "$RUNNER_TEMP/cv46-host-test" "$RUNNER_TEMP/cv46-source/OfflineLifecycle.java" "$RUNNER_TEMP/cv46-source/LauncherContext.java" tools/native_conversion/cv34/LauncherContextTest.java tools/native_conversion/cv35/InheritedLifecycleTest.java
+          java -cp "$RUNNER_TEMP/cv46-host-test" org.bravefrontier.cv29activity.LauncherContextTest
+          java -cp "$RUNNER_TEMP/cv46-host-test" org.bravefrontier.cv29activity.InheritedLifecycleTest
+          bash "$RUNNER_TEMP/cv46-source/build.sh" "$RUNNER_TEMP/cv46-build" retained
       - uses: actions/upload-artifact@v4
         with:
-          name: cv47-original-dls-route
-          path: ${{ runner.temp }}/cv47-build/delivery/
+          name: cv47-original-assets
+          path: ${{ runner.temp }}/cv46-build/delivery/
           if-no-files-found: error
           retention-days: 90
