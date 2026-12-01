@@ -40,7 +40,7 @@ final class OfflineOriginalWeb {
         WebView view=(WebView)result;
         PrivateInputs.check(view.getContext()==a,"original WebView not owned by trial Activity");
         WebSettings settings=view.getSettings();
-        settings.setJavaScriptEnabled(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+        settings.setJavaScriptEnabled(false);view.removeJavascriptInterface("bfJsInterface");settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         view.setWebViewClient(new LocalClient(documents));
         PrivateInputs.check(settings.getBlockNetworkLoads()&&!settings.getJavaScriptEnabled()&&!settings.getAllowFileAccess()&&!settings.getAllowContentAccess(),"offline WebView isolation not established");
