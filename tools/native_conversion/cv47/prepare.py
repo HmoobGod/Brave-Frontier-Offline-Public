@@ -7,7 +7,7 @@ def edit(file,old,new):
  p=out/file;s=p.read_text();assert s.count(old)==1,(file,old);p.write_text(s.replace(old,new))
 for name in ('OfflineResourcePolicy.java','OfflineResources.java'):shutil.copyfile(here/name,out/name)
 child=out/'adapter/sg/gumi/util';child.mkdir(parents=True,exist_ok=True);shutil.copyfile(here/'Cv47LocalDownloadManager.java',child/'Cv47LocalDownloadManager.java')
-subprocess.run([sys.executable,str(here/'make_resource_stubs.py'),str(out/'compile-stub')],check=True)
+subprocess.run([sys.executable,str(here/'stubs.py'),str(out/'compile-stub')],check=True)
 edit('AndroidManifest.xml','package="org.bravefrontier.cv46web" android:versionCode="46001" android:versionName="CV46.1"','package="org.bravefrontier.cv47asset" android:versionCode="47001" android:versionName="CV47.1"')
 edit('AndroidManifest.xml','BF Offline CV46 Title Web','BF Offline CV47 Title Assets')
 edit('MainActivity.java','CV46 — Original title and local web','CV47 — Original title and local assets')
@@ -25,11 +25,15 @@ edit('RuntimeSupport.java','    static void prepareEngine(HostApplication a,Clas
         Object previous=field.get(null);
         PrivateInputs.check(previous!=null&&previous.getClass()==manager,"unexpected original manager instance");
         synchronized(previous){
-            java.lang.reflect.Field list=manager.getDeclaredField("connections");list.setAccessible(true);
-            PrivateInputs.check(list.get(previous) instanceof java.util.List&&((java.util.List<?>)list.get(previous)).isEmpty(),"original download started too early");
-            OfflineResources.enable();
+            for(String name:new String[]{"connections","status"}){
+                java.lang.reflect.Field list=manager.getDeclaredField(name);list.setAccessible(true);
+                Object pool=list.get(previous);
+                PrivateInputs.check(pool instanceof java.util.ArrayList&&((java.util.ArrayList<?>)pool).isEmpty(),"original download started too early");
+            }
             Object local=adapter.getConstructor().newInstance();
-            adapter.getMethod("prove").invoke(local);
+            OfflineResources.enable(original);
+            try{adapter.getMethod("prove").invoke(local);}finally{OfflineResources.endPreflight();}
+            PrivateInputs.check(field.get(null)==previous,"original resource manager changed during preflight");
             field.set(null,local);
             PrivateInputs.check(field.get(null)==local,"original downloader manager bind failed");
         }
