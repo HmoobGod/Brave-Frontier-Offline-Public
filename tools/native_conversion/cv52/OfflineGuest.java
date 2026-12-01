@@ -20,8 +20,11 @@ final class OfflineGuest {
         String identity=OfflineIdentity.loadOrCreate(context.getNoBackupFilesDir().toPath());
         if(!OfflineIdentity.valid(identity)||!identity.equals(OfflineIdentity.loadOrCreate(context.getNoBackupFilesDir().toPath())))throw new IOException("Local identity reload failed");
         // Seal directory metadata before issuing the first account mutation.
-        java.io.FileDescriptor dir=android.system.Os.open(context.getNoBackupFilesDir().getAbsolutePath(),android.system.OsConstants.O_RDONLY|android.system.OsConstants.O_DIRECTORY|android.system.OsConstants.O_CLOEXEC,0);
-        try{android.system.Os.fsync(dir);}finally{android.system.Os.close(dir);}
+        java.io.FileDescriptor dir=android.system.Os.open(context.getNoBackupFilesDir().getAbsolutePath(),android.system.OsConstants.O_RDONLY|android.system.OsConstants.O_CLOEXEC,0);
+        try{
+            if(!android.system.OsConstants.S_ISDIR(android.system.Os.fstat(dir).st_mode))throw new IOException("Private identity root is not a directory");
+            android.system.Os.fsync(dir);
+        }finally{android.system.Os.close(dir);}
         report.record("PASS identity: private random installation key created or reloaded; no phone or advertising identifier read");
         byte[] bytes=LocalWorker.nativeGuestLogin(identity);
         if(bytes==null||bytes.length==0||bytes.length>4096)throw new IOException("Guest response unavailable");
