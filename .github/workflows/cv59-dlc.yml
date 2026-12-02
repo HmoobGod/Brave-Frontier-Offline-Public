@@ -1,4 +1,4 @@
-name: CV59 signed original DLC delivery (public code only)
+name: CV59.2 signed original DLC and maintenance delivery (public code only)
 on:
   push:
     branches: [native-conversion-cv30]
@@ -62,7 +62,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/cv55-policy"
           javac -d "$RUNNER_TEMP/cv55-policy" tools/native_conversion/cv56/{MstCatalog,MstCatalogTest56}.java
           java -cp "$RUNNER_TEMP/cv55-policy" org.bravefrontier.cv29activity.MstCatalogTest56
-          python3 tools/native_conversion/cv59/prepare.py "$RUNNER_TEMP/cv46-source"
+          python3 tools/native_conversion/cv59/prepare_maintenance.py "$RUNNER_TEMP/cv46-source"
           mkdir -p "$RUNNER_TEMP/cv59-policy"
           javac -d "$RUNNER_TEMP/cv59-policy" "$RUNNER_TEMP/cv46-source/SgtextCatalog.java" tools/native_conversion/cv59/DlcFixtureTest.java
           java -cp "$RUNNER_TEMP/cv59-policy" org.bravefrontier.cv29activity.DlcFixtureTest
@@ -70,6 +70,8 @@ jobs:
           /tmp/cv58-policy
           clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv58/test_startup_dispatch.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv58-dispatch
           /tmp/cv58-dispatch
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv59/test_maintenance.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv59-maintenance
+          /tmp/cv59-maintenance
           mkdir -p "$RUNNER_TEMP/cv57-policy"
           javac -d "$RUNNER_TEMP/cv57-policy" tools/native_conversion/cv57/{TutorialDefaults,TutorialDefaultsTest}.java
           java -cp "$RUNNER_TEMP/cv57-policy" org.bravefrontier.cv29activity.TutorialDefaultsTest
@@ -98,7 +100,7 @@ jobs:
           bash "$RUNNER_TEMP/cv46-source/build.sh" "$RUNNER_TEMP/cv46-build" retained
       - uses: actions/upload-artifact@v4
         with:
-          name: cv59-original-dlc
+          name: cv59-2-original-dlc-maintenance
           path: ${{ runner.temp }}/cv46-build/delivery/
           if-no-files-found: error
           retention-days: 90
