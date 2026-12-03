@@ -1,0 +1,109 @@
+name: CV60 signed original content delivery (public code only)
+on:
+  push:
+    branches: [native-conversion-cv30]
+    paths: ['.github/workflows/cv60-content.yml','tools/native_conversion/cv60/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/native-conversion-cv30'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact public server bridge and pinned SDK tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15329430289/zip > cv14.zip
+          echo '3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b  cv14.zip' | sha256sum -c -
+          unzip -q cv14.zip -d retained
+          export ANDROID_HOME="$RUNNER_TEMP/cv27-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o cli.zip
+          echo '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  cli.zip' | sha256sum -c -
+          unzip -q cli.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
+      - name: Build and verify separately signed ARM64 test APK
+        run: |
+          set -euo pipefail
+          JDK="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          cd tools/native_conversion
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined -pthread -I"$JDK/include" -I"$JDK/include/linux" -Icv40 -Icv41 -Icv14 cv44/test_route.c cv40/async_dls.c cv41/native_queue.c -ldl -o /tmp/cv46-host
+          /tmp/cv46-host
+          clang -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -fsanitize=address,undefined -pthread -Icv14 cv40/async_dls.c cv40/test_async.c -o /tmp/cv40-regression
+          /tmp/cv40-regression
+          cd ../..
+          python3 tools/native_conversion/cv45/test_local_session.py
+          mkdir -p "$RUNNER_TEMP/cv46-policy"
+          javac -d "$RUNNER_TEMP/cv46-policy" tools/native_conversion/cv46/OfflineWebPolicy.java tools/native_conversion/cv46/OfflineWebPolicyTest.java
+          java -cp "$RUNNER_TEMP/cv46-policy" org.bravefrontier.cv29activity.OfflineWebPolicyTest tools/native_conversion/cv46/community_notice.fixture.html retained/LICENSE
+          mkdir -p "$RUNNER_TEMP/cv47-policy"
+          javac -d "$RUNNER_TEMP/cv47-policy" tools/native_conversion/cv47/OfflineResourcePolicy.java tools/native_conversion/cv47/OfflineResourcePolicyTest.java
+          java -cp "$RUNNER_TEMP/cv47-policy" org.bravefrontier.cv29activity.OfflineResourcePolicyTest
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined tools/native_conversion/cv49/capacity.c tools/native_conversion/cv49/test_capacity.c -o /tmp/cv49-capacity
+          /tmp/cv49-capacity
+          python3 tools/native_conversion/cv50/test_service.py
+          mkdir -p "$RUNNER_TEMP/cv52-policy"
+          javac -d "$RUNNER_TEMP/cv52-policy" tools/native_conversion/cv52/{OfflineIdentity,GuestPolicy,IdentityTest}.java
+          java -cp "$RUNNER_TEMP/cv52-policy" org.bravefrontier.cv29activity.IdentityTest
+          clang++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined tools/native_conversion/cv52/test_guest_wire.cpp -o /tmp/cv52-wire
+          /tmp/cv52-wire
+          mkdir -p "$RUNNER_TEMP/cv55-policy"
+          javac -d "$RUNNER_TEMP/cv55-policy" tools/native_conversion/cv56/{MstCatalog,MstCatalogTest56}.java
+          java -cp "$RUNNER_TEMP/cv55-policy" org.bravefrontier.cv29activity.MstCatalogTest56
+          python3 tools/native_conversion/cv60/prepare.py "$RUNNER_TEMP/cv46-source"
+          mkdir -p "$RUNNER_TEMP/cv59-policy"
+          javac -d "$RUNNER_TEMP/cv59-policy" "$RUNNER_TEMP/cv46-source/SgtextCatalog.java" tools/native_conversion/cv59/DlcFixtureTest.java
+          java -cp "$RUNNER_TEMP/cv59-policy" org.bravefrontier.cv29activity.DlcFixtureTest
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/guest_route.c" tools/native_conversion/cv58/test_startup_get.c -o /tmp/cv58-policy
+          /tmp/cv58-policy
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv58/test_startup_dispatch.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv58-dispatch
+          /tmp/cv58-dispatch
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv59/test_maintenance.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv59-maintenance
+          /tmp/cv59-maintenance
+          mkdir -p "$RUNNER_TEMP/cv60-policy"
+          javac -d "$RUNNER_TEMP/cv60-policy" "$RUNNER_TEMP/cv46-source/"{MstCatalog,SgtextCatalog,ContentCatalog,OfflineResourcePolicy}.java tools/native_conversion/cv60/ContentTest.java
+          java -cp "$RUNNER_TEMP/cv60-policy" org.bravefrontier.cv29activity.ContentTest
+          mkdir -p "$RUNNER_TEMP/cv57-policy"
+          javac -d "$RUNNER_TEMP/cv57-policy" tools/native_conversion/cv57/{TutorialDefaults,TutorialDefaultsTest}.java
+          java -cp "$RUNNER_TEMP/cv57-policy" org.bravefrontier.cv29activity.TutorialDefaultsTest
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/guest_route.c" tools/native_conversion/cv57/test_tutorial_route.c -o /tmp/cv57-policy
+          /tmp/cv57-policy
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv57/test_tutorial_dispatch.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv57-dispatch
+          /tmp/cv57-dispatch
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source" tools/native_conversion/cv54/init_route.c "$RUNNER_TEMP/cv46-source/guest_route.c" tools/native_conversion/cv54/test_init_route.c -o /tmp/cv54-policy
+          /tmp/cv54-policy
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv54/test_init_dispatch.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv54-dispatch
+          /tmp/cv54-dispatch
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -Itools/native_conversion/cv14 tools/native_conversion/cv53/guest_route.c tools/native_conversion/cv53/test_guest_route.c -o /tmp/cv53-policy
+          /tmp/cv53-policy
+          clang -D_GNU_SOURCE -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$JDK/include" -I"$JDK/include/linux" -I"$RUNNER_TEMP/cv46-source" -I"$RUNNER_TEMP/cv46-source/cv14" -I"$RUNNER_TEMP/cv46-source/cv40" -I"$RUNNER_TEMP/cv46-source/cv41" tools/native_conversion/cv53/test_guest_dispatch.c "$RUNNER_TEMP/cv46-source/capacity.c" "$RUNNER_TEMP/cv46-source/guest_route.c" "$RUNNER_TEMP/cv46-source/init_route.c" "$RUNNER_TEMP/cv46-source/cv40/async_dls.c" "$RUNNER_TEMP/cv46-source/cv41/native_queue.c" -ldl -pthread -o /tmp/cv53-dispatch
+          /tmp/cv53-dispatch
+          mkdir -p "$RUNNER_TEMP/cv51-policy"
+          javac -d "$RUNNER_TEMP/cv51-policy" tools/native_conversion/cv51/OfflineLaunchPolicy.java tools/native_conversion/cv51/LaunchPolicyTest.java "$RUNNER_TEMP/cv46-source/OfflineWebPolicy.java"
+          java -cp "$RUNNER_TEMP/cv51-policy" org.bravefrontier.cv29activity.LaunchPolicyTest
+          mkdir -p "$RUNNER_TEMP/cv48-crash"
+          javac -d "$RUNNER_TEMP/cv48-crash" "$RUNNER_TEMP/cv46-source/CrashStack.java" tools/native_conversion/cv50/CrashAbortTest50.java
+          java -cp "$RUNNER_TEMP/cv48-crash" org.bravefrontier.cv29activity.CrashAbortTest50
+          mkdir -p "$RUNNER_TEMP/cv46-host-test"
+          javac -d "$RUNNER_TEMP/cv46-host-test" "$RUNNER_TEMP/cv46-source/OfflineLifecycle.java" "$RUNNER_TEMP/cv46-source/LauncherContext.java" tools/native_conversion/cv34/LauncherContextTest.java tools/native_conversion/cv35/InheritedLifecycleTest.java
+          java -cp "$RUNNER_TEMP/cv46-host-test" org.bravefrontier.cv29activity.LauncherContextTest
+          java -cp "$RUNNER_TEMP/cv46-host-test" org.bravefrontier.cv29activity.InheritedLifecycleTest
+          bash "$RUNNER_TEMP/cv46-source/build.sh" "$RUNNER_TEMP/cv46-build" retained
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv60-original-content
+          path: ${{ runner.temp }}/cv46-build/delivery/
+          if-no-files-found: error
+          retention-days: 90
