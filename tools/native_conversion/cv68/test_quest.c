@@ -26,5 +26,12 @@ int main(void){
  CK(cv68_next(CV67_DECK,CV68_MISSION_START,1,1,1));CK(cv68_next(CV68_MISSION_START,CV68_MISSION_END,1,1,1));CK(!cv68_next(CV67_DECK,CV68_MISSION_END,1,1,1));CK(cv68_next(CV68_MISSION_START,CV57_SKIP,1,1,1));CK(cv68_next(CV68_MISSION_END,CV68_FRIEND,1,1,1));CK(cv68_next(CV68_FRIEND,CV67_HOME,1,1,1));
  char b[256];size_t n=env(b,"YPBU7MD8",0);CK(strstr(cv68_rejected_group(b,n),"GetAchievementInfo")!=0);const char*u="https://bf-offline.invalid/bf/gme/action.php";CK(!cv57_game_kind(u,strlen(u),b,n));
  n=env(b,"notKnown",0);CK(strstr(cv68_rejected_group(b,n),"no public registry")!=0);CK(strstr(cv68_rejected_group("bad",3),"unrecognized envelope")!=0);
+ static const struct {const char*id,*label,*invalid;} registry[]={
+#include "public_registry.inc"
+ };
+ CK(sizeof(registry)/sizeof(*registry)==221);
+ for(unsigned i=0;i<sizeof(registry)/sizeof(*registry);i++){
+   n=env(b,registry[i].id,0);CK(!strcmp(cv68_rejected_group(b,n),registry[i].label));CK(!strcmp(cv68_rejected_group(b,n-1),registry[i].invalid));
+ }
  printf("%u CV68 original quest route and public registry checks PASS\n",checks);return 0;
 }
