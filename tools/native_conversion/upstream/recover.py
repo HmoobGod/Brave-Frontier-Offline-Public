@@ -25,7 +25,7 @@ DATA_SHA256 = {
     "archive/ai.json": "8463a998cdb75898cf5551b419e1670785ed0cbd3bb18c9a75a1b622ff426af7",
     "archive/mission.json": "a0c96e14582f7286d511ee4d69a7810857155685877a47f1c457a27f4d9292e0",
     "archive/mission_sources.json": "33e24a92bcada523bf715b17f8e65562d982b888a95763052b1a431dc80b5eac",
-    "archive/mission_variants.json": "ef69a80208b9ff284e3c4126fd4e94dc39cd13818b204082f8222b912527b2bff",
+    "archive/mission_variants.json": "ef69a80208b9ff284e3c4126fd4e94dc39cd13818b204082f8222b912527b2ff",
     "archive/unit.json": "ef69ed3da134755fe9c12fcdb2b271a7d58572fe9a2abc5a0762e557d83b168a",
 }
 PROJECT = Path(__file__).resolve().parents[3]
