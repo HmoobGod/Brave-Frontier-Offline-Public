@@ -1,0 +1,108 @@
+name: Native upstream Android embedded build inputs
+on:
+  push:
+    branches: [native-upstream-foundation]
+    paths: ['.github/workflows/native-upstream-android.yml','tools/native_conversion/upstream/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android-bridge:
+    if: github.ref == 'refs/heads/native-upstream-foundation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recover licensed upstream and exact retained ARM64 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tools/native_conversion/upstream/recover.py "$RUNNER_TEMP/bf-upstream"
+          source="$RUNNER_TEMP/bf-upstream/revived-server"
+          git -C "$source" submodule update --init --recursive
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15329430289/zip > "$RUNNER_TEMP/cv14.zip"
+          echo "3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b  $RUNNER_TEMP/cv14.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/retained"
+          unzip -q "$RUNNER_TEMP/cv14.zip" -d "$RUNNER_TEMP/retained"
+          cd "$RUNNER_TEMP/retained"
+          sha256sum -c SHA256SUMS
+          echo 'c5449ee9308a93dad02c682258a729290f73734b4fe2c50de5d26cc225ea5618  CV05_compile_candidate.zip' | sha256sum -c -
+          echo '4355595480788a5406f63a1f2e393ad809dd9f4b49d946f1735058c78242a14d  upstream-changes.patch' | sha256sum -c -
+          cmp LICENSE "$source/LICENSE"
+          unzip -q CV05_compile_candidate.zip
+          python3 candidate/prepare.py "$source"
+          for patch in cv08-capture.patch cv09-tuning.patch cv10-reflection.patch; do
+            git -C "$source" apply --check "$PWD/$patch"
+            git -C "$source" apply "$PWD/$patch"
+          done
+          git -C "$source" diff --binary --abbrev=7 > reconstructed.patch
+          # Normalize only abbreviated object identifiers; compare all paths and changed lines.
+          sed '/^index /d' reconstructed.patch > reconstructed.normalized
+          sed '/^index /d' upstream-changes.patch > retained.normalized
+          cmp reconstructed.normalized retained.normalized
+          cmp "$source/server/game_frontend/embedded.hpp" embedded.hpp
+          for f in embedded.hpp embedded.cpp request.cpp bootstrap_android.cpp local_assets.hpp local_assets.cpp asset_reply.hpp asset_reply.cpp; do
+            cmp "candidate/$f" "$source/server/game_frontend/$f"
+          done
+          for f in bridge.cpp bridge.h probe.cpp; do
+            cmp "$f" "$GITHUB_WORKSPACE/tools/native_conversion/cv14/$f"
+          done
+          echo 'PASS exact pinned source preparation and retained build input comparison'
+      - name: Install matching pinned Android NDK
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/android-ndk-r29-linux.zip -o "$RUNNER_TEMP/ndk.zip"
+          echo "87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b  $RUNNER_TEMP/ndk.zip" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+      - name: Link actual Android bridge against preserved server and check ABI
+        run: |
+          set -euo pipefail
+          ndk="$RUNNER_TEMP/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64"
+          retained="$RUNNER_TEMP/retained"
+          out="$RUNNER_TEMP/relinked"
+          mkdir "$out"
+          cp "$retained/libofflinemod.so" "$retained/libc++_shared.so" "$out/"
+          cmp "$out/libc++_shared.so" "$ndk/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+          "$ndk/bin/aarch64-linux-android30-clang++" -std=c++20 -O2 -fPIC -shared "$retained/bridge.cpp" -L"$out" -lofflinemod -Wl,-z,defs,-z,max-page-size=16384,-soname,libbfbridge.so -Wl,-rpath,'$ORIGIN' -o "$out/libbfbridge.so"
+          "$ndk/bin/aarch64-linux-android30-clang++" -std=c++20 -O2 -fPIE -pie "$retained/probe.cpp" -L"$out" -lbfbridge -Wl,-rpath-link,"$out" -Wl,-z,defs,-z,max-page-size=16384 -Wl,-rpath,'$ORIGIN' -o "$out/bf-startup-probe"
+          for f in libofflinemod.so libbfbridge.so bf-startup-probe; do
+            "$ndk/bin/llvm-readelf" -h -d -l -W "$out/$f" > "$out/$f.elf.txt"
+            grep -q AArch64 "$out/$f.elf.txt"
+          done
+          "$ndk/bin/llvm-nm" -D --defined-only "$out/libbfbridge.so" > "$out/exports.txt"
+          for s in bf_bridge_version bf_dispatch_v1 bf_run_v1 bf_state_v1; do grep -E " T $s$" "$out/exports.txt"; done
+          grep -q libofflinemod.so "$out/libbfbridge.so.elf.txt"
+          grep -q libbfbridge.so "$out/bf-startup-probe.elf.txt"
+          mkdir receipts
+          (cd "$out"; sha256sum libofflinemod.so libc++_shared.so libbfbridge.so bf-startup-probe) > receipts/SHA256SUMS
+          cp "$out/"*.elf.txt "$out/exports.txt" receipts/
+          printf '%s\n' 'Existing server binary retained; Android bridge and probe relinked; no execution, APK or private game data.' > receipts/STATUS.txt
+      - name: Check private data verifier with synthetic local fixture
+        run: |
+          python3 - <<'PY'
+          import sys, tempfile, pathlib, zipfile, hashlib
+          sys.path.insert(0,'tools/native_conversion/upstream')
+          from verify_private_pack import verify
+          with tempfile.TemporaryDirectory() as td:
+              p=pathlib.Path(td)/'fixture.zip'
+              raw=b'{}'
+              pins={'archive/test.json':hashlib.sha256(raw).hexdigest()}
+              with zipfile.ZipFile(p,'w') as z: z.writestr('archive/test.json',raw)
+              digest=hashlib.sha256(p.read_bytes()).hexdigest()
+              assert verify(p,digest,pins)['community_members_verified']==1
+              for bad,pin in [('0'*64,pins),(digest,{'archive/test.json':'0'*64})]:
+                  try: verify(p,bad,pin)
+                  except ValueError: pass
+                  else: raise AssertionError('bad digest accepted')
+              print('PASS synthetic ZIP verifier')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-android-link-receipts
+          path: receipts/
+          if-no-files-found: error
+          retention-days: 90
