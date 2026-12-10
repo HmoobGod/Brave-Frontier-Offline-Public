@@ -1,0 +1,60 @@
+name: Revived pinned source foundation
+on:
+  push:
+    branches: [native-upstream-foundation]
+    paths: ['tools/native_conversion/upstream/**', '.github/workflows/native-upstream-foundation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-recovery:
+    if: github.ref == 'refs/heads/native-upstream-foundation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate recovery logic using disposable local Git fixture
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import importlib.util, pathlib, tempfile, subprocess, re
+          spec=importlib.util.spec_from_file_location("recover", "tools/native_conversion/upstream/recover.py")
+          m=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in m.DATA_SHA256.values())
+          with tempfile.TemporaryDirectory() as td:
+              root=pathlib.Path(td)
+              origin=root/"origin"; origin.mkdir()
+              subprocess.run(["git","init","-q",str(origin)],check=True)
+              (origin/"LICENSE").write_text("synthetic fixture only\n")
+              m.git(origin,"add","LICENSE")
+              m.git(origin,"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture")
+              pin=(origin.as_uri(),m.git(origin,"rev-parse","HEAD"))
+              license=m.git(origin,"rev-parse","HEAD:LICENSE")
+              target=root/"recovered"
+              m.acquire_server(target,pin,license)
+              m.acquire_server(target,pin,license)
+              m.verify_server(target,pin,license)
+              def rejects(f):
+                  try: f()
+                  except ValueError: return
+                  raise AssertionError("expected rejection")
+              rejects(lambda: m.verify_server(target,(pin[0],"0"*40),license))
+              rejects(lambda: m.verify_server(target,pin,"0"*40))
+              (target/"LICENSE").write_text("changed")
+              rejects(lambda: m.verify_server(target,pin,license))
+              rejects(lambda: m.external(m.PROJECT/"restricted"))
+              assert (origin/"LICENSE").read_text()=="synthetic fixture only\n"
+          print("PASS local fixture: acquisition, reuse, revision/license/dirty/path rejection and original preservation")
+          PY
+      - name: Recover and independently verify exact licensed Revived source
+        run: |
+          set -euo pipefail
+          python3 tools/native_conversion/upstream/recover.py "$RUNNER_TEMP/bf-upstream"
+          python3 tools/native_conversion/upstream/recover.py "$RUNNER_TEMP/bf-upstream" --verify-only
+          git -C "$RUNNER_TEMP/bf-upstream/revived-server" rev-parse HEAD
+          git -C "$RUNNER_TEMP/bf-upstream/revived-server" fsck --no-reflogs
+          git -C "$RUNNER_TEMP/bf-upstream/revived-server" diff --exit-code
+          # No data, binaries, assets, game calls, or release artifact.
