@@ -1,0 +1,352 @@
+name: Native upstream full Android server rebuild (explicit only)
+on:
+  push:
+    branches: [native-upstream-foundation]
+    paths:
+      - '.github/workflows/native-upstream-rebuild.yml'
+      - 'CV05_compile_candidate.zip'
+      - 'triplets/**'
+      - 'tools/native_conversion/upstream/recover.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-conversion-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  BF_SERVER_COMMIT: f9d0b5a324ecb517e257d8d0c39413840caa851b
+  VCPKG_COMMIT: efa4634bd526b87559684607d2cbbdeeec0f07d8
+  DROGON_COMMIT: 89aca8c7993c8194f2c109c1d06a3b45bf363d5d
+  NDK_VERSION: 29.0.14206865
+  VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
+  VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-bincache,readwrite
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  VCPKG_FORCE_SYSTEM_BINARIES: "1"
+
+jobs:
+  compile:
+    name: ${{ matrix.target }}
+    if: github.ref == 'refs/heads/native-upstream-foundation' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[rebuild-server]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android-arm64]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          mkdir -p logs .vcpkg-bincache .ccache .cargo-target
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-14 g++-14 ninja-build pkg-config zip unzip autoconf automake autoconf-archive libtool bison flex linux-libc-dev ccache
+          python3 -m venv "$RUNNER_TEMP/bf-cmake"
+          "$RUNNER_TEMP/bf-cmake/bin/pip" install 'cmake==4.0.3'
+          echo "$RUNNER_TEMP/bf-cmake/bin" >> "$GITHUB_PATH"
+          rustup toolchain install nightly-2026-11-29 --profile minimal
+          rustup default nightly-2026-11-29
+          export RUSTUP_TOOLCHAIN=nightly-2026-11-29
+          echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+          rustc -vV | tee logs/rust.txt
+          cargo --version | tee -a logs/rust.txt
+          gcc-14 --version | head -n 1
+      - name: Install Android NDK r29
+        if: matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          # The hosted runner had no sdkmanager on PATH. Fetch the pinned
+          # official NDK directly, independent of installed Android SDK tools.
+          mkdir -p "$RUNNER_TEMP/bf-ndk"
+          archive="$RUNNER_TEMP/bf-ndk/android-ndk-r29-linux.zip"
+          curl --fail --location --retry 3 --output "$archive" https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+          printf '%s  %s\n' 87e2bb7e9be5d6a1c6cdf5ec40dd4e0c6d07c30b "$archive" | sha1sum -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP/bf-ndk"
+          rm "$archive"
+          ndk="$RUNNER_TEMP/bf-ndk/android-ndk-r29"
+          test -f "$ndk/build/cmake/android.toolchain.cmake"
+          grep -F "$NDK_VERSION" "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version | tee logs/ndk.txt
+      - name: Recover exact public source
+        run: |
+          set -euo pipefail
+          python3 tools/native_conversion/upstream/recover.py "$RUNNER_TEMP/bf-upstream"
+          test ! -e upstream
+          ln -s "$RUNNER_TEMP/bf-upstream/revived-server" upstream
+          test "$(git -C upstream rev-parse HEAD)" = "$BF_SERVER_COMMIT"
+          cmp LICENSE upstream/LICENSE
+          git -C upstream submodule update --init --recursive
+          test -f upstream/server/packet-generator/Cargo.lock
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout --detach "$VCPKG_COMMIT"
+          test "$(git -C "$VCPKG_ROOT" rev-parse HEAD)" = "$VCPKG_COMMIT"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("upstream/server/vcpkg-configuration.json").read_text())
+          assert d["default-registry"]["baseline"] == "efa4634bd526b87559684607d2cbbdeeec0f07d8"
+          PY
+          printf '%s\n' "$BF_SERVER_COMMIT" "$VCPKG_COMMIT" > logs/source-pins.txt
+      - name: Restore reusable dependency and compiler caches
+        uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            .vcpkg-bincache
+            .cargo-target
+            .ccache
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}-cv06-${{ github.sha }}
+          restore-keys: |
+            cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}-cv06-
+            cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}
+      - name: Prepare exact Android embedded candidate
+        if: matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' c5449ee9308a93dad02c682258a729290f73734b4fe2c50de5d26cc225ea5618 CV05_compile_candidate.zip | sha256sum -c -
+          unzip -q CV05_compile_candidate.zip
+          python3 candidate/prepare.py "$GITHUB_WORKSPACE/upstream" | tee logs/preparation.txt
+          # Clang requires external linkage for Glaze aggregate reflection's
+          # external<T> variable template. Change only the two reflected types.
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p=Path("upstream/server/gimuserver/forge/Capture.cpp")
+          b=p.read_bytes()
+          assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()=="2d023064d3a2e4b43246d8caeeaf6ef832240eaf"
+          s=b.decode()
+          a="namespace\n{\n\nstruct RawRule"
+          assert s.count(a)==1
+          s=s.replace(a,"namespace capture_wire\n{\n\nstruct RawRule",1)
+          a="struct CaptureOpts : glz::opts"
+          assert s.count(a)==1
+          s=s.replace(a,"} // namespace capture_wire\n\nnamespace\n{\nusing capture_wire::RawRule;\nusing capture_wire::RawCapture;\n\n"+a,1)
+          p.write_bytes(s.encode())
+          print("CV08 Capture.cpp linkage-only:",hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          git -C upstream diff -- server/gimuserver/forge/Capture.cpp | tee logs/cv08-capture.patch
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p=Path("upstream/server/gimuserver/forge/Tuning.cpp")
+          b=p.read_bytes()
+          assert hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()=="5651b143957dffb7f5664f2535df144be8378c87"
+          s=b.decode()
+          a="namespace\n{\n\nstruct RawTuning"
+          assert s.count(a)==1
+          s=s.replace(a,"namespace tuning_wire\n{\n\nstruct RawTuning",1)
+          a="struct TuningOpts : glz::opts"
+          assert s.count(a)==1
+          s=s.replace(a,"} // namespace tuning_wire\n\nnamespace\n{\nusing tuning_wire::RawTuning;\n\n"+a,1)
+          p.write_bytes(s.encode())
+          print("CV09 Tuning.cpp linkage-only:",hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          git -C upstream diff -- server/gimuserver/forge/Tuning.cpp | tee logs/cv09-tuning.patch
+          # CV09 -k 0 exposed every remaining compile-time reflection failure.
+          # Move only the reflected aggregate definitions into unique named namespaces.
+          python3 - <<'PY'
+          import hashlib,re
+          from pathlib import Path
+          base=Path("upstream/server/gimuserver/gme/common")
+          specs={
+              "EventRotation":("303f6b13d2415947887a4ab5a20f6929feb01625",[("event_rotation_wire",["RotationEvent","EventRotationFile"]),("event_schedule_wire",["ScheduleEvent","EventSchedule"])]),
+              "Exchange":("b1bbb498af078704cca38a714a1ce08a4693bc73",[("exchange_wire",["ForgeOffer"])]),
+              "NewsPosts":("d87a04f924488715c3c618539cd15cab3715f2a4",[("news_posts_wire",["NewsFile"])]),
+              "SummonRotation":("b48d7758bd630b9501f9eff954367ea488d02aa2",[("summon_rotation_wire",["RotationGate","RotationFile"])]),
+              "UnitPick":("f6e32f93ae2c571d41bb3261f8ad25a5e10323c5",[("unit_pick_wire",["RacePickFile"])])
+          }
+          for file,(pin,groups) in specs.items():
+              p=base/(file+".cpp")
+              raw=p.read_bytes()
+              assert hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()==pin,file
+              s=raw.decode()
+              original=s
+              for ns,types in groups:
+                  starts=[]; ends=[]
+                  for name in types:
+                      pattern=r"(?ms)^struct "+name+r"\n\{\n.*?^\};"
+                      matches=list(re.finditer(pattern,s))
+                      assert len(matches)==1,(file,name)
+                      starts.append(matches[0].start());ends.append(matches[0].end())
+                  lo,hi=starts[0],ends[-1]
+                  # Definitions are contiguous except comments/whitespace; no function or state relocation.
+                  gap=s[lo:hi]
+                  for name in types:
+                      gap=re.sub(r"(?ms)^struct "+name+r"\n\{\n.*?^\};","",gap)
+                  gap=re.sub(r"/\*.*?\*/","",gap,flags=re.S)
+                  assert not gap.strip(),(file,ns,gap)
+                  body=s[lo:hi]
+                  before="} // namespace\nnamespace "+ns+"\n{\n"
+                  after="\n} // namespace "+ns+"\nnamespace\n{\n"+"".join("using "+ns+"::"+t+";\n" for t in types)
+                  # NewsFile is consumed from gme's later anonymous namespace too:
+                  # its alias remains in the original global anonymous namespace.
+                  s=s[:lo]+before+body+after+s[hi:]
+                  # Verify each original aggregate body remains byte-identical.
+                  for name in types:
+                      pattern=r"(?ms)^struct "+name+r"\n\{\n.*?^\};"
+                      assert re.search(pattern,original).group()==re.search(pattern,s).group()
+              p.write_bytes(s.encode())
+              print("CV10 linkage-only",file,hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          git -C upstream diff -- server/gimuserver/gme/common/{EventRotation,Exchange,NewsPosts,SummonRotation,UnitPick}.cpp | tee logs/cv10-reflection.patch
+          git clone --no-checkout --filter=blob:none https://github.com/drogonframework/drogon.git drogon-source
+          git -C drogon-source checkout --detach "$DROGON_COMMIT"
+          test "$(git -C drogon-source rev-parse HEAD)" = "$DROGON_COMMIT"
+          # Match the dependency's vcpkg port modifications, not a newer internal header API.
+          for patch in 0001-vcpkg.patch 0002-drogon-config.patch 0003-deps-redis.patch 0004-drogon-ctl.patch; do
+            git -C drogon-source apply --check "$VCPKG_ROOT/ports/drogon/$patch"
+            git -C drogon-source apply "$VCPKG_ROOT/ports/drogon/$patch"
+          done
+          test -f drogon-source/lib/src/HttpRequestImpl.h
+          sha256sum drogon-source/lib/src/HttpRequestImpl.h drogon-source/lib/src/HttpAppFrameworkImpl.h drogon-source/lib/src/AOPAdvice.h >> logs/source-pins.txt
+      - name: Preserve generated private Drogon configuration
+        if: matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          test "$(git -C "$VCPKG_ROOT" rev-parse HEAD:ports/drogon)" = 17f810b66556e76f71d4c2e8c36e88ce4fe5095d
+          mkdir -p overlay-ports
+          cp -a "$VCPKG_ROOT/ports/drogon" overlay-ports/drogon
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("overlay-ports/drogon/portfile.cmake")
+          s=p.read_text()
+          a="vcpkg_cmake_install(ADD_BIN_TO_PATH)"
+          assert s.count(a)==1
+          # Keep the actual generated Release configuration, not inferred macros.
+          p.write_text(s.replace(a,a+'''
+          set(BF_GENERATED_CONFIG "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-rel/drogon/config.h")
+          if(NOT EXISTS "${BF_GENERATED_CONFIG}")
+              message(FATAL_ERROR "Missing exact generated Drogon config: ${BF_GENERATED_CONFIG}")
+          endif()
+          file(INSTALL "${BF_GENERATED_CONFIG}" DESTINATION "${CURRENT_PACKAGES_DIR}/include/drogon")
+          '''))
+          PY
+          sha256sum overlay-ports/drogon/portfile.cmake | tee logs/drogon-overlay.txt
+      - name: Configure real server
+        run: |
+          set -euo pipefail
+          cmake --version | tee logs/cmake.txt
+          if [[ '${{ matrix.target }}' == linux-host ]]; then
+            export CC=gcc-14 CXX=g++-14
+            cmake -S upstream/server -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+              -DVCPKG_TARGET_TRIPLET=x64-linux-release \
+              -DGIMUSRV_FRONTEND=STANDALONE -DGIMU_ENABLE_DEBUG_CLI=OFF \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+              2>&1 | tee logs/configure.txt
+          else
+            cmake -S upstream/server -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+              -DVCPKG_OVERLAY_TRIPLETS="$GITHUB_WORKSPACE/triplets" \
+              -DVCPKG_OVERLAY_PORTS="$GITHUB_WORKSPACE/overlay-ports" \
+              -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/triplets/bf-ndk.cmake" \
+              -DCMAKE_SYSTEM_VERSION=30 -DANDROID_STL=c++_shared \
+              -DVCPKG_TARGET_TRIPLET=bf-arm64-android \
+              -DVCPKG_HOST_TRIPLET=x64-linux \
+              -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
+              -DGIMUSRV_FRONTEND=ANDROID_EMBEDDED \
+              -DBF_DROGON_SOURCE_DIR="$GITHUB_WORKSPACE/drogon-source" \
+              -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+              2>&1 | tee logs/configure.txt
+          fi
+          if [[ '${{ matrix.target }}' == android-arm64 ]]; then
+            # Guard actual NDK compiler selection before spending time on C++.
+            grep -F 'set(CMAKE_SYSTEM_NAME "Android")' build/CMakeFiles/*/CMakeSystem.cmake
+            grep -E 'set\(CMAKE_CXX_COMPILER ".*android-ndk-r29/.*clang\+\+"\)' build/CMakeFiles/*/CMakeCXXCompiler.cmake
+            grep -F 'set(CMAKE_CXX_COMPILER_ID "Clang")' build/CMakeFiles/*/CMakeCXXCompiler.cmake
+            grep -F 'ANDROID_EMBEDDED' upstream/server/CMakeLists.txt
+            test -s build/vcpkg_installed/bf-arm64-android/include/drogon/config.h
+            sha256sum build/vcpkg_installed/bf-arm64-android/include/drogon/config.h | tee -a logs/drogon-overlay.txt
+            grep -F '#define USE_SQLITE3 1' build/vcpkg_installed/bf-arm64-android/include/drogon/config.h
+          fi
+      - name: Compile and link
+        run: |
+          set -euo pipefail
+          target=gimuserverw
+          if [[ '${{ matrix.target }}' == android-arm64 ]]; then target=offlinemod; fi
+          # Collect independent failures in one run; Ninja still exits nonzero on any failure.
+          cmake --build build --target "$target" --parallel 2 -- -k 0 2>&1 | tee logs/build.txt
+      - name: Verify compiled output
+        run: |
+          set -euo pipefail
+          if [[ '${{ matrix.target }}' == linux-host ]]; then
+            binary=build/standalone_frontend/gimuserverw
+            test -x "$binary"
+            file "$binary" | tee logs/output.txt
+          else
+            binary=build/game_frontend/libofflinemod.so
+            test -s "$binary"
+            readelf -h "$binary" | tee logs/output.txt
+            grep -q AArch64 logs/output.txt
+            readelf -d "$binary" | tee -a logs/output.txt
+            readelf -Ws "$binary" > logs/symbols.txt
+            grep -q 'Java_it_arves100_gimuserver_OfflineMod_startup' logs/symbols.txt
+            grep -q 'Java_it_arves100_gimuserver_OfflineMod_nativeState' logs/symbols.txt
+          fi
+          sha256sum "$binary" | tee -a logs/output.txt
+          ccache -s | tee logs/ccache.txt
+          printf '%s\n' 'COMPILE_LINK_PASS_ONLY: no server startup, APK, or native gameplay executed.' >> logs/output.txt
+      - name: Preserve successful native library and build-source receipt
+        if: success() && matrix.target == 'android-arm64'
+        run: |
+          set -euo pipefail
+          mkdir -p native-output
+          cp build/game_frontend/libofflinemod.so native-output/
+          cp logs/output.txt logs/source-pins.txt logs/cv08-capture.patch logs/cv09-tuning.patch logs/cv10-reflection.patch native-output/
+          cp CV05_compile_candidate.zip native-output/
+          cp LICENSE native-output/
+          git -C upstream diff --binary > native-output/upstream-changes.patch
+          cp .github/workflows/native-upstream-rebuild.yml tools/native_conversion/upstream/recover.py native-output/
+          cp -r triplets overlay-ports native-output/
+          cp upstream/server/vcpkg.json upstream/server/vcpkg-configuration.json native-output/
+          cp -r build/vcpkg_installed/bf-arm64-android/share native-output/dependency-notices
+          rm -f native-output/dependency-notices/vcpkg/status
+          (cd native-output; sha256sum libofflinemod.so > SHA256SUMS)
+      - name: Retain source-built server library only
+        if: success() && matrix.target == 'android-arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv10-arm64-source-built-server
+          path: native-output/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save reusable caches even if compilation failed
+        if: always() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .vcpkg-bincache
+            .cargo-target
+            .ccache
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Retain compilation diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv05-${{ matrix.target }}-compile-logs
+          path: |
+            logs/
+            build/CMakeFiles/CMakeConfigureLog.yaml
+            build/vcpkg-manifest-install.log
+          if-no-files-found: warn
+          retention-days: 14
+
