@@ -1,0 +1,18 @@
+package org.bravefrontier.cv29activity;
+import java.io.*;import java.nio.*;import java.nio.channels.*;import java.nio.file.*;import java.security.*;import java.util.*;import java.util.zip.*;
+/** Synthetic fixture plus optional private original archive parity, never downloads. */
+public final class SliceZipTest {
+ static int checks;static void ck(boolean b){if(!b)throw new AssertionError("check "+checks);checks++;}interface Run{void run()throws Exception;}static void bad(Run r)throws Exception{try{r.run();throw new AssertionError("expected rejection");}catch(IOException e){checks++;}}
+ static String sha(Path p)throws Exception{MessageDigest d=MessageDigest.getInstance("SHA-256");try(InputStream i=Files.newInputStream(p)){byte[] b=new byte[65536];for(int n;(n=i.read(b))!=-1;)d.update(b,0,n);}StringBuilder s=new StringBuilder();for(byte x:d.digest())s.append(String.format("%02x",x&255));return s.toString();}
+ static void verify(Path archive,String pin,Path backing,long base)throws Exception{
+  long len=Files.size(archive);try(FileChannel out=FileChannel.open(backing,StandardOpenOption.CREATE,StandardOpenOption.WRITE,StandardOpenOption.TRUNCATE_EXISTING);FileChannel in=FileChannel.open(archive)){out.position(base);for(long pos=0;pos<len;){long n=in.transferTo(pos,len-pos,out);if(n<=0)throw new IOException("fixture copy");pos+=n;}out.write(ByteBuffer.wrap(new byte[]{99,98,97}));}
+  try(FileChannel ch=FileChannel.open(backing);ZipFile zip=new ZipFile(archive.toFile())){SliceZip direct=SliceZip.open(ch,base,len,pin);for(Enumeration<? extends ZipEntry> es=zip.entries();es.hasMoreElements();){ZipEntry e=es.nextElement();if(e.isDirectory()||e.getSize()<=0||e.getSize()>BulkArchiveCatalog.MAX_FILE)continue;try(InputStream in=zip.getInputStream(e)){ck(Arrays.equals(in.readAllBytes(),direct.read(ch,base,len,e.getName(),(int)e.getSize())));}}bad(()->direct.read(ch,base,len,"missing",1));bad(()->SliceZip.open(ch,base,len,"0".repeat(64)));bad(()->SliceZip.open(ch,base,len-1,pin));bad(()->SliceZip.open(ch,Long.MAX_VALUE,len,pin));}
+ }
+ public static void main(String[] args)throws Exception{
+  Path w=Files.createTempDirectory("cv76-slice");try{Path z=w.resolve("fixture.zip"),b=w.resolve("slice.bin");byte[] raw=new byte[123456];new Random(21).nextBytes(raw);try(ZipOutputStream out=new ZipOutputStream(Files.newOutputStream(z))){out.setComment("test ZIP comment");ZipEntry s=new ZipEntry("content/test/stored.bin");s.setMethod(ZipEntry.STORED);s.setSize(raw.length);s.setCompressedSize(raw.length);CRC32 crc=new CRC32();crc.update(raw);s.setCrc(crc.getValue());out.putNextEntry(s);out.write(raw);out.closeEntry();out.putNextEntry(new ZipEntry("content/test/deflated.bin"));out.write(raw);out.closeEntry();out.putNextEntry(new ZipEntry("content/test/repeat.bin"));out.write(new byte[400000]);out.closeEntry();}
+  verify(z,sha(z),b,(1L<<31)+12345);for(int i=0;i<args.length;i+=2)verify(Path.of(args[i]),args[i+1],b,(1L<<31)+12345);
+  // Verify same-size data corruption after verified directory caching is rejected by CRC.
+  verify(z,sha(z),b,100);try(FileChannel ch=FileChannel.open(b,StandardOpenOption.READ,StandardOpenOption.WRITE)){SliceZip q=SliceZip.open(ch,100,Files.size(z),sha(z));byte[] name="content/test/stored.bin".getBytes(java.nio.charset.StandardCharsets.UTF_8);ch.write(ByteBuffer.wrap(new byte[]{(byte)(raw[0]^1)}),100+30+name.length);bad(()->q.read(ch,100,Files.size(z),"content/test/stored.bin",raw.length));}
+  System.out.println("CV76 "+checks+" direct ZIP checks PASS; sparse >2GiB backing and "+(args.length/2)+" private original packs; host only");}finally{try(var stream=Files.walk(w)){for(Path p:stream.sorted(Comparator.reverseOrder()).toArray(Path[]::new))Files.deleteIfExists(p);}}
+ }
+}
