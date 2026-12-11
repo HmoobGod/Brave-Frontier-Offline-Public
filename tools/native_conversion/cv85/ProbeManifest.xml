@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.bravefrontier.cv85probe" android:versionCode="1" android:versionName="fixture">
+ <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="30"/>
+ <application android:allowBackup="false" android:label="Synthetic provisioning probe" android:theme="@android:style/Theme.Material.NoActionBar">
+  <activity android:name="org.bravefrontier.cv29activity.ProvisionProbe" android:exported="true"/>
+ </application>
+</manifest>

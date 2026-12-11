@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.bravefrontier.cv85fixture" android:versionCode="1" android:versionName="fixture">
+ <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="30"/>
+ <application android:hasCode="true" android:allowBackup="false" android:label="Synthetic child only"/>
+</manifest>
