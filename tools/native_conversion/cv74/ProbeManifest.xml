@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.bravefrontier.cv74probe" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="30"/>
+  <application android:label="CV74 synthetic asset probe" android:allowBackup="false" android:debuggable="false">
+    <activity android:name=".LargeAssetProbe" android:exported="true"/>
+  </application>
+</manifest>
