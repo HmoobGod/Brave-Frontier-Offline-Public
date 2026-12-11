@@ -1,0 +1,86 @@
+name: CV77 raw descriptor nested ZIP runtime probe (no private assets)
+on:
+  push:
+    branches: [native-conversion-cv77-raw]
+    paths: ['.github/workflows/cv77-raw-probe.yml','tools/native_conversion/cv77/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/native-conversion-cv77-raw'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host recovery fixtures
+        run: python3 tools/native_conversion/cv74/test_signed_recipe.py
+      - name: Install public Android SDK and emulator
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="$RUNNER_TEMP/cv77-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 2 https://dl.google.com/dl/android/repository/commandlinetools-linux-15859902_latest.zip -o cli.zip
+          echo '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  cli.zip' | sha256sum -c -
+          unzip -q cli.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" --install 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          df -h
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Build signed synthetic 2.91 GB APK
+        run: |
+          set -euo pipefail
+          p="$GITHUB_WORKSPACE/tools/native_conversion/cv77"
+          w="$RUNNER_TEMP/cv77-probe"; mkdir -p "$w/classes" "$w/dex" "$w/evidence"
+          bt="$ANDROID_HOME/build-tools/35.0.0"; aj="$ANDROID_HOME/platforms/android-35/android.jar"
+          python3 "$p/prepare.py" "$w/generated"
+          javac --release 8 -cp "$aj" -d "$w/classes" "$p/DirectProbe.java" "$w/generated/SliceZip.java" "$w/generated/RawAssetReader.java" "$w/generated/BulkArchiveCatalog.java"
+          "$bt/d8" --min-api 33 --lib "$aj" --output "$w/dex" $(find "$w/classes" -name '*.class')
+          "$bt/aapt2" link -I "$aj" --manifest "$p/ProbeManifest.xml" -o "$w/shell.apk"
+          python3 "$p/../cv76/probe_pack.py" "$w/shell.apk" "$w/unsigned.apk" "$w/dex/classes.dex" | tee "$w/evidence/size.txt"
+          pass=$(openssl rand -hex 20)
+          keytool -genkeypair -alias probe -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=CV77 synthetic only' -storetype PKCS12 -keystore "$w/key.p12" -storepass "$pass" -keypass "$pass" >/dev/null
+          "$bt/apksigner" sign --ks "$w/key.p12" --ks-pass "pass:$pass" --min-sdk-version 33 --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$w/signed.apk" "$w/unsigned.apk"
+          "$bt/apksigner" verify --verbose --print-certs "$w/signed.apk" | tee "$w/evidence/signature.txt"
+          "$bt/aapt2" dump badging "$w/signed.apk" | tee "$w/evidence/badging.txt"
+          rm -f "$w/key.p12" "$w/unsigned.apk"
+          unset pass
+      - name: Install and probe Android AssetManager
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/cv77-probe"
+          printf 'no\n' | avdmanager create avd --force --name cv77probe --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
+          "$ANDROID_HOME/emulator/emulator" -avd cv77probe -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -partition-size 8192 > "$w/evidence/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell df -h /data | tee "$w/evidence/storage.txt"
+          adb shell getprop ro.build.version.sdk | tee "$w/evidence/api.txt"
+          timeout 600 adb install --streaming "$w/signed.apk" | tee "$w/evidence/install.txt"
+          grep -qx 'Success' "$w/evidence/install.txt"
+          adb logcat -c
+          adb shell am start -W -n org.bravefrontier.cv77probe/org.bravefrontier.cv29activity.DirectProbe | tee "$w/evidence/launch.txt"
+          for i in $(seq 1 30); do
+            adb logcat -d -s CV77Raw:I '*:S' > "$w/evidence/probe.txt"
+            if grep -q 'PASS direct stored and deflated archive members' "$w/evidence/probe.txt"; then break; fi
+            if grep -q 'FAIL direct ZIP' "$w/evidence/probe.txt"; then cat "$w/evidence/probe.txt"; exit 1; fi
+            sleep 1
+          done
+          cat "$w/evidence/probe.txt"
+          grep -q 'PASS direct stored and deflated archive members' "$w/evidence/probe.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv77-synthetic-runtime-evidence
+          path: ${{ runner.temp }}/cv77-probe/evidence/
+          if-no-files-found: ignore
+          retention-days: 90
