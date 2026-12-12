@@ -19,7 +19,7 @@ def pin(source, dest, nested, cert):
     p=nested.read_bytes(); h=sha(p)
     with zipfile.ZipFile(nested) as z: lib=z.read('lib/arm64-v8a/libfixture.so')
     assert re.fullmatch('[0-9a-f]{64}',cert)
-    for name in ('EmbeddedOriginal.java','SessionHistory.java','AccountBinding.java','OfflineIdentity.java'):
+    for name in ('EmbeddedOriginal.java','SessionHistory.java','AccountBinding.java','OfflineIdentity.java','PrivatePath.java'):
         shutil.copyfile(source/name,dest/name)
     original=(source/'OriginalProfile.java').read_text()
     assert len(re.findall(r'static final OriginalProfile V26=new OriginalProfile\(.*?\);',original,re.S))==1

@@ -4,9 +4,9 @@ p="$(cd "$(dirname "$0")" && pwd)"
 w="${1:?workspace}"
 mkdir -p "$w"/{childclasses,childdex,classes,dex,evidence,fixture}
 bt="$ANDROID_HOME/build-tools/35.0.0"; aj="$ANDROID_HOME/platforms/android-35/android.jar"
-python3 "$p/../cv84/prepare.py" "$w/generated"
+python3 "$p/prepare.py" "$w/generated"
 # Record the exact production inputs before creating isolated fixture copies.
-(cd "$w/generated"; sha256sum PrivateInputs.java OriginalProfile.java EmbeddedOriginal.java AccountBinding.java OfflineIdentity.java SessionHistory.java) > "$w/evidence/production-inputs.txt"
+(cd "$w/generated"; sha256sum PrivateInputs.java OriginalProfile.java EmbeddedOriginal.java AccountBinding.java OfflineIdentity.java SessionHistory.java PrivatePath.java) > "$w/evidence/production-inputs.txt"
 javac --release 8 -d "$w/childclasses" "$p/ChildMarker.java"
 "$bt/d8" --min-api 33 --lib "$aj" --output "$w/childdex" $(find "$w/childclasses" -name '*.class')
 "$bt/aapt2" link -I "$aj" --manifest "$p/ChildManifest.xml" -o "$w/child-shell.apk"

@@ -32,6 +32,7 @@ public final class ProvisionProbe extends Activity {
         check(EmbeddedOriginal.available(this),"embedded APK unavailable");
         File root=PrivateInputs.root(this);
         check(root.exists()==reopen,"unexpected initial provision state");
+        Log.i(TAG,"OBS trusted root alias="+!root.toPath().toAbsolutePath().normalize().equals(getFilesDir().toPath().toRealPath().resolve(root.getName()))+" (synthetic app only)");
         EmbeddedOriginal.prepare(this);
         PrivateInputs.verify(this,root);
         check(!PrivateInputs.apk(root).canWrite(),"imported APK not sealed");
@@ -81,6 +82,17 @@ public final class ProvisionProbe extends Activity {
             Files.move(old,held,StandardCopyOption.ATOMIC_MOVE);
             try{boolean refused=false;try{EmbeddedOriginal.prepare(this);}catch(IOException e){refused=e.getMessage().contains("Existing local data or attempt");}check(refused&&!Files.exists(old),"missing-original protection failed");}
             finally{Files.move(held,old,StandardCopyOption.ATOMIC_MOVE);}
+            // A direct child symlink must remain blocked after alias normalization.
+            Files.move(old,held,StandardCopyOption.ATOMIC_MOVE);
+            try{
+                Files.createSymbolicLink(old,held);
+                boolean refused=false;try{EmbeddedOriginal.prepare(this);}catch(IOException e){refused=e.getMessage().contains("invalid existing original root");}
+                check(refused&&Files.isSymbolicLink(old),"child symlink admitted");
+            }finally{Files.deleteIfExists(old);Files.move(held,old,StandardCopyOption.ATOMIC_MOVE);}
+            // Same helper used by RuntimeSupport for existing read-only adapter DEX.
+            Path code=PrivatePath.child(getCodeCacheDir(),"cv85-marker.dex");Files.write(code,new byte[]{7},StandardOpenOption.CREATE_NEW);
+            check(PrivatePath.regular(code),"code-cache regular child rejected");Files.delete(code);
+            Log.i(TAG,"PASS canonical app parent aliases and direct child symlink rejection");
             PrivateInputs.verify(this,root);
             Log.i(TAG,"PASS COLD_REOPEN exact local identity, read-only SQLite binding and fixture progress; missing-original replacement denied");
         }
