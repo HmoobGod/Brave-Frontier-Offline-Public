@@ -22,6 +22,6 @@ public final class PrivatePathTest {
             reject(adapter.toFile(),"file");reject(work.resolve("not-present").toFile(),"file");
             ck(Files.readAllBytes(adapter)[0]==1);ck(Files.isDirectory(original));
             System.out.println("CV85 "+checks+" trusted-parent alias and child-symlink assertions PASS");
-        }finally{try(var paths=Files.walk(work)){for(Path p:paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new))Files.deleteIfExists(p);}}
+        }finally{try(java.util.stream.Stream<Path> paths=Files.walk(work)){for(Path p:paths.sorted(Comparator.reverseOrder()).toArray(Path[]::new))Files.deleteIfExists(p);}}
     }
 }
