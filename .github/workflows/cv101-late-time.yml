@@ -42,7 +42,7 @@ jobs:
           /tmp/cv95-return
           clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv98/test_hint.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv98-hint
           /tmp/cv98-hint
-          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv99/test_update.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv99-update
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv101/test_update_compat.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv99-update
           /tmp/cv99-update
           clang -O1 -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv101/test_time.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv101-time
           /tmp/cv101-time
