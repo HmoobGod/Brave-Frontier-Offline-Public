@@ -92,7 +92,7 @@ edit(
 
 # 3. Serve V2-compatible layout_shop_topV2.csv built from verified original layout_shop_top.csv
 # plus the five V2 scroll/container coordinate rows required by ShopTopScene::initialize()
-# (prevents LayoutCache::getHeight() null dereference at 0x11b7960; zero fabricated artwork)
+# Uses in-bounds catalog ID so OfflineResources.read() bounds check admits it cleanly.
 edit(
     "ContentCatalog.java",
     '            if(name.equals("content/bundleshop/banner_bundle_light_211110.png")){\n'
@@ -101,22 +101,24 @@ edit(
     '            if(name.equals("content/bundleshop/banner_bundle_light_211110.png")){\n'
     '                id=originalId("content/bundleshop/banner_bundle_Light_211110.png");if(id>=0)return id;\n'
     '            }\n'
-    '            if(name.equals("content/_dlcbundle/layout_shop_topV2.csv")){\n'
-    '                if(originalId("content/_dlcbundle/layout_shop_top.csv")>=0)return SHOP_V2_COMPAT_ID;\n'
-    '            }',
+    '            if(name.equals("content/_dlcbundle/layout_shop_topV2.csv")&&hasShopCompat())return shopCompatId();',
 )
 edit(
     "ContentCatalog.java",
+    '    public int count(){return originalCount()+(recovered==null?0:recovered.count());}\n'
     '    public byte[] read(int id)throws IOException{\n'
     '        if(id<0||id>=count())throw new IOException("content index");',
-    '    private static final int SHOP_V2_COMPAT_ID=0x40000000;\n'
     '    private static final byte[] SHOP_V2_EXTRA=("0,260,640,540,0,btn_base,\\r\\n"'
     '+"341,282,245,151,0,bundle_list,\\r\\n"'
     '+"0,260,640,540,0,clip_area,\\r\\n"'
     '+"0,260,640,540,0,scroll_area,\\r\\n"'
     '+"618,266,10,520,0,scroll_bar,\\r\\n").getBytes(StandardCharsets.US_ASCII);\n'
+    '    private boolean hasShopCompat(){return ids.containsKey("content/_dlcbundle/layout_shop_top.csv");}\n'
+    '    private int shopCompatId(){return originalCount()+(recovered==null?0:recovered.count());}\n'
+    '    public int count(){return shopCompatId()+(hasShopCompat()?1:0);}\n'
     '    public byte[] read(int id)throws IOException{\n'
-    '        if(id==SHOP_V2_COMPAT_ID){\n'
+    '        if(id<0||id>=count())throw new IOException("content index");\n'
+    '        if(hasShopCompat()&&id==shopCompatId()){\n'
     '            int baseId=originalId("content/_dlcbundle/layout_shop_top.csv");\n'
     '            if(baseId<0)throw new IOException("shop base layout missing");\n'
     '            byte[] base=read(baseId);\n'
@@ -124,8 +126,7 @@ edit(
     '            System.arraycopy(base,0,combined,0,base.length);\n'
     '            System.arraycopy(SHOP_V2_EXTRA,0,combined,base.length,SHOP_V2_EXTRA.length);\n'
     '            return combined;\n'
-    '        }\n'
-    '        if(id<0||id>=count())throw new IOException("content index");',
+    '        }',
 )
 
 # 4. Evict any stale CV114.1 cached layout_shop_topV2.csv lacking scroll_area so the engine
@@ -144,11 +145,11 @@ edit(
     '        }',
 )
 
-# 5. Bump version to CV114.3 / 114004 (package org.bravefrontier.offlinenative and permissions unchanged)
+# 5. Bump version to CV114.4 / 114005 (package org.bravefrontier.offlinenative and permissions unchanged)
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
     assert "CV113" in s, name
-    p.write_text(s.replace("CV113", "CV114.3").replace("113001", "114004"))
+    p.write_text(s.replace("CV113", "CV114.4").replace("113001", "114005"))
 
-print("CV114.3: 9 progression routes + Auto Battle + Shop V2 scroll layout + stale cache eviction")
+print("CV114.4: 9 progression routes + Auto Battle + in-bounds Shop V2 layout + stale cache eviction")
