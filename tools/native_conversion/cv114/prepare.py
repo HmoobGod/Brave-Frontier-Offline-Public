@@ -90,11 +90,26 @@ edit(
     '"$here/cv113_fullskip.inc" "$here/cv113_policy.h" "$here/cv114_autobattle.inc" "$here/cv114_policy.h"',
 )
 
-# 3. Bump version to CV114 / 114001 (package org.bravefrontier.offlinenative and permissions unchanged)
+# 3. Alias missing V26 layout_shop_topV2.csv to genuine archived Global layout_shop_top.csv
+# (no fabricated bytes; resolves Shop DLC error when opening Shop from Home)
+edit(
+    "ContentCatalog.java",
+    '            if(name.equals("content/bundleshop/banner_bundle_light_211110.png")){\n'
+    '                id=originalId("content/bundleshop/banner_bundle_Light_211110.png");if(id>=0)return id;\n'
+    '            }',
+    '            if(name.equals("content/bundleshop/banner_bundle_light_211110.png")){\n'
+    '                id=originalId("content/bundleshop/banner_bundle_Light_211110.png");if(id>=0)return id;\n'
+    '            }\n'
+    '            if(name.equals("content/_dlcbundle/layout_shop_topV2.csv")){\n'
+    '                id=originalId("content/_dlcbundle/layout_shop_top.csv");if(id>=0)return id;\n'
+    '            }',
+)
+
+# 4. Bump version to CV114.1 / 114002 (package org.bravefrontier.offlinenative and permissions unchanged)
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
     assert "CV113" in s, name
-    p.write_text(s.replace("CV113", "CV114").replace("113001", "114001"))
+    p.write_text(s.replace("CV113", "CV114.1").replace("113001", "114002"))
 
-print("CV114: 9 exact progression/material routes + native Auto Battle auto-start QoL; CV112/CV113 safeguards preserved")
+print("CV114.1: 9 progression routes + native Auto Battle interposition + Shop layout_shop_top alias")

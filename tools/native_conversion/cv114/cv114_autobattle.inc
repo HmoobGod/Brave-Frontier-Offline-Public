@@ -11,9 +11,11 @@ static int cv114_auto_ready, cv114_auto_logged;
 static void *cv114_last_mgr;
 static void *cv114_last_party;
 
-__attribute__((visibility("default"), noinline)) void cv114_update_menu_btn(void *self) {
+__attribute__((visibility("default"), noinline)) void cv114_update_menu_btn(void *) __asm__("_ZN20MissionBattleManager13updateMenuBtnEv");
+void cv114_update_menu_btn(void *self) {
     void *caller = __builtin_extract_return_addr(__builtin_return_address(0));
-    if (cv114_orig_update_menu_btn) cv114_orig_update_menu_btn(self);
+    if (!cv114_orig_update_menu_btn) stop("STOP CV114: original updateMenuBtn unavailable");
+    cv114_orig_update_menu_btn(self);
     if (!cv114_auto_ready || !self || !armed ||
         !pthread_equal(mailbox.owner, pthread_self()) ||
         __atomic_load_n(&closing, __ATOMIC_ACQUIRE)) {
@@ -49,6 +51,7 @@ __attribute__((visibility("default"), noinline)) void cv114_update_menu_btn(void
 
 static int cv114_bind(const char *game) {
     *(void **)(&cv114_orig_update_menu_btn) = sym(game_handle, "_ZN20MissionBattleManager13updateMenuBtnEv", game_base);
+    if (!cv114_orig_update_menu_btn || (void *)cv114_orig_update_menu_btn == (void *)cv114_update_menu_btn) return 0;
     *(void **)(&cv114_is_auto_on) = sym(game_handle, "_ZN20MissionBattleManager14isAutoBattleOnEv", game_base);
     *(void **)(&cv114_toggle_auto) = sym(game_handle, "_ZN20MissionBattleManager18sgToggleAutoBattleEv", game_base);
     cv114_func_autobattle = (const unsigned char *)sym(game_handle, "FUNC_AUTOBATTLE", game_base);
