@@ -1,0 +1,51 @@
+name: CV109 isolated engine retirement - Java-only update
+on:
+  push:
+    branches: [native-conversion-cv109-engine-retirement]
+    paths: ['.github/workflows/cv109-retirement.yml','tools/native_conversion/cv109/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/native-conversion-cv109-engine-retirement'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact CV108 compiled source-only shell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/17030548223/zip > cv108.zip
+          echo '31017970073e44beae41b44c68faea85268fad6335296994fb2520380dc9c5d5  cv108.zip' | sha256sum -c -
+          unzip -q cv108.zip -d retained
+          (cd retained;sha256sum -c SHELL_SHA256)
+      - name: Install pinned Android Java packaging tools if needed
+        run: |
+          set -euo pipefail
+          if [ -x "$ANDROID_HOME/build-tools/35.0.0/d8" ] && [ -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            echo "Reusing existing SDK 35 / build-tools 35.0.0"
+          else
+            export ANDROID_HOME="$RUNNER_TEMP/cv109-sdk"
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl --fail --location --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o cli.zip
+            echo '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  cli.zip' | sha256sum -c -
+            unzip -q cli.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            set +o pipefail
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+            set -o pipefail
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install "platforms;android-35" "build-tools;35.0.0"
+            echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          fi
+      - name: Verify retirement fixtures and compile Java-only APK update
+        run: bash tools/native_conversion/cv109/build_java.sh retained/CV108_source_only_aligned.apk "$RUNNER_TEMP/cv109"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv109-source-only
+          path: ${{ runner.temp }}/cv109/delivery/
+          if-no-files-found: error
+          retention-days: 90
