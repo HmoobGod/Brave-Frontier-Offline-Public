@@ -1,0 +1,99 @@
+name: CV112 touch and cutscene compatibility
+on:
+  push:
+    branches: [native-conversion-cv112-touch-skip]
+    paths: ['.github/workflows/cv112-touch-skip.yml','tools/native_conversion/cv112/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/native-conversion-cv112-touch-skip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact public server bridge and pinned SDK tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/HmoobGod/Brave-Frontier-Offline-Public/actions/artifacts/15329430289/zip > cv14.zip
+          echo '3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b  cv14.zip' | sha256sum -c -
+          unzip -q cv14.zip -d retained
+          export ANDROID_HOME="$RUNNER_TEMP/cv27-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o cli.zip
+          echo '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  cli.zip' | sha256sum -c -
+          unzip -q cli.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
+      - name: Generate CV112 source and run focused fixtures
+        run: |
+          set -euo pipefail
+          python3 tools/native_conversion/cv112/prepare.py "$RUNNER_TEMP/cv85-source"
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv95/test_return.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv95-return
+          /tmp/cv95-return
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv98/test_hint.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv98-hint
+          /tmp/cv98-hint
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv101/test_update_compat.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv99-update
+          /tmp/cv99-update
+          clang -O1 -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv101/test_time.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv101-time
+          /tmp/cv101-time
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" tools/native_conversion/cv103/test_banner.c -o /tmp/cv103-banner
+          /tmp/cv103-banner
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv104/test_daily.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv104-daily
+          /tmp/cv104-daily
+          mkdir -p "$RUNNER_TEMP/cv103-profile"
+          javac --release 8 -d "$RUNNER_TEMP/cv103-profile" "$RUNNER_TEMP/cv85-source/OfflineArtworkProfile.java" tools/native_conversion/cv103/ArtworkProfileTest.java
+          java -cp "$RUNNER_TEMP/cv103-profile" org.bravefrontier.cv29activity.ArtworkProfileTest
+          mkdir -p "$RUNNER_TEMP/cv106-host"
+          javac --release 8 -d "$RUNNER_TEMP/cv106-host" "$RUNNER_TEMP/cv85-source/"{PersistentResources,ResourcePins}.java tools/native_conversion/cv106/ResourceStoreTest.java
+          java -cp "$RUNNER_TEMP/cv106-host" org.bravefrontier.cv29activity.ResourceStoreTest
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv78/test_gameplay.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv78-gameplay
+          /tmp/cv78-gameplay
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv79/test_error.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv79-errors
+          /tmp/cv79-errors
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv80/test_progression.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv80-progression
+          /tmp/cv80-progression
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv81/test_dbb.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv81-dbb
+          /tmp/cv81-dbb
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv87/test_enhancement.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv87-enhancement
+          /tmp/cv87-enhancement
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv88/test_rewards.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv88-rewards
+          /tmp/cv88-rewards
+          mkdir -p "$RUNNER_TEMP/cv83-handoff"
+          javac --release 8 -d "$RUNNER_TEMP/cv83-handoff" "$RUNNER_TEMP/cv85-source/ForegroundHandoff.java" tools/native_conversion/cv83/ForegroundHandoffTest.java
+          java -cp "$RUNNER_TEMP/cv83-handoff" org.bravefrontier.cv29activity.ForegroundHandoffTest
+          mkdir -p "$RUNNER_TEMP/cv85-paths"
+          javac --release 8 -d "$RUNNER_TEMP/cv85-paths" "$RUNNER_TEMP/cv85-source/PrivatePath.java" tools/native_conversion/cv85/PrivatePathTest.java
+          java -cp "$RUNNER_TEMP/cv85-paths" org.bravefrontier.cv29activity.PrivatePathTest
+          mkdir -p "$RUNNER_TEMP/cv107-host"
+          javac --release 8 -d "$RUNNER_TEMP/cv107-host" "$RUNNER_TEMP/cv85-source/"{ContentCatalog,BulkArchiveCatalog,DlcSupplement,RecoveredAssets}.java tools/native_conversion/cv107/RecoveredAssetsTest.java
+          java -cp "$RUNNER_TEMP/cv107-host" org.bravefrontier.cv29activity.RecoveredAssetsTest
+          clang -D_DEFAULT_SOURCE -std=c11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv108/test_large.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" "$RUNNER_TEMP/cv85-source/cv40/async_dls.c" -pthread -o /tmp/cv108-large
+          /tmp/cv108-large
+          mkdir -p "$RUNNER_TEMP/cv109-host"
+          javac --release 8 -d "$RUNNER_TEMP/cv109-host" "$RUNNER_TEMP/cv85-source/"{RetirementGate,LocalLeaseGate}.java tools/native_conversion/cv109/RetirementGateTest.java
+          java -cp "$RUNNER_TEMP/cv109-host" org.bravefrontier.cv29activity.RetirementGateTest
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv110/test_progression.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv110-progression
+          /tmp/cv110-progression
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" -I"$RUNNER_TEMP/cv85-source/cv14" tools/native_conversion/cv111/test_world.c "$RUNNER_TEMP/cv85-source/init_route.c" "$RUNNER_TEMP/cv85-source/guest_route.c" -o /tmp/cv111-world
+          /tmp/cv111-world
+          clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I"$RUNNER_TEMP/cv85-source" tools/native_conversion/cv112/test_policy.c -o /tmp/cv112-policy
+          /tmp/cv112-policy
+          bash "$RUNNER_TEMP/cv85-source/build.sh" "$RUNNER_TEMP/cv85-build" retained
+          cd "$RUNNER_TEMP/cv85-build/delivery"
+          sha256sum CV112_source_only_aligned.apk > SHELL_SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv112-source-only
+          path: ${{ runner.temp }}/cv85-build/delivery/
+          if-no-files-found: error
+          retention-days: 90
