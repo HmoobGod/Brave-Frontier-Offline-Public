@@ -12,7 +12,7 @@ static void envelope(char *out,size_t n,const char *id,int reply){snprintf(out,n
 int main(void){
  const int kinds[]={CV110_SELECTOR,CV110_MERIT_TRADE,CV110_MERIT_ACCEPT,CV110_MERIT_DELIVER,CV110_BRAVE_INFO,CV110_BRAVE_CLAIM};
  const char *ids[]={"k57TdKDj","m9LiF6P2","dx5qvm7L","vsaXI4M0","m7g0Ekb5","oP3bn47e"};
- const char *leaf[]={"","YP2q9DXF","9JLAI1k2","H2guKY1A","",""};
+ const char *leaf[]={"","YP2q9DXF","9JLAI1k2","H2guKY1A","action","action"};
  char req[512],resp[512],url[256];
  for(int i=0;i<6;i++){
   int k=kinds[i];envelope(req,sizeof(req),ids[i],0);envelope(resp,sizeof(resp),ids[i],1);
