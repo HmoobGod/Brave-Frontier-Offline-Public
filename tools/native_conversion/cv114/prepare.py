@@ -128,11 +128,27 @@ edit(
     '        if(id<0||id>=count())throw new IOException("content index");',
 )
 
-# 4. Bump version to CV114.2 / 114003 (package org.bravefrontier.offlinenative and permissions unchanged)
+# 4. Evict any stale CV114.1 cached layout_shop_topV2.csv lacking scroll_area so the engine
+# cleanly downloads the V2-compatible layout (never touches saves or other cached files)
+edit(
+    "RuntimeSupport.java",
+    '        record("PASS: original Activity and embedded worker share process pid="+android.os.Process.myPid()+"; worker READY");',
+    '        record("PASS: original Activity and embedded worker share process pid="+android.os.Process.myPid()+"; worker READY");\n'
+    '        for(String rel:new String[]{"layout_shop_topV2.csv","_dlcbundle/layout_shop_topV2.csv","content/_dlcbundle/layout_shop_topV2.csv"}){\n'
+    '            try{File sf=new File(a.getFilesDir(),rel);\n'
+    '                if(sf.isFile()&&sf.length()<2048){\n'
+    '                    byte[] sb=java.nio.file.Files.readAllBytes(sf.toPath());\n'
+    '                    if(!new String(sb,java.nio.charset.StandardCharsets.US_ASCII).contains("scroll_area"))sf.delete();\n'
+    '                }\n'
+    '            }catch(Exception ignored){}\n'
+    '        }',
+)
+
+# 5. Bump version to CV114.3 / 114004 (package org.bravefrontier.offlinenative and permissions unchanged)
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
     assert "CV113" in s, name
-    p.write_text(s.replace("CV113", "CV114.2").replace("113001", "114003"))
+    p.write_text(s.replace("CV113", "CV114.3").replace("113001", "114004"))
 
-print("CV114.2: 9 progression routes + native Auto Battle interposition + Shop V2 scroll layout compatibility")
+print("CV114.3: 9 progression routes + Auto Battle + Shop V2 scroll layout + stale cache eviction")
