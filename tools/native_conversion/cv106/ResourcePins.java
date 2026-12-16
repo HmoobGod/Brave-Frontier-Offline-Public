@@ -2,7 +2,9 @@ package org.bravefrontier.cv29activity;
 final class ResourcePins {
     static final long APK_SIZE=2767468108L;
     static final String APK_SHA="f84fbb89997078a184c017c84c42366a9ded6ac2e1ae1d3d0bdd9c9d6c3f17ca";
-    static PersistentResources.Inventory inventory() throws java.io.IOException {
+    private static final PersistentResources.Inventory INVENTORY=create();
+    static PersistentResources.Inventory inventory(){return INVENTORY;}
+    private static PersistentResources.Inventory create(){try{
         return new PersistentResources.Inventory(new PersistentResources.Pin[]{
             new PersistentResources.Pin("assets/offline-packs/base.zip",99781680L,"c79ddecc011032ae488fe1ba55946692bde8256dfd31a5d12e066f125589a06a"),
             new PersistentResources.Pin("assets/offline-packs/dlc.zip",36802373L,"d46f2b8ad1d495b539806e0aaf040c4d4247f03e0c8a032cdb2561b97037adc0"),
@@ -121,5 +123,5 @@ final class ResourcePins {
             new PersistentResources.Pin("assets/offline-bulk/BF1_xbb_part001.zip",448903L,"0c1b715effcf22ea62e5687224ff24d6a9e4916488ab80b19becd580c03a9189"),
             new PersistentResources.Pin("assets/offline-client/original-v26.apk",58541414L,"017ac0f4c72149925c1fc6bc3ec8440563fc6e4e49c740ad528904d35f4c26ae"),
         },"aa29116c07d5da226bc6ef6590d6713893d37a79789183562b871facba4d2908");
-    }
+    }catch(java.io.IOException e){throw new ExceptionInInitializerError(e);}}
 }

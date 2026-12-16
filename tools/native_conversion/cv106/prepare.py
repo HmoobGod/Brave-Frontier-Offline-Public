@@ -7,8 +7,10 @@ def edit(n,a,b):
  p=out/n;s=p.read_text();assert s.count(a)==1,(n,a,s.count(a));p.write_text(s.replace(a,b))
 for n in ('PersistentResources.java','ResourcePins.java','ResourceAccess.java','EmbeddedBulkSource.java'):shutil.copyfile(here/n,out/n)
 for n in ('AndroidManifest.xml','WorkerEntry.java','MainActivity.java','build.sh'):
- p=out/n;s=p.read_text();s=s.replace('org.bravefrontier.cv104daily','org.bravefrontier.offline').replace('104001','106001').replace('CV104','CV106');p.write_text(s)
+ p=out/n;s=p.read_text();s=s.replace('org.bravefrontier.cv104daily','org.bravefrontier.offlinenative').replace('104001','106001').replace('CV104','CV106');p.write_text(s)
 edit('AndroidManifest.xml','BF Offline CV106 Bulk','Brave Frontier Offline')
+# Use the original descriptor-aware direct reader for immutable imported archive files.
+edit('RawAssetReader.java','        if(start<0||length<=0||start>Long.MAX_VALUE-length)return null;\n        FileDescriptor fd=a.getFileDescriptor();','        return open(a.getFileDescriptor(),start,length);\n    }\n    static RawAssetReader open(FileDescriptor fd,long start,long length)throws IOException {\n        if(start<0||length<=0||start>Long.MAX_VALUE-length)return null;')
 for n,asset in [('EmbeddedOriginal.java','ASSET'),('BundledData.java','BASE'),('BundledData.java','DLC')]:
  p=out/n;s=p.read_text();a='c.getAssets().open('+asset+')';assert a in s;p.write_text(s.replace(a,'ResourceAccess.open(c,'+asset+')'))
 edit('MainActivity.java','Enable airplane mode and turn Wi-Fi off. Tap Play to prepare the embedded V26 client and game data. No separate original APK or ZIP import is needed in the complete private build. Manual V25/V26 import is available before first setup. This build creates or reopens its own local account. After closing the engine, fully close the app before reopening. Prior unbound saves are preserved, not reset. It never opens your existing game or saves. Original title touch uses local readiness; Android permissions and original consent are unchanged.','Import your existing CV104_full_signed.apk once from local storage. Its verified original resources stay in this app through normal updates. Keep your previous installation and saves; this is a new app identity. Tap Play after import. Fully close the engine before reopening. No Internet or extra app is needed for gameplay.')
