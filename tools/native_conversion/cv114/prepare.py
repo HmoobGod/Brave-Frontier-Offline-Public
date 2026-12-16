@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""CV114: Core progression & material acquisition routes + QoL auto-start Auto Battle."""
+import pathlib
+import shutil
+import subprocess
+import sys
+
+here = pathlib.Path(__file__).resolve().parent
+out = pathlib.Path(sys.argv[1]).resolve()
+if "--existing" not in sys.argv[2:]:
+    subprocess.run([sys.executable, str(here.parent / "cv113/prepare.py"), str(out)], check=True)
+
+
+def edit(name, old, new):
+    p = out / name
+    s = p.read_text()
+    assert s.count(old) == 1, (name, old, s.count(old))
+    p.write_text(s.replace(old, new))
+
+
+# 1. Admit 9 exact V26 core progression & material acquisition routes implemented in libofflinemod.so
+edit(
+    "reward_route.h",
+    "enum {CV111_WORLD_EVENT=64,CV111_PERMIT_REFRESH,CV111_SCENARIO_INFO,CV111_FEATURE_VISIT};",
+    "enum {CV111_WORLD_EVENT=64,CV111_PERMIT_REFRESH,CV111_SCENARIO_INFO,CV111_FEATURE_VISIT};\n"
+    "enum {CV114_SHOP_USE=68,CV114_SLOT_ACTION,CV114_JOURNAL_INFO,CV114_JOURNAL_TASK,"
+    "CV114_JOURNAL_MILESTONE,CV114_GIFT_INFO,CV114_GIFT_FIX,"
+    "CV114_SUMMONER_MIX,CV114_SUMMONER_SKILL};",
+)
+
+p = out / "reward_routes.inc"
+s = p.read_text()
+assert "CV114_SHOP_USE" not in s
+p.write_text(
+    s
+    + """
+/* CV114 exact V26 progression & material acquisition routes; pinned server owns all mutations. */
+CV78_ROUTE(CV114_SHOP_USE,"xe8tiSf4","T10fSAQ6","ShopUse")
+CV78_ROUTE(CV114_SLOT_ACTION,"vChFp73J","IX2Mx90h","SlotAction")
+CV78_ROUTE(CV114_JOURNAL_INFO,"32Gwida0","","SummonerJournalInfo")
+CV78_ROUTE(CV114_JOURNAL_TASK,"2y48D13d","","SummonerJournalTaskRewards")
+CV78_ROUTE(CV114_JOURNAL_MILESTONE,"3a83iY3r","","SummonerJournalMilestoneRewards")
+CV78_ROUTE(CV114_GIFT_INFO,"ifYoPJ46","sgeM70Nz","GetGiftInfo")
+CV78_ROUTE(CV114_GIFT_FIX,"gLRIn74v","L0Q3rMBW","FixGiftInfo")
+CV78_ROUTE(CV114_SUMMONER_MIX,"nv4d3O7F","95qK947w","SummonerMix")
+CV78_ROUTE(CV114_SUMMONER_SKILL,"qWkYyw5i","449Pf7Dx","SummonerSkillGet")
+"""
+)
+
+# Register CV114 routes in gameplay_sequence.inc:
+# - Menu-safe progression/material routes allowed in post-account ready state (never mid-battle)
+# - Reward claims (Journal Task/Milestone, FixGiftInfo) strictly require their info predecessor
+edit(
+    "gameplay_sequence.inc",
+    "||(k>=CV110_SELECTOR&&k<=CV110_BRAVE_CLAIM);}",
+    "||(k>=CV110_SELECTOR&&k<=CV110_BRAVE_CLAIM)||(k>=CV114_SHOP_USE&&k<=CV114_SUMMONER_SKILL);}",
+)
+edit(
+    "gameplay_sequence.inc",
+    " if(b==CV110_BRAVE_CLAIM)return a==CV110_BRAVE_INFO||a==CV110_BRAVE_CLAIM;",
+    " if(b==CV110_BRAVE_CLAIM)return a==CV110_BRAVE_INFO||a==CV110_BRAVE_CLAIM;\n"
+    " if(b==CV114_JOURNAL_TASK||b==CV114_JOURNAL_MILESTONE)"
+    "return a==CV114_JOURNAL_INFO||a==CV114_JOURNAL_TASK||a==CV114_JOURNAL_MILESTONE;\n"
+    " if(b==CV114_GIFT_FIX)return a==CV114_GIFT_INFO||a==CV114_GIFT_FIX;",
+)
+edit(
+    "route.c",
+    "||(kind>=CV111_WORLD_EVENT&&kind<=CV111_FEATURE_VISIT))return phase==0?",
+    "||(kind>=CV111_WORLD_EVENT&&kind<=CV111_FEATURE_VISIT)"
+    "||(kind>=CV114_SHOP_USE&&kind<=CV114_SUMMONER_SKILL))return phase==0?",
+)
+
+# 2. Wire CV114 native Auto Battle auto-start QoL hook (preserving CV112 touch & CV113 full-skip)
+for fname in ("cv114_policy.h", "cv114_autobattle.inc"):
+    shutil.copyfile(here / fname, out / fname)
+
+p = out / "cv112_native.inc"
+s = p.read_text()
+assert '#include "cv113_fullskip.inc"' in s and "cv114_autobattle.inc" not in s
+p.write_text(s + '#include "cv114_autobattle.inc"\n')
+
+edit(
+    "route.c",
+    " if(!cv112_bind(game)||!cv113_bind(game))return 13;",
+    " if(!cv112_bind(game)||!cv113_bind(game)||!cv114_bind(game))return 13;",
+)
+edit(
+    "build.sh",
+    '"$here/cv113_fullskip.inc" "$here/cv113_policy.h"',
+    '"$here/cv113_fullskip.inc" "$here/cv113_policy.h" "$here/cv114_autobattle.inc" "$here/cv114_policy.h"',
+)
+
+# 3. Bump version to CV114 / 114001 (package org.bravefrontier.offlinenative and permissions unchanged)
+for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
+    p = out / name
+    s = p.read_text()
+    assert "CV113" in s, name
+    p.write_text(s.replace("CV113", "CV114").replace("113001", "114001"))
+
+print("CV114: 9 exact progression/material routes + native Auto Battle auto-start QoL; CV112/CV113 safeguards preserved")
