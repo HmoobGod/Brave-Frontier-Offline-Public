@@ -91,6 +91,7 @@
     btn.style.setProperty('--el-col', em.color);
     btn.style.setProperty('--el-bg', em.bg);
     btn.dataset.protected = String(E.isProtected(state, u));
+    btn.dataset.rarity = String(def.rarity);
     const port = makePortrait(u.unitId, def.element);
     const fl = E.protectionLabel(state, u);
     if (fl) port.append(el('span', 'u-flag', fl));
@@ -117,10 +118,10 @@
   }
 
   const HOME_GATES = [
-    { id: 'vortex', label: 'Vortex Gate', img: 'content/home/home_win_gate.png', nav: 'quest' },
-    { id: 'quest', label: 'Quest', img: 'content/home/home_win_quest.png', nav: 'quest' },
-    { id: 'arena', label: 'Arena', img: 'content/home/home_win_arena.png', nav: 'quest' },
-    { id: 'raid', label: 'Raid Battle', img: 'content/home/home_win_raid_open.png', nav: 'quest' },
+    { id: 'vortex', label: 'Vortex Gate', img: 'content/home/home_win_gate.png', nav: 'quest', region: 'Vortex' },
+    { id: 'quest', label: 'Quest', img: 'content/home/home_win_quest.png', nav: 'quest', region: 'All' },
+    { id: 'arena', label: 'Arena', img: 'content/home/home_win_arena.png', nav: 'quest', region: 'Trial' },
+    { id: 'raid', label: 'Raid Battle', img: 'content/home/home_win_raid_open.png', nav: 'quest', region: 'Trial' },
     { id: 'randall', label: 'Imperial Capital Randall', img: 'content/home/home_win_randall.png', nav: 'summon' },
     { id: 'akras', label: 'Akras Summoners Hall', img: 'content/home/home_win_akras_smn_hall.png', nav: 'squad' },
   ];
@@ -128,15 +129,17 @@
     home: 'Select a Menu.',
     unit: 'Unit Box — Tap any unit to fuse or enhance.',
     squad: 'Manage Squad — Tap a slot then choose a hero.',
-    quest: 'Select a Quest or Vortex Dungeon.',
-    summon: 'Rare Summon Gate — Summon 6★ & 7★ Heroes.',
-    menu: 'Settings & Offline Save Status.',
-    battle: 'Battle in progress — Auto Battle active.',
+    quest: 'Select a Quest, Region, or Trial.',
+    summon: 'Rare Summon Gate — Summon 6★–8★ Heroes.',
+    menu: 'Settings & Offline Save Recovery.',
+    battle: 'Battle in progress — Tap enemies to focus target.',
   };
   let gateIndex = 0;
+  let questRegion = 'All';
 
-  function setScreen(name) {
+  function setScreen(name, opts) {
     if (battle && name !== 'battle') return; // stay in battle until finished or retreated
+    if (name === 'quest') questRegion = (opts && opts.region) ? opts.region : 'All';
     activeScreen = name;
     for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === 'screen-' + name);
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('active', b.dataset.nav === name);
@@ -177,7 +180,7 @@
       img.alt = g.label;
       btn.append(img);
       btn.onclick = () => {
-        if (pos === 'center') setScreen(g.nav);
+        if (pos === 'center') setScreen(g.nav, { region: g.region });
         else { gateIndex = idx; renderGateCarousel(); }
       };
       stage.append(btn);
@@ -291,9 +294,10 @@
     const port = makePortrait(u.unitId, def.element);
     port.style.width = '64px'; port.style.height = '64px'; port.style.borderRadius = '8px';
     const info = el('div');
+    const hasAtlas = !!C.getAtlasInfo(u.unitId);
     info.append(
       el('strong', '', u.typing + ' · Copy #' + u.id + (E.protectionLabel(state, u) ? ' · ' + E.protectionLabel(state, u) : '')),
-      el('div', 'muted', 'BB: ' + def.bbName + ' (Lv.' + st.bb + '/' + E.MAX_BB + ')'),
+      el('div', 'muted', 'BB: ' + def.bbName + ' (Lv.' + st.bb + '/' + E.MAX_BB + ')' + (hasAtlas ? ' · ✦ Animated Sprite' : '')),
       el('div', 'muted', 'LS: ' + def.ls + (st.sbbUnlocked ? ' · ★ SBB UNLOCKED' : ''))
     );
     header.append(port, info);
@@ -313,9 +317,9 @@
     // Protection buttons
     const protRow = el('div', 'formrow');
     const favBtn = el('button', 'bf-btn sm', u.favorite ? '★ Unfavorite' : '☆ Favorite');
-    favBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'favorite'), 'Updated favorite'); openUnitDetail(u.id); } catch (_) {} };
+    favBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'favorite'), 'Updated favorite'); if ($('dlg-unit').open) openUnitDetail(u.id); } catch (_) {} };
     const lockBtn = el('button', 'bf-btn sm', u.locked ? 'Unlock' : 'Lock');
-    lockBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'locked'), 'Updated lock'); openUnitDetail(u.id); } catch (_) {} };
+    lockBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'locked'), 'Updated lock'); if ($('dlg-unit').open) openUnitDetail(u.id); } catch (_) {} };
     protRow.append(favBtn, lockBtn);
     body.append(protRow);
 
@@ -377,7 +381,7 @@
               async () => {
                 const res = E.applyEvolution(state, u.id);
                 await persist(res.state, 'Evolved into ' + res.plan.toDef.name + '!');
-                openUnitDetail(u.id);
+                if ($('dlg-unit').open) openUnitDetail(u.id);
               });
           } catch (err) { $('dlg-unit-err').textContent = err.message; }
         };
@@ -413,7 +417,7 @@
             async () => {
               const res = E.applyDuplicateFusion(state, u.id, plan.quantity, plan.ids);
               await persist(res.state, 'Fused ' + plan.quantity + ' duplicates into ' + def.name);
-              openUnitDetail(u.id);
+              if ($('dlg-unit').open) openUnitDetail(u.id);
             });
         } catch (err) { $('dlg-unit-err').textContent = err.message; }
       };
@@ -438,7 +442,7 @@
               async () => {
                 const res = E.applyAutoEnhance(state, u.id, mode, plan.ids);
                 await persist(res.state, 'Enhanced ' + def.name + ' (Lv.' + res.plan.after.level + ' · BB ' + res.plan.after.bb + ')');
-                openUnitDetail(u.id);
+                if ($('dlg-unit').open) openUnitDetail(u.id);
               });
           } catch (err) { $('dlg-unit-err').textContent = err.message; }
         };
@@ -496,17 +500,61 @@
     }
   }
 
+  const QUEST_REGIONS = ['All', 'Mistral', 'Morgan', 'St. Lamia', 'Cordelica', 'Vortex', 'Trial'];
+  const AREA_PLATES = {
+    Mistral: 'content/area/area_plate_0001.png',
+    Morgan: 'content/area/area_plate_0002.png',
+    'St. Lamia': 'content/area/area_plate_0003.png'
+  };
+
   function renderQuests() {
+    const qScreen = $('screen-quest');
+    if (qScreen) qScreen.dataset.region = questRegion;
+    const regBar = $('quest-regions');
+    if (regBar) {
+      regBar.replaceChildren();
+      for (const reg of QUEST_REGIONS) {
+        const b = el('button', 'q-tab' + (questRegion === reg ? ' active' : ''), reg);
+        b.type = 'button';
+        b.dataset.region = reg;
+        b.setAttribute('aria-pressed', String(questRegion === reg));
+        b.onclick = () => { questRegion = reg; renderQuests(); };
+        regBar.append(b);
+      }
+    }
+    const plateBox = $('quest-area-plate');
+    if (plateBox) {
+      const plateSrc = AREA_PLATES[questRegion];
+      if (plateSrc) {
+        plateBox.hidden = false;
+        const pImg = document.createElement('img');
+        pImg.src = plateSrc;
+        pImg.alt = questRegion;
+        plateBox.replaceChildren(pImg);
+      } else {
+        plateBox.hidden = true;
+        plateBox.replaceChildren();
+      }
+    }
     const list = $('quest-list');
     list.replaceChildren();
-    for (const q of C.QUESTS) {
+    const filtered = questRegion === 'All' ? C.QUESTS : C.QUESTS.filter(q => q.region === questRegion);
+    for (const q of filtered) {
       const card = el('div', 'quest-card');
       card.style.backgroundImage = "url('content/dungeon/" + q.bg + "')";
       const info = el('div', 'quest-info');
       const head = el('strong');
-      head.append(el('span', 'q-badge', q.region), document.createTextNode(q.name));
+      head.append(el('span', 'q-badge reg-' + q.region.replace(/[^A-Za-z]/g, ''), q.region), document.createTextNode(q.name));
+      if (state.clears > 0) {
+        const clr = document.createElement('img');
+        clr.src = 'content/mission_select/clear.png';
+        clr.alt = 'CLEAR';
+        clr.className = 'q-clear-img';
+        head.append(clr);
+      }
       info.append(head, el('small', '', q.waves + ' Waves · Lv.' + q.enemyLv + ' · +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Energy: ∞'));
-      const go = el('button', 'bf-btn gold sm', 'PLAY');
+      const go = el('button', 'bf-btn bf-play-btn sm', 'PLAY');
+      go.type = 'button';
       go.onclick = () => startBattle(q);
       card.append(info, go);
       list.append(card);
@@ -531,6 +579,9 @@
     else if (activeScreen === 'unit') renderUnitBox();
     else if (activeScreen === 'squad') renderSquad();
     else if (activeScreen === 'quest') renderQuests();
+    else if (activeScreen === 'summon' && $('summon-pool-count')) {
+      $('summon-pool-count').textContent = 'Summon ' + C.SUMMON_POOL.length + ' iconic 6★–8★ Brave Frontier heroes directly into your Unit Box.';
+    }
     else if (activeScreen === 'menu') renderMenu();
   }
 
@@ -582,6 +633,38 @@
     setScreen('quest');
   }
 
+  function enemyPos(e, isBoss) {
+    if (isBoss) return { x: 108, y: 175 };
+    return { x: 76 + (e.slot % 2) * 58, y: 122 + e.slot * 64 };
+  }
+
+  function partyPos(p) {
+    const col = p.slot % 2, row = Math.floor(p.slot / 2);
+    return { x: 318 + col * 84 - Math.round(p.lunge * 72), y: 104 + row * 72 };
+  }
+
+  function syncAutoButtons() {
+    if (!battle) return;
+    $('btn-battle-auto').textContent = 'AUTO: ' + (battle.auto ? 'ON' : 'OFF');
+    const actAuto = $('btn-act-auto');
+    if (actAuto) {
+      actAuto.classList.toggle('active', !!battle.auto);
+      const img = actAuto.querySelector('img');
+      if (img) img.src = battle.auto ? 'content/battle_actions/action_auto2.png' : 'content/battle_actions/action_auto1.png';
+    }
+  }
+
+  function syncActionToolbar() {
+    if (!battle) return;
+    const ready = battle.party.filter(m => m.hp > 0 && !m.acted);
+    const hasReady = !battle.busy && !battle.over && ready.length > 0;
+    const hasBb = !battle.busy && !battle.over && ready.some(m => m.bb >= 100);
+    if ($('btn-act-attack')) $('btn-act-attack').disabled = !hasReady;
+    if ($('btn-act-guard')) $('btn-act-guard').disabled = !hasReady;
+    if ($('btn-act-bb')) $('btn-act-bb').disabled = !hasBb;
+    if ($('btn-act-auto')) $('btn-act-auto').disabled = !!battle.over;
+  }
+
   function startBattle(quest) {
     if (battle || saving || !state) return;
     const party = state.squad.map((id, slot) => {
@@ -595,7 +678,8 @@
         maxHp: st.hp, hp: st.hp, atk: st.atk, def: st.def, rec: st.rec,
         bb: 75, maxBb: st.sbbUnlocked ? 200 : 100, sbbUnlocked: st.sbbUnlocked,
         bcTurn: sp ? sp.bcTurn : 0, sparkBonus: sp ? sp.spark : 0,
-        acted: false, lunge: 0
+        atlas: C.getAtlasInfo(u.unitId), animMode: 'idle', animFrame: slot % 4, animTick: slot * 2,
+        guarding: false, acted: false, lunge: 0
       };
     }).filter(Boolean);
     if (!party.length) { toast('Assign at least 1 unit to your squad'); return; }
@@ -609,6 +693,10 @@
       party,
       enemies: [],
       popups: [],
+      particles: [],
+      cutIn: null,
+      targetSlot: null,
+      frameTick: 0,
       lastHitAt: 0,
       busy: false,
       over: false,
@@ -618,7 +706,7 @@
     };
     spawnWave();
     $('battle-title').textContent = quest.name;
-    $('btn-battle-auto').textContent = 'AUTO: ' + (battle.auto ? 'ON' : 'OFF');
+    syncAutoButtons();
     $('btn-battle-speed').textContent = battle.speed + '×';
     $('btn-battle-retreat').textContent = 'Retreat';
     for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = false;
@@ -634,6 +722,7 @@
     const isBoss = battle.wave === battle.totalWaves;
     const count = isBoss ? 1 : 3;
     battle.enemies = [];
+    battle.targetSlot = null;
     for (let i = 0; i < count; i++) {
       const uid = q.enemies[(battle.wave + i) % q.enemies.length];
       const def = C.getUnit(uid) || C.UNITS[0];
@@ -643,9 +732,14 @@
         unitId: def.id,
         name: (isBoss ? 'BOSS ' : '') + def.name,
         element: def.element,
+        isBoss,
         maxHp: hp,
         hp,
         atk: Math.round(320 + q.enemyLv * 24),
+        atlas: C.getAtlasInfo(def.id),
+        animMode: 'idle',
+        animFrame: i % 4,
+        animTick: i * 3,
         flash: 0
       });
     }
@@ -661,14 +755,14 @@
       const em = C.ELEMENTS[p.element] || C.ELEMENTS.fire;
       const isSbb = p.sbbUnlocked && p.bb >= 200;
       const isBb = p.bb >= 100;
-      const b = el('button', 'b-unit' + (p.hp <= 0 ? ' dead' : p.acted ? ' acted' : isSbb ? ' sbb-ready' : isBb ? ' bb-ready' : ''));
+      const b = el('button', 'b-unit' + (p.hp <= 0 ? ' dead' : p.guarding ? ' guarding acted' : p.acted ? ' acted' : isSbb ? ' sbb-ready' : isBb ? ' bb-ready' : ''));
       b.style.setProperty('--el-col', em.color);
       b.disabled = p.hp <= 0 || p.acted || battle.busy || battle.over;
       const img = document.createElement('img');
       img.src = C.portraitPath(p.unitId);
       img.onerror = () => { img.style.display = 'none'; };
       const info = el('div', 'b-info');
-      info.append(el('strong', '', p.name + (isSbb ? ' ★SBB' : isBb ? ' ★BB' : '')));
+      info.append(el('strong', '', p.name + (p.guarding ? ' GUARD' : isSbb ? ' ★SBB' : isBb ? ' ★BB' : '')));
       const hpBar = el('div', 'b-bar b-hp'); hpBar.append(Object.assign(el('div'), { style: 'width:' + Math.max(0, Math.round(100 * p.hp / p.maxHp)) + '%' }));
       const bbPct = p.bb > 100 ? Math.min(100, Math.round(p.bb - 100)) : Math.min(100, Math.round(p.bb));
       const bbBar = el('div', 'b-bar b-bb' + (p.bb > 100 ? ' sbb' : ''));
@@ -679,41 +773,11 @@
       b.onclick = () => { if (battle === owner) playerAttack(p); };
       deck.append(b);
     }
+    syncActionToolbar();
   }
 
-  function playerAttack(p) {
-    if (!battle || battle.busy || battle.over || !battle.party.includes(p) || p.hp <= 0 || p.acted) return;
-    const living = battle.enemies.filter(e => e.hp > 0);
-    if (!living.length) return;
-    p.acted = true;
-    p.lunge = 1;
-    const now = Date.now();
-    const isSpark = battle.lastHitAt > 0 && (now - battle.lastHitAt) <= 450;
-    battle.lastHitAt = now;
-    const useSbb = p.sbbUnlocked && p.bb >= 200;
-    const useBb = useSbb || p.bb >= 100;
-    if (useBb) p.bb = 0; else p.bb = Math.min(p.maxBb, p.bb + 38 + (isSpark ? 14 : 0));
-    const targets = useBb ? living : [living[0]];
-    for (const t of targets) {
-      const crit = Math.random() < (useSbb ? 0.5 : 0.35);
-      const elMult = C.elementMultiplier(p.element, t.element);
-      const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
-      const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
-      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
-      t.hp = Math.max(0, t.hp - dmg);
-      t.flash = 1;
-      const tags = [];
-      if (useSbb) tags.push('SBB');
-      if (isSpark) tags.push('SPARK');
-      if (elMult >= 1.3) tags.push('WEAK');
-      else if (crit) tags.push('CRIT');
-      const col = useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
-      battle.popups.push({ x: 85 + t.slot * 75, y: 118 + (t.slot % 2) * 35, text: (tags.length ? tags.join(' ') + ' ' : '') + num(dmg), color: col, life: 1 });
-    }
-    if (useSbb) {
-      for (const m of battle.party) { if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.18)); }
-    }
-    $('battle-log').textContent = p.name + (useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '');
+  function advanceBattleTurnOrWave() {
+    if (!battle) return;
     if (battle.enemies.every(e => e.hp <= 0)) {
       const owner = battle;
       battle.busy = true;
@@ -723,7 +787,12 @@
         if (battle.over) return;
         if (battle.wave < battle.totalWaves) {
           battle.wave++;
-          for (const m of battle.party) { m.acted = false; if (m.hp > 0) m.bb = Math.min(m.maxBb, m.bb + 28 + m.bcTurn); }
+          for (const m of battle.party) {
+            m.acted = false;
+            m.guarding = false;
+            m.animMode = 'idle';
+            if (m.hp > 0) m.bb = Math.min(m.maxBb, m.bb + 28 + m.bcTurn);
+          }
           spawnWave();
           battle.busy = false;
           renderBattleDeck();
@@ -739,6 +808,81 @@
     }
   }
 
+  function spawnParticles(x, y, isBb) {
+    if (!battle) return;
+    const count = isBb ? 7 : 3;
+    for (let i = 0; i < count; i++) {
+      battle.particles.push({
+        kind: i % 3 === 0 ? 'hc' : 'bc',
+        x: x + (Math.random() - 0.5) * 32,
+        y: y + (Math.random() - 0.5) * 20,
+        vx: 2.2 + Math.random() * 2.5,
+        vy: -2.6 - Math.random() * 2.2,
+        life: 1
+      });
+    }
+  }
+
+  function playerAttack(p, mode) {
+    if (!battle || battle.busy || battle.over || !battle.party.includes(p) || p.hp <= 0 || p.acted) return;
+    const living = battle.enemies.filter(e => e.hp > 0);
+    if (!living.length) return;
+    p.acted = true;
+    p.guarding = false;
+    p.lunge = 1;
+    p.animMode = 'attack';
+    p.animFrame = p.atlas ? p.atlas.idleFrames : 0;
+    p.animTick = 0;
+    const now = Date.now();
+    const isSpark = battle.lastHitAt > 0 && (now - battle.lastHitAt) <= 450;
+    battle.lastHitAt = now;
+    const allowBb = mode !== 'normal';
+    const useSbb = allowBb && p.sbbUnlocked && p.bb >= 200;
+    const useBb = allowBb && (useSbb || p.bb >= 100);
+    if (useBb) {
+      p.bb = 0;
+      battle.cutIn = { unitId: p.unitId, name: p.name, skill: (useSbb ? 'SBB: SUPER ' : 'BB: ') + p.bbName, isSbb: useSbb, element: p.element, life: 1 };
+    } else {
+      p.bb = Math.min(p.maxBb, p.bb + 38 + (isSpark ? 14 : 0));
+    }
+    const focused = battle.targetSlot !== null ? living.find(e => e.slot === battle.targetSlot) : null;
+    const targets = useBb ? living : [focused || living[0]];
+    for (const t of targets) {
+      const crit = Math.random() < (useSbb ? 0.5 : 0.35);
+      const elMult = C.elementMultiplier(p.element, t.element);
+      const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
+      const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
+      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      t.hp = Math.max(0, t.hp - dmg);
+      t.flash = 1;
+      const ep = enemyPos(t, t.isBoss);
+      spawnParticles(ep.x, ep.y, useBb);
+      const tags = [];
+      if (useSbb) tags.push('SBB');
+      if (isSpark) tags.push('SPARK');
+      if (elMult >= 1.3) tags.push('WEAK');
+      else if (crit) tags.push('CRIT');
+      const col = useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
+      battle.popups.push({ x: ep.x - 16, y: ep.y - 26, text: (tags.length ? tags.join(' ') + ' ' : '') + num(dmg), color: col, life: 1 });
+    }
+    if (useSbb) {
+      for (const m of battle.party) { if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.18)); }
+    }
+    $('battle-log').textContent = p.name + (useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '');
+    advanceBattleTurnOrWave();
+  }
+
+  function playerGuard(p) {
+    if (!battle || battle.busy || battle.over || !battle.party.includes(p) || p.hp <= 0 || p.acted) return;
+    p.acted = true;
+    p.guarding = true;
+    p.bb = Math.min(p.maxBb, p.bb + 25);
+    const pos = partyPos(p);
+    battle.popups.push({ x: pos.x - 24, y: pos.y - 28, text: 'GUARD', color: '#78d8ff', life: 1 });
+    $('battle-log').textContent = p.name + ' raises Guard (+25 BC, -55% DMG)!';
+    advanceBattleTurnOrWave();
+  }
+
   function enemyTurn() {
     const owner = battle;
     battle.busy = true;
@@ -748,13 +892,18 @@
       if (battle.over) return;
       for (const e of battle.enemies) {
         if (e.hp <= 0) continue;
+        e.animMode = 'attack';
+        e.animFrame = e.atlas ? e.atlas.idleFrames : 0;
+        e.animTick = 0;
         const alive = battle.party.filter(m => m.hp > 0);
         if (!alive.length) break;
         const t = alive[Math.floor(Math.random() * alive.length)];
         const elMult = C.elementMultiplier(e.element, t.element);
-        const dmg = Math.max(40, Math.round((e.atk - t.def * 0.22) * elMult));
+        const guardMult = t.guarding ? 0.45 : 1.0;
+        const dmg = Math.max(25, Math.round((e.atk - t.def * 0.22) * elMult * guardMult));
         t.hp = Math.max(0, t.hp - dmg);
-        battle.popups.push({ x: 350, y: 120 + t.slot * 26, text: '-' + num(dmg), color: '#ff8a80', life: 1 });
+        const pos = partyPos(t);
+        battle.popups.push({ x: pos.x - 16, y: pos.y - 24, text: (t.guarding ? 'GUARD ' : '') + '-' + num(dmg), color: t.guarding ? '#78d8ff' : '#ff8a80', life: 1 });
       }
       if (battle.party.every(m => m.hp <= 0)) {
         finishBattle(false);
@@ -762,6 +911,8 @@
       }
       for (const m of battle.party) {
         m.acted = false;
+        m.guarding = false;
+        m.animMode = 'idle';
         if (m.hp > 0 && m.bcTurn > 0) m.bb = Math.min(m.maxBb, m.bb + m.bcTurn);
       }
       battle.busy = false;
@@ -788,7 +939,9 @@
     owner.over = true;
     clearBattleTimers(owner);
     renderBattleDeck();
-    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = true;
+    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed','btn-act-attack','btn-act-bb','btn-act-guard','btn-act-auto']) {
+      if ($(id)) $(id).disabled = true;
+    }
     const q = owner.quest;
     if (victory) {
       owner.rewardBase = state;
@@ -826,54 +979,148 @@
     battleLater(owner, () => closeBattle(owner), 1500);
   }
 
+  function advanceEntityAnim(ent) {
+    if (!ent.atlas) return;
+    ent.animTick++;
+    if (ent.animMode === 'attack') {
+      if (ent.animTick % 2 === 0) {
+        ent.animFrame++;
+        if (ent.animFrame >= ent.atlas.totalFrames) {
+          ent.animMode = 'idle';
+          ent.animFrame = 0;
+        }
+      }
+    } else {
+      if (ent.animTick % 8 === 0) {
+        ent.animFrame = (ent.animFrame + 1) % ent.atlas.idleFrames;
+      }
+    }
+  }
+
+  function drawBattleSprite(ctx, ent, cx, cy, flip, scale) {
+    advanceEntityAnim(ent);
+    const em = C.ELEMENTS[ent.element] || C.ELEMENTS.fire;
+    // Soft ground shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 26 * scale, 24 * scale, 7 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const atlas = ent.atlas;
+    const atlasImg = atlas ? cachedImg(C.atlasPath(atlas.atlasId)) : null;
+    if (atlas && atlasImg && atlasImg.complete && atlasImg.naturalWidth > 0) {
+      const f = Math.min(atlas.totalFrames - 1, Math.max(0, ent.animFrame));
+      const col = f % atlas.cols;
+      const row = Math.floor(f / atlas.cols);
+      const sx = col * atlas.frameW + 75;
+      const sy = row * atlas.frameH + 30;
+      const sw = 300, sh = 205;
+      const dw = 195 * scale, dh = 133 * scale;
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(atlasImg, sx, sy, sw, sh, -dw / 2, -dh * 0.62, dw, dh);
+      ctx.restore();
+      return;
+    }
+
+    // Crisp portrait fallback with subtle breathing bob for non-atlas heroes/enemies
+    const bob = Math.sin((battle.frameTick + ent.slot * 12) * 0.1) * 2;
+    const im = cachedImg(C.portraitPath(ent.unitId));
+    const sz = Math.round((ent.isBoss ? 68 : 54) * scale);
+    ctx.save();
+    ctx.translate(cx, cy + bob);
+    if (im.complete && im.naturalWidth > 0) {
+      ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+    } else {
+      ctx.fillStyle = em.color;
+      ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+    }
+    ctx.strokeStyle = ent.bb >= 100 ? '#ffe066' : em.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
+    ctx.restore();
+  }
+
   function drawBattle() {
     if (!battle) return;
+    battle.frameTick++;
     const cv = $('battle-canvas');
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (battle.bgImg && battle.bgImg.complete && battle.bgImg.naturalWidth > 0) {
       ctx.drawImage(battle.bgImg, 0, 0, cv.width, cv.height);
-      ctx.fillStyle = 'rgba(6,10,18,0.28)';
+      ctx.fillStyle = 'rgba(6,10,18,0.22)';
       ctx.fillRect(0, 0, cv.width, cv.height);
     } else {
       ctx.fillStyle = '#121d2d';
       ctx.fillRect(0, 0, cv.width, cv.height);
     }
 
-    // Draw enemies on left
+    const livingEnemies = battle.enemies.filter(e => e.hp > 0);
+    const activeTarget = (battle.targetSlot !== null && livingEnemies.find(e => e.slot === battle.targetSlot)) || livingEnemies[0] || null;
+    const tgtMark = cachedImg('content/battle/battle_target_mark.png');
+
+    // Draw enemies on left (flipped right toward squad)
     for (const e of battle.enemies) {
       if (e.hp <= 0) continue;
-      const x = 56 + e.slot * 56, y = 115 + (e.slot % 2) * 52;
-      const im = cachedImg(C.portraitPath(e.unitId));
+      const pos = enemyPos(e, e.isBoss);
       ctx.save();
       if (e.flash > 0) { ctx.globalAlpha = 0.55; e.flash = Math.max(0, e.flash - 0.08); }
-      if (im.complete && im.naturalWidth > 0) ctx.drawImage(im, x, y, 68, 68);
-      else { ctx.fillStyle = '#9c322c'; ctx.fillRect(x, y, 68, 68); }
+      drawBattleSprite(ctx, e, pos.x, pos.y, true, e.isBoss ? 1.15 : 0.96);
       ctx.restore();
-      ctx.fillStyle = '#090e15'; ctx.fillRect(x, y - 10, 68, 6);
-      ctx.fillStyle = '#f25c54'; ctx.fillRect(x, y - 10, Math.round(68 * e.hp / e.maxHp), 6);
+      if (activeTarget && activeTarget.slot === e.slot && tgtMark.complete && tgtMark.naturalWidth > 0) {
+        ctx.save();
+        ctx.translate(pos.x, pos.y - 4);
+        ctx.rotate(battle.frameTick * 0.05);
+        ctx.drawImage(tgtMark, -22, -22, 44, 44);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#090e15cc'; ctx.fillRect(pos.x - 32, pos.y - 42, 64, 6);
+      ctx.fillStyle = '#f25c54'; ctx.fillRect(pos.x - 32, pos.y - 42, Math.round(64 * e.hp / e.maxHp), 6);
     }
 
-    // Draw player squad on right
+    // Draw player squad on right (facing left toward enemies)
     for (const p of battle.party) {
       if (p.hp <= 0) continue;
-      const col = p.slot % 2, row = Math.floor(p.slot / 2);
-      const x = 315 + col * 72 - Math.round(p.lunge * 48);
-      const y = 78 + row * 74;
-      if (p.lunge > 0) p.lunge = Math.max(0, p.lunge - 0.1);
-      const im = cachedImg(C.portraitPath(p.unitId));
-      if (im.complete && im.naturalWidth > 0) ctx.drawImage(im, x, y, 56, 56);
-      else { ctx.fillStyle = '#3b6ea5'; ctx.fillRect(x, y, 56, 56); }
-      ctx.strokeStyle = p.bb >= 100 ? '#ffe066' : '#8aa5bf';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, 56, 56);
+      const pos = partyPos(p);
+      if (p.lunge > 0) p.lunge = Math.max(0, p.lunge - 0.09);
+      drawBattleSprite(ctx, p, pos.x, pos.y, false, 0.95);
+      if (p.guarding) {
+        ctx.save();
+        ctx.strokeStyle = '#78e3ff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
-    // Damage popups
+    // BC & HC Crystal Particles
+    const bcImg = cachedImg('content/battle/battle_crystal_icon.png');
+    const hcImg = cachedImg('content/battle/battle_heart_icon.png');
+    for (const pt of battle.particles) {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.14;
+      pt.life -= 0.03;
+      const pImg = pt.kind === 'hc' ? hcImg : bcImg;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life);
+      if (pImg.complete && pImg.naturalWidth > 0) ctx.drawImage(pImg, pt.x - 8, pt.y - 8, 16, 16);
+      else { ctx.fillStyle = pt.kind === 'hc' ? '#ff78b4' : '#7ff6ff'; ctx.fillRect(pt.x - 4, pt.y - 4, 8, 8); }
+      ctx.restore();
+    }
+    battle.particles = battle.particles.filter(pt => pt.life > 0);
+
+    // Damage / Guard / Spark popups
     for (const pop of battle.popups) {
       ctx.save();
       ctx.globalAlpha = pop.life;
-      ctx.font = '900 15px system-ui';
+      ctx.font = '900 14px system-ui';
       ctx.fillStyle = '#000';
       ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
       ctx.fillStyle = pop.color;
@@ -883,6 +1130,35 @@
       pop.life -= 0.025;
     }
     battle.popups = battle.popups.filter(p => p.life > 0);
+
+    // Brave Burst / SBB Cut-In Ribbon Banner
+    if (battle.cutIn) {
+      const ci = battle.cutIn;
+      const em = C.ELEMENTS[ci.element] || C.ELEMENTS.fire;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ci.life * 2.2);
+      const grad = ctx.createLinearGradient(0, 12, cv.width, 64);
+      grad.addColorStop(0, '#070b14eb');
+      grad.addColorStop(0.5, em.color + 'dd');
+      grad.addColorStop(1, '#070b14eb');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 16, cv.width, 46);
+      ctx.strokeStyle = ci.isSbb ? '#ffae42' : '#ffe878';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 16, cv.width, 46);
+      const ciImg = cachedImg(C.portraitPath(ci.unitId));
+      if (ciImg.complete && ciImg.naturalWidth > 0) ctx.drawImage(ciImg, 14, 18, 42, 42);
+      ctx.fillStyle = '#fff9d6';
+      ctx.font = '900 15px Georgia,serif';
+      ctx.fillText(ci.skill, 68, 40);
+      ctx.fillStyle = '#dceaff';
+      ctx.font = '700 11px system-ui';
+      ctx.fillText(ci.name, 68, 55);
+      ctx.restore();
+      ci.life -= 0.024;
+      if (ci.life <= 0) battle.cutIn = null;
+    }
+
     battleAnimId = requestAnimationFrame(drawBattle);
   }
 
@@ -1022,13 +1298,49 @@
       $('save-backup-msg').textContent = 'Reverted to previous save.';
     } catch (err) { $('save-backup-msg').textContent = err.message; }
   };
-  $('btn-battle-auto').onclick = () => {
+  function toggleAutoBattle() {
     if (!battle || battle.over) return;
     clearBattleTimers(battle, true);
     battle.auto = !battle.auto;
-    $('btn-battle-auto').textContent = 'AUTO: ' + (battle.auto ? 'ON' : 'OFF');
+    syncAutoButtons();
     if (battle.auto) scheduleAutoTurn();
+  }
+  $('btn-battle-auto').onclick = toggleAutoBattle;
+  if ($('btn-act-auto')) $('btn-act-auto').onclick = toggleAutoBattle;
+  if ($('btn-act-attack')) $('btn-act-attack').onclick = () => {
+    if (!battle || battle.over || battle.busy) return;
+    const ready = battle.party.find(m => m.hp > 0 && !m.acted);
+    if (ready) playerAttack(ready, 'normal');
   };
+  if ($('btn-act-bb')) $('btn-act-bb').onclick = () => {
+    if (!battle || battle.over || battle.busy) return;
+    const ready = battle.party.find(m => m.hp > 0 && !m.acted && m.bb >= 100);
+    if (ready) playerAttack(ready, 'bb');
+    else toast('No unit has BB ready yet');
+  };
+  if ($('btn-act-guard')) $('btn-act-guard').onclick = () => {
+    if (!battle || battle.over || battle.busy) return;
+    const ready = battle.party.find(m => m.hp > 0 && !m.acted);
+    if (ready) playerGuard(ready);
+  };
+  if ($('battle-canvas')) $('battle-canvas').addEventListener('click', ev => {
+    if (!battle || battle.over) return;
+    const cv = $('battle-canvas');
+    const r = cv.getBoundingClientRect();
+    const cx = (ev.clientX - r.left) * (cv.width / Math.max(1, r.width));
+    const cy = (ev.clientY - r.top) * (cv.height / Math.max(1, r.height));
+    let best = null, bestDist = 48;
+    for (const e of battle.enemies) {
+      if (e.hp <= 0) continue;
+      const pos = enemyPos(e, e.isBoss);
+      const d = Math.hypot(cx - pos.x, cy - pos.y);
+      if (d < bestDist) { best = e; bestDist = d; }
+    }
+    if (best) {
+      battle.targetSlot = best.slot;
+      $('battle-log').textContent = 'Target locked: ' + best.name;
+    }
+  });
   $('btn-battle-speed').onclick = () => {
     if (!battle || battle.over) return;
     battle.speed = battle.speed === 1 ? 2 : battle.speed === 2 ? 3 : 1;

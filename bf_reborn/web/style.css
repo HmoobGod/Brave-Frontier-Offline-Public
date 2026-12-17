@@ -119,6 +119,7 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 
 .u-card{position:relative;padding:0;border-radius:7px;overflow:hidden;border:2px solid var(--el-col,#6b88a6);background:var(--el-bg,#1b2430);display:flex;flex-direction:column;cursor:pointer;text-align:left;contain:layout style paint}
 .u-card[data-protected=true]{box-shadow:inset 0 0 0 1px var(--gold)}
+.u-card[data-rarity="8"]{border-color:#ffd76b;box-shadow:0 0 7px #9ef0ff88,inset 0 0 0 1px #d982ff}
 .u-port{position:relative;width:100%;aspect-ratio:1/1;background:radial-gradient(circle at 50% 35%,var(--el-col,#3b526b),#101720 82%);display:grid;place-items:center;overflow:hidden}
 .u-port img{width:100%;height:100%;object-fit:cover;display:block}
 .u-port .u-fb{font-size:22px;text-shadow:0 2px 6px #000}
@@ -137,15 +138,28 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 .squad-slot.selected{border-color:#78f0b5;box-shadow:0 0 0 2px #78f0b555}
 .squad-slot .slot-tag{font-size:9px;font-weight:900;color:var(--gold);margin-bottom:3px;display:block}
 
-/* Quests */
+/* Quests with Real Area Backdrops & Plates */
 #screen-quest{background:linear-gradient(180deg,#0c1522cc,#090f18e6),url('content/area/area_0001.jpg') center/cover fixed}
+#screen-quest[data-region="Morgan"]{background:linear-gradient(180deg,#0c1522cc,#090f18e6),url('content/area/area_0002.jpg') center/cover fixed}
+#screen-quest[data-region="St. Lamia"]{background:linear-gradient(180deg,#0c1522cc,#090f18e6),url('content/area/area_0003.jpg') center/cover fixed}
+.quest-regions{display:flex;gap:5px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;scrollbar-width:none}
+.quest-regions::-webkit-scrollbar{display:none}
+.q-tab{flex-shrink:0;min-height:32px;padding:4px 10px;border-radius:14px;border:1.5px solid #8a7346;background:linear-gradient(180deg,#25364a,#111c29);color:#dbe6f2;font:800 11px Arial,sans-serif;cursor:pointer}
+.q-tab.active{border-color:#ffe484;background:linear-gradient(180deg,#c9942a,#6d480a);color:#fffbe6;box-shadow:0 0 8px #ffe48466}
+.quest-area-plate{text-align:center;margin:2px 0 8px}
+.quest-area-plate img{height:44px;width:auto;max-width:100%;display:inline-block;filter:drop-shadow(0 2px 5px #000)}
 .quest-list{display:flex;flex-direction:column;gap:8px}
-.quest-card{position:relative;border:2px solid var(--gold-dim);border-radius:10px;overflow:hidden;padding:10px;background-size:cover;background-position:center;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.quest-card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#09111ce8,#09111c99)}
+.quest-card{position:relative;border:2px solid #c9a653;border-radius:10px;overflow:hidden;padding:10px;background-size:cover;background-position:center;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 3px 8px #000b,inset 0 1px 0 #fff4c244}
+.quest-card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#070e18eb 15%,#09111ca8 75%,#09111c88)}
 .quest-card>*{position:relative;z-index:1}
-.quest-info strong{display:block;font-size:14px;color:#fff7d6}
-.quest-info small{display:block;color:#c9d8e8;font-size:11px;margin-top:2px}
-.q-badge{display:inline-block;font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:#6b34a8;color:#f3e5ff;margin-right:5px}
+.quest-info strong{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:14px;color:#fff7d6}
+.quest-info small{display:block;color:#c9d8e8;font-size:11px;margin-top:3px}
+.q-badge{display:inline-block;font-size:9px;font-weight:900;padding:1px 6px;border-radius:4px;background:#6b34a8;color:#f3e5ff}
+.q-badge.reg-Trial{background:#a82424;color:#ffe6e6}
+.q-badge.reg-Vortex{background:#1b6d85;color:#e0fbff}
+.q-badge.reg-Morgan,.q-badge.reg-Cordelica{background:#945b18;color:#fff3d6}
+.q-clear-img{height:14px;width:auto;vertical-align:middle}
+.bf-play-btn{border-color:#f0cb6e!important;background:linear-gradient(180deg,#255ee8 0%,#0f369e 55%,#081f66 100%)!important;min-width:68px;box-shadow:0 2px 5px #000a,inset 0 1px 0 #99c2ff}
 
 /* Summon Gate */
 .summon-stage{display:flex;flex-direction:column;gap:10px}
@@ -154,6 +168,7 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 .gate-frame p{margin:0 0 12px;color:#dbe4f0;font-size:12px}
 .summon-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .summon-results{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.door-Omni{box-shadow:0 0 12px #ffe878,0 0 18px #7ff6ff,inset 0 0 0 1px #ff82e8}
 .door-Rainbow{box-shadow:0 0 10px #9ef0ff,0 0 14px #d982ff}
 .door-Red{box-shadow:0 0 8px #ff7b6b}
 
@@ -167,16 +182,23 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 .evo-box{display:flex;align-items:center;gap:8px;padding:7px;border-radius:8px;background:#101a26;border:1px solid #6b5629;margin:6px 0}
 .evo-box img{width:44px;height:44px;border-radius:6px;object-fit:cover}
 
-/* Battle Canvas Screen with Original BF Battle Header & Footer Frame */
+/* Battle Canvas Screen with Original BF Battle Header, Actions & Footer Frame */
 #screen-battle{padding:4px}
 .battle-top{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;margin-bottom:4px;font-size:11px;font-weight:800;color:#fff7d6;text-shadow:0 1px 2px #000;background:#132030 url('content/battle/battle_header_ip5.png') center/100% 100% no-repeat;border-radius:6px}
 .battle-ctrls{display:flex;gap:4px}
-#battle-canvas{width:100%;height:auto;aspect-ratio:3/2;display:block;border:2px solid var(--gold-dim);border-radius:8px;background:#0a111a}
+#battle-canvas{width:100%;height:auto;aspect-ratio:3/2;display:block;border:2px solid var(--gold-dim);border-radius:8px;background:#0a111a;cursor:crosshair}
 .battle-log{margin:4px 0;padding:4px 8px;background:#0d1622;border:1px solid #30455c;border-radius:6px;font-size:11px;color:#d6e9ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.battle-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px;border-radius:8px;background:#101a28 url('content/battle/battle_footer_frame_ip5.png') center/100% 100% no-repeat}
+.battle-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 4px}
+.act-btn{min-height:34px;padding:0;border:none;background:transparent;cursor:pointer;display:grid;place-items:center;filter:drop-shadow(0 2px 3px #000a)}
+.act-btn img{width:100%;height:34px;object-fit:contain;display:block}
+.act-btn:active{transform:scale(.96)}
+.act-btn:disabled{opacity:.42;cursor:not-allowed}
+.act-btn.active img{filter:drop-shadow(0 0 6px #ffe478)}
+.battle-deck{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px;border-radius:8px;border:2px solid #8a7346;background:linear-gradient(180deg,#142030eb,#0b131ef2),url('content/battle/battle_footer_frame_ip5.png') center/100% 100% no-repeat}
 .b-unit{display:flex;align-items:center;gap:6px;padding:5px;border-radius:8px;border:2px solid var(--el-col,#597491);background:linear-gradient(180deg,#213245e6,#131e2be6);cursor:pointer;text-align:left;color:#fff}
 .b-unit.bb-ready{border-color:#ffdf70;box-shadow:0 0 8px #ffdf7088}
 .b-unit.sbb-ready{border-color:#ff7b47;box-shadow:0 0 11px #ff7b47cc,inset 0 0 8px #ffe06666}
+.b-unit.guarding{border-color:#72d5ff;box-shadow:0 0 8px #72d5ff88}
 .b-unit.acted{opacity:.55}
 .b-unit.dead{opacity:.3;filter:grayscale(1)}
 .b-unit img{width:40px;height:40px;border-radius:5px;object-fit:cover;flex-shrink:0}

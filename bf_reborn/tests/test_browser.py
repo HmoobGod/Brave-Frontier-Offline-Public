@@ -55,6 +55,7 @@ with sync_playwright() as p:
         page.wait_for_selector("#dlg-confirm[open]")
         page.locator("#dlg-confirm-ok").click()
         page.wait_for_selector("#dlg-confirm", state="hidden")
+        page.wait_for_function("document.querySelector('#toast').textContent.includes('Fused')")
         assert page.evaluate("window.bfRebornHandleBack()") is True  # closes unit dialog
 
         # Restack read-only
@@ -67,11 +68,25 @@ with sync_playwright() as p:
         page.wait_for_selector("#summon-results .u-card")
         assert page.locator("#summon-results .u-card").count() == 10
 
-        # 5. Launch Quest -> Live Canvas Battle with Auto Battle ON
+        # 5. Launch Quest -> Test region filters, Auto Battle toggle sync, Guard & Attack toolbar
         page.locator(".nav-btn[data-nav='quest']").click()
+        assert page.locator("#quest-list .quest-card").count() == 18
+        page.locator("#quest-regions button[data-region='Morgan']").click()
+        assert page.locator("#quest-area-plate").get_attribute("hidden") is None
+        assert "area_plate_0002.png" in (page.locator("#quest-area-plate img").get_attribute("src") or "")
+        assert page.locator("#quest-list .quest-card").count() == 2
+        page.locator("#quest-regions button[data-region='All']").click()
+        assert page.locator("#quest-list .quest-card").count() == 18
+
         page.locator("#quest-list button:has-text('PLAY')").first.click()
         page.wait_for_selector("#screen-battle.active #battle-canvas")
         assert "AUTO: ON" in page.locator("#btn-battle-auto").inner_text()
+        page.locator("#btn-act-auto").click()
+        assert "AUTO: OFF" in page.locator("#btn-battle-auto").inner_text()
+        page.locator("#btn-act-guard").click()
+        page.wait_for_function("document.querySelector('#battle-deck .guarding') !== null")
+        page.locator("#btn-act-attack").click()
+        page.wait_for_function("document.querySelectorAll('#battle-deck .acted').length >= 2")
         page.locator("#btn-battle-retreat").click()
         page.wait_for_selector("#screen-quest.active")
 

@@ -125,6 +125,8 @@
     <!-- QUEST & VORTEX SELECT -->
     <section id="screen-quest" class="screen">
       <div class="box-head"><strong>QUESTS &amp; VORTEX</strong><span class="muted">Energy: ∞</span></div>
+      <div id="quest-regions" class="quest-regions" role="tablist" aria-label="Quest regions"></div>
+      <div id="quest-area-plate" class="quest-area-plate" hidden></div>
       <div id="quest-list" class="quest-list"></div>
     </section>
 
@@ -134,7 +136,7 @@
         <div class="gate-frame">
           <div class="gate-glow"></div>
           <h2>RARE SUMMON GATE</h2>
-          <p>Summon iconic 6★ &amp; 7★ Brave Frontier heroes directly into your Unit Box.</p>
+          <p id="summon-pool-count">Summon iconic 6★–8★ Brave Frontier heroes directly into your Unit Box.</p>
           <div class="summon-btns">
             <button id="btn-summon-1" type="button" class="bf-btn gold">SUMMON ×1 (5 Gems)</button>
             <button id="btn-summon-10" type="button" class="bf-btn purple">MULTI ×10 (50 Gems)</button>
@@ -148,7 +150,7 @@
     <section id="screen-menu" class="screen">
       <div class="menu-card">
         <h3>BRAVE FRONTIER REBORN</h3>
-        <p class="muted">100% Offline · M3 Evolution, Spheres, SBB/Spark Battle · Unlimited Box · ∞ Energy</p>
+        <p class="muted">100% Offline · M4 Animated Battle, Spheres &amp; Save Recovery · Unlimited Box · ∞ Energy</p>
         <div class="menu-row">
           <span>Summoner Name</span>
           <div class="menu-inline">
@@ -189,6 +191,12 @@
       </div>
       <canvas id="battle-canvas" width="480" height="320"></canvas>
       <div id="battle-log" class="battle-log">Battle started!</div>
+      <div class="battle-actions" role="toolbar" aria-label="Battle actions">
+        <button id="btn-act-attack" type="button" class="act-btn" aria-label="Attack"><img src="content/battle_actions/action_attack1.png" alt="Attack"></button>
+        <button id="btn-act-bb" type="button" class="act-btn" aria-label="Brave Burst"><img src="content/battle_actions/action_bb1.png" alt="BB"></button>
+        <button id="btn-act-guard" type="button" class="act-btn" aria-label="Guard"><img src="content/battle_actions/action_guard1.png" alt="Guard"></button>
+        <button id="btn-act-auto" type="button" class="act-btn active" aria-label="Auto Battle"><img src="content/battle_actions/action_auto2.png" alt="Auto"></button>
+      </div>
       <div id="battle-deck" class="battle-deck"></div>
     </section>
   </main>

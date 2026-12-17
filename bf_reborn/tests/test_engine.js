@@ -82,4 +82,30 @@ eq(restored.units.length, s.units.length);
 assert.throws(() => E.importSave('{bad json'), /Invalid JSON/);
 checks++;
 
+// 10. M4 Expanded Roster, 12 Battle Sprite Atlases, Omni Evolutions & New Quests
+ok(C.UNITS.length === 81, 'expanded roster has 81 units');
+ok(Object.keys(C.SPRITE_ATLASES).length === 12, '12 verified sprite atlases');
+ok(C.UNITS.every(u => !!C.ELEMENTS[u.element] && u.hp > 0 && u.rarity >= 2), 'all catalog units valid');
+for (const starterId of [10011, 20011, 30011, 40011, 50011, 60011, 10017, 60025]) {
+  const atlas = C.getAtlasInfo(starterId);
+  ok(atlas && C.atlasPath(atlas.atlasId).includes(String(atlas.atlasId)), 'sprite atlas resolved for ' + starterId);
+}
+
+// Maxwell & Cardes 6★ -> 8★ Omni evolution
+let evoTest = E.clone ? E.clone(s) : JSON.parse(JSON.stringify(s));
+const mx = E.makeOwned('999001', 50525, 'Lord', { xp: 7000 });
+evoTest.units.push(mx);
+evoTest.lastOwnedId = '999001';
+evoTest.zel = 500000;
+const mxEvo = E.applyEvolution(evoTest, '999001');
+eq(mxEvo.plan.toDef.id, 51147);
+eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
+
+// Every M4 quest (Morgan, St. Lamia, Cordelica, Trials) validates deterministically through validateVictory
+ok(C.QUESTS.length === 18, '18 total quests across Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trial');
+for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004']) {
+  const vr = E.applyQuestVictory(s, qId, () => 0.15);
+  ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
+}
+
 console.log('PASS: ' + checks + ' Brave Frontier Reborn engine checks verified');

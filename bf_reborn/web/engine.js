@@ -405,7 +405,7 @@
       seq += 1n;
       const u = makeOwned(String(seq), def.id, typ);
       next.units.push(u);
-      pulled.push({ owned: u, def, door: def.rarity >= 7 ? 'Rainbow' : 'Red' });
+      pulled.push({ owned: u, def, door: def.rarity >= 8 ? 'Omni' : def.rarity >= 7 ? 'Rainbow' : 'Red' });
     }
     next.lastOwnedId = String(seq);
     next.gems -= cost;

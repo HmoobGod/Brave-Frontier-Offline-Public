@@ -69,11 +69,82 @@
     { id: 50612, name: 'Almighty Imp Arton', element: 'light',   rarity: 5, maxLv: 1, hp: 300, atk: 90, def: 90, rec: 90, bbName: '—', ls: 'Imp (+150 HP / +60 All)', role: 'imp', imp: { hp: 150, atk: 60, def: 60, rec: 60 } },
 
     { id: 750003, name: 'Omni Frog',         element: 'fire',    rarity: 5, maxLv: 1, hp: 150, atk: 50, def: 50, rec: 50, bbName: '—', ls: 'BB Level +2', role: 'bb', bbGain: 2 },
-    { id: 750004, name: 'Burst Queen',       element: 'fire',    rarity: 6, maxLv: 1, hp: 250, atk: 80, def: 80, rec: 80, bbName: '—', ls: 'BB Level +5', role: 'bb', bbGain: 5 }
+    { id: 750004, name: 'Burst Queen',       element: 'fire',    rarity: 6, maxLv: 1, hp: 250, atk: 80, def: 80, rec: 80, bbName: '—', ls: 'BB Level +5', role: 'bb', bbGain: 5 },
+
+    // M4 Addition: Six Heroes 6★ Sprite-Atlas Forms
+    { id: 10015, name: 'Holy Flame Vargas',   element: 'fire',    rarity: 6, maxLv: 100, hp: 5313, atk: 1660, def: 1456, rec: 1376, bbName: 'Final Burst',        ls: '+50% Fire ATK',               role: 'hero' },
+    { id: 20015, name: 'Holy Ice Selena',     element: 'water',   rarity: 6, maxLv: 100, hp: 5097, atk: 1647, def: 1351, rec: 1701, bbName: 'Crystal Shard',      ls: '+50% Water ATK',              role: 'hero' },
+    { id: 30015, name: 'Holy Earth Lance',    element: 'earth',   rarity: 6, maxLv: 100, hp: 5272, atk: 1656, def: 1603, rec: 1010, bbName: 'World Tree',         ls: '+50% Earth ATK',              role: 'hero' },
+    { id: 40015, name: 'Holy Thunder Eze',    element: 'thunder', rarity: 6, maxLv: 100, hp: 5460, atk: 1806, def: 1230, rec: 971,  bbName: 'Flash Grenade',      ls: '+50% Thunder ATK',            role: 'hero' },
+    { id: 50015, name: 'Holy Light Atro',     element: 'light',   rarity: 6, maxLv: 100, hp: 5035, atk: 1605, def: 1605, rec: 1605, bbName: 'Infinity Sword',     ls: '+50% Light ATK',              role: 'hero' },
+    { id: 60015, name: 'Unholy Magress',      element: 'dark',    rarity: 6, maxLv: 100, hp: 5942, atk: 1483, def: 1659, rec: 960,  bbName: 'Dark End',           ls: '+50% Dark ATK',               role: 'hero' },
+
+    // M4 Addition: Classic 6★ Animated Sprite-Atlas Warriors
+    { id: 10025, name: 'Inferno Beast Zegar', element: 'fire',    rarity: 6, maxLv: 100, hp: 5663, atk: 1868, def: 1602, rec: 1555, bbName: 'Inferno Fang',       ls: '+50% Fire ATK & Injury',      role: 'summon' },
+    { id: 20025, name: 'Tidal Dragoon Zephu', element: 'water',   rarity: 6, maxLv: 100, hp: 5822, atk: 1849, def: 1631, rec: 1483, bbName: 'Abyssal Lance',      ls: '+50% Water ATK & DEF',        role: 'summon' },
+    { id: 30025, name: 'Gaia Bow Lario',      element: 'earth',   rarity: 6, maxLv: 100, hp: 5854, atk: 1632, def: 1698, rec: 1822, bbName: 'Emerald Volley',     ls: '+50% Spark & BC Drop',        role: 'summon' },
+    { id: 40025, name: 'Gilded General Weiss',element: 'thunder', rarity: 6, maxLv: 100, hp: 5821, atk: 1554, def: 1617, rec: 2011, bbName: 'Golden Storm',       ls: '+50% ATK & BB Fill Rate',     role: 'summon' },
+    { id: 50025, name: 'Radiant Goddess Luna',element: 'light',   rarity: 6, maxLv: 100, hp: 5248, atk: 1905, def: 1878, rec: 1500, bbName: 'Lunar Nova',         ls: '+65% Light ATK & Crit',       role: 'summon' },
+    { id: 60025, name: 'Shadow Ronin Mifune', element: 'dark',    rarity: 6, maxLv: 100, hp: 5099, atk: 2600, def: 1353, rec: 1511, bbName: 'Iaido Zero',         ls: '+100% Dark ATK (Glass)',      role: 'summon' },
+
+    // M4 Addition: Iconic Trial Mock Units (Earnable from Trials)
+    { id: 20236, name: 'Boreal Courage Karl',     element: 'water', rarity: 7, maxLv: 120, hp: 6660, atk: 2651, def: 2183, rec: 2015, bbName: 'Blue Execution',   ls: '+40% All Stats & BC Fill',    role: 'trial' },
+    { id: 60326, name: 'Effulgent Dusk Grahdens', element: 'dark',  rarity: 7, maxLv: 120, hp: 6620, atk: 2680, def: 2650, rec: 2550, bbName: 'Twilight Ruin',    ls: '+40% All Stats & Light/Dark Guard', role: 'trial' },
+    { id: 50525, name: 'Creator Maxwell',         element: 'light', rarity: 6, maxLv: 100, hp: 6200, atk: 2000, def: 2000, rec: 2000, bbName: 'Endless',          ls: '+125% Crit & +100% EWD',      role: 'trial' },
+    { id: 51147, name: 'Inception God Maxwell',   element: 'light', rarity: 8, maxLv: 150, hp: 8400, atk: 3300, def: 3300, rec: 3200, bbName: 'Eternal Genesis',  ls: '+150% Crit, +125% EWD & 50% ATK', role: 'trial' },
+    { id: 60425, name: 'Cardes the Malevolent',   element: 'dark',  rarity: 6, maxLv: 100, hp: 6400, atk: 1900, def: 2200, rec: 1700, bbName: 'Darkest Genesis',  ls: '+30% HP & 20% Light/Dark Guard', role: 'trial' },
+    { id: 61107, name: 'Sovereign God Cardes',    element: 'dark',  rarity: 8, maxLv: 150, hp: 8550, atk: 3120, def: 3560, rec: 2970, bbName: 'Deadly Calamity',  ls: '+60% HP/DEF & 15% All Guard', role: 'trial' },
+
+    // M4 Addition: Iconic Rare Summon 7★ & Omni (8★) Legends
+    { id: 51367, name: 'Loving Goddess Tilith',    element: 'light',   rarity: 8, maxLv: 150, hp: 9360, atk: 3000, def: 3360, rec: 3760, bbName: 'Prism Mirage',     ls: '+50% All Stats & Heal/BB Fill', role: 'summon' },
+    { id: 10236, name: 'Solar Fervor Seria',       element: 'fire',    rarity: 7, maxLv: 120, hp: 6546, atk: 2554, def: 2212, rec: 2200, bbName: 'Crimson Phoenix',  ls: '+40% All Stats & +80% ATK',   role: 'summon' },
+    { id: 30236, name: 'Seismic Fury Lugina',      element: 'earth',   rarity: 7, maxLv: 120, hp: 6700, atk: 2670, def: 2150, rec: 1930, bbName: 'Terra Breaker',    ls: '+150% ATK & DEF First 2 Turns', role: 'summon' },
+    { id: 40236, name: 'Radiating Grandeur Paris', element: 'thunder', rarity: 7, maxLv: 120, hp: 6550, atk: 2400, def: 2350, rec: 2150, bbName: 'Storm Sanctuary',  ls: '+40% All Stats & BB on Hit',  role: 'summon' },
+    { id: 10466, name: 'Flare Paladin Darvanshel', element: 'fire',    rarity: 7, maxLv: 120, hp: 6678, atk: 2284, def: 2385, rec: 2070, bbName: 'Pyre Aegis',       ls: '+50% DEF & Status Null',      role: 'summon' },
+    { id: 40507, name: 'Radiant Guardian Shera',   element: 'thunder', rarity: 8, maxLv: 150, hp: 8035, atk: 2843, def: 3024, rec: 2418, bbName: 'Vortex Guard',     ls: '+50% HP/ATK & 50% Mitigation', role: 'summon' },
+    { id: 60497, name: 'Necromancer Lilly Matah',  element: 'dark',    rarity: 8, maxLv: 150, hp: 7357, atk: 2982, def: 3024, rec: 2957, bbName: 'Nightmare Crown',  ls: '+6 BC when Hit & +40% HP',    role: 'summon' },
+    { id: 10257, name: 'Vesta Padma Michele',      element: 'fire',    rarity: 8, maxLv: 150, hp: 8024, atk: 3496, def: 2352, rec: 2448, bbName: 'Lotus Duelist',    ls: '+150% ATK & +50% HP (5 Elements)', role: 'summon' },
+    { id: 60117, name: 'Lovely Princess Alice',    element: 'dark',    rarity: 8, maxLv: 150, hp: 7881, atk: 3197, def: 2385, rec: 2863, bbName: 'Scythe Requiem',   ls: '+120% Dark ATK & REC',        role: 'summon' },
+    { id: 50167, name: 'Hallowed Dance Sefia',     element: 'light',   rarity: 8, maxLv: 150, hp: 7278, atk: 3485, def: 3113, rec: 2444, bbName: 'Astral Blades',    ls: '+120% Light ATK & Spark',     role: 'summon' },
+    { id: 60177, name: 'Nefarious Dance Kikuri',   element: 'dark',    rarity: 8, maxLv: 150, hp: 7316, atk: 3183, def: 3085, rec: 2736, bbName: 'Crimson Nightmare',ls: '+120% Dark ATK & BB Fill',    role: 'summon' },
+    { id: 30447, name: 'Chivalrous Thief Zelnite', element: 'earth',   rarity: 8, maxLv: 150, hp: 8067, atk: 3086, def: 2578, rec: 2599, bbName: 'Phantom Mirage',   ls: '+60% HP/Zel & BC Drop',       role: 'summon' },
+    { id: 50757, name: 'Glorious Hero Krantz',     element: 'light',   rarity: 8, maxLv: 150, hp: 7956, atk: 2816, def: 2824, rec: 2667, bbName: 'Luminous Sanctuary', ls: '+60% All Stats & Mitigation', role: 'summon' },
+    { id: 60527, name: 'Graceful Princess Elza',   element: 'dark',    rarity: 8, maxLv: 150, hp: 7981, atk: 3047, def: 2635, rec: 2657, bbName: 'Scythe Nocturne',  ls: '+120% Spark & BB Fill',       role: 'summon' },
+    { id: 60667, name: 'Sublime Darkness Feeva',   element: 'dark',    rarity: 8, maxLv: 150, hp: 7875, atk: 2882, def: 2814, rec: 2749, bbName: 'Abyssal Genesis',  ls: '+120% BC/HC Drop & +50% HP',  role: 'summon' },
+    { id: 10607, name: 'Crimson Knight Claire',    element: 'fire',    rarity: 8, maxLv: 150, hp: 7238, atk: 3294, def: 3100, rec: 2688, bbName: 'Flare Twin-Pike',  ls: '+100% Spark & +50% HP/ATK',   role: 'summon' },
+    { id: 20577, name: 'Azure Wanderer Colt',      element: 'water',   rarity: 8, maxLv: 150, hp: 7725, atk: 3416, def: 2684, rec: 2495, bbName: 'Glacier Waltz',    ls: '+150% Crit & +50% HP/ATK',    role: 'summon' },
+    { id: 30567, name: 'Heroic Leader Quaid',      element: 'earth',   rarity: 8, maxLv: 150, hp: 7982, atk: 3034, def: 2806, rec: 2498, bbName: 'Fourfold Sabre',   ls: '+120% ATK & +50% HP (Rainbow)', role: 'summon' },
+    { id: 50917, name: 'Sacred Emperor Sirius',    element: 'light',   rarity: 8, maxLv: 150, hp: 7976, atk: 2984, def: 2753, rec: 2602, bbName: 'Celestial Crown',  ls: '+50% All Stats & +120% Spark',role: 'summon' }
   ]);
 
   const UNIT_MAP = new Map(UNITS.map(u => [u.id, u]));
   const SUMMON_POOL = Object.freeze(UNITS.filter(u => u.role === 'summon' || (u.role === 'hero' && u.rarity >= 6)));
+
+  // Verified 480x400 cell sprite atlases from original unit_anime_atlas_<id>.png
+  const SPRITE_ATLASES = Object.freeze({
+    10015: { atlasId: 10015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 },
+    20015: { atlasId: 20015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    30015: { atlasId: 30015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    40015: { atlasId: 40015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    50015: { atlasId: 50015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    60015: { atlasId: 60015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 20 },
+    10025: { atlasId: 10025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 28 },
+    20025: { atlasId: 20025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 28 },
+    30025: { atlasId: 30025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 23 },
+    40025: { atlasId: 40025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 27 },
+    50025: { atlasId: 50025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 29 },
+    60025: { atlasId: 60025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 }
+  });
+
+  const UNIT_ATLAS_MAP = Object.freeze({
+    10011: 10015, 10015: 10015, 10016: 10015, 10017: 10015,
+    20011: 20015, 20015: 20015, 20016: 20015, 20017: 20015,
+    30011: 30015, 30015: 30015, 30016: 30015, 30017: 30015,
+    40011: 40015, 40015: 40015, 40016: 40015, 40017: 40015,
+    50011: 50015, 50015: 50015, 50016: 50015, 50017: 50015,
+    60011: 60015, 60015: 60015, 60016: 60015, 60017: 60015,
+    10025: 10025, 20025: 20025, 30025: 30025, 40025: 40025, 50025: 50025, 60025: 60025
+  });
 
   const QUESTS = Object.freeze([
     { id: 'mistral-1', region: 'Mistral', name: "Adventurer's Prairie", bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 5,  zel: 4500,  karma: 1200, exp: 320,  gems: 1, drops: [10083, 20083], enemies: [10011, 20011, 30011] },
@@ -83,7 +154,18 @@
     { id: 'vortex-exp',region: 'Vortex',  name: 'Super Metal Parade',   bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 18, zel: 12000, karma: 2000, exp: 900,  gems: 1, drops: [10083, 20083, 30083, 40083, 50084, 60084, 60085], enemies: [60085, 10083, 60084] },
     { id: 'vortex-imp',region: 'Vortex',  name: 'Imp Parade',           bg: 'dungeon_battle_10400.jpg', waves: 3, enemyLv: 20, zel: 15000, karma: 3000, exp: 1000, gems: 1, drops: [40432, 10452, 20442, 30432, 50612], enemies: [40432, 10452, 50612] },
     { id: 'vortex-bb', region: 'Vortex',  name: 'Burst Frog Sanctuary', bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 25, zel: 18000, karma: 4000, exp: 1200, gems: 1, drops: [750003, 750004], enemies: [750003, 750003, 750004] },
-    { id: 'trial-max', region: 'Trial',   name: 'Trial 003: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60085], enemies: [50696, 60595] }
+    { id: 'trial-max', region: 'Trial',   name: 'Trial EX: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60085], enemies: [50696, 60595] },
+    // M4 Regions & Iconic Trials (unique reward signatures for strict journal validation)
+    { id: 'morgan-1',    region: 'Morgan',    name: 'Kagan Desert',                 bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 38,  zel: 28000,  karma: 7500,  exp: 2200, gems: 2,  drops: [10083, 20083, 40432], enemies: [10025, 20025, 30025] },
+    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60085, 10452, 750003], enemies: [40025, 50025, 60025] },
+    { id: 'stlamia-1',   region: 'St. Lamia', name: 'Blood Forest',                 bg: 'dungeon_battle_30100.jpg', waves: 4, enemyLv: 54,  zel: 44000,  karma: 12000, exp: 3400, gems: 2,  drops: [30083, 20442, 750003], enemies: [30447, 60117, 60527] },
+    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60085, 50612, 750003], enemies: [60177, 60667, 60527] },
+    { id: 'cordelica-1', region: 'Cordelica', name: 'Lomass Forest',                bg: 'dungeon_battle_40100.jpg', waves: 4, enemyLv: 70,  zel: 65000,  karma: 18000, exp: 5000, gems: 3,  drops: [50084, 30432, 50612], enemies: [10607, 20577, 30567] },
+    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60085, 50612, 750004], enemies: [50167, 50757, 50917] },
+    { id: 'trial-001',   region: 'Trial',     name: 'Trial 001: Ice Apostle Karl',  bg: 'dungeon_battle_2000000.jpg', waves: 2, enemyLv: 60, zel: 60000, karma: 18000, exp: 3800, gems: 5,  drops: [20236, 50612, 750004], enemies: [20015, 20236] },
+    { id: 'trial-002',   region: 'Trial',     name: 'Trial 002: Elder Grahdens',    bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 70,  zel: 70000,  karma: 22000, exp: 4400, gems: 5,  drops: [60326, 50612, 750004], enemies: [60015, 60326] },
+    { id: 'trial-003',   region: 'Trial',     name: 'Trial 003: Creator Maxwell',   bg: 'dungeon_battle_3000000.jpg', waves: 3, enemyLv: 95, zel: 120000, karma: 40000, exp: 7500, gems: 8, drops: [50525, 50612, 750004], enemies: [50015, 50167, 50525] },
+    { id: 'trial-004',   region: 'Trial',     name: 'Trial 004: Cardes the Malevolent', bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 105, zel: 145000, karma: 50000, exp: 9000, gems: 10, drops: [60425, 50612, 750004], enemies: [60025, 60497, 60425] }
   ]);
 
   // Iconic Brave Frontier Spheres
@@ -99,20 +181,28 @@
   ]);
   const SPHERE_MAP = new Map(SPHERES.map(s => [s.id, s]));
 
-  // Evolution paths (2★ -> 6★ -> 7★ for all Six Heroes)
+  // Evolution paths (Six Heroes 2★/6★ -> 7★, plus Trial Bosses -> 8★ Omni)
   const EVOLUTIONS = Object.freeze({
     10011: { to: 10016, minLv: 10, zel: 10000 },
+    10015: { to: 10016, minLv: 40, zel: 30000 },
     10016: { to: 10017, minLv: 40, zel: 50000 },
     20011: { to: 20016, minLv: 10, zel: 10000 },
+    20015: { to: 20016, minLv: 40, zel: 30000 },
     20016: { to: 20017, minLv: 40, zel: 50000 },
     30011: { to: 30016, minLv: 10, zel: 10000 },
+    30015: { to: 30016, minLv: 40, zel: 30000 },
     30016: { to: 30017, minLv: 40, zel: 50000 },
     40011: { to: 40016, minLv: 10, zel: 10000 },
+    40015: { to: 40016, minLv: 40, zel: 30000 },
     40016: { to: 40017, minLv: 40, zel: 50000 },
     50011: { to: 50016, minLv: 10, zel: 10000 },
+    50015: { to: 50016, minLv: 40, zel: 30000 },
     50016: { to: 50017, minLv: 40, zel: 50000 },
     60011: { to: 60016, minLv: 10, zel: 10000 },
-    60016: { to: 60017, minLv: 40, zel: 50000 }
+    60015: { to: 60016, minLv: 40, zel: 30000 },
+    60016: { to: 60017, minLv: 40, zel: 50000 },
+    50525: { to: 51147, minLv: 60, zel: 100000 },
+    60425: { to: 61107, minLv: 60, zel: 100000 }
   });
 
   function elementMultiplier(atkEl, defEl) {
@@ -136,8 +226,17 @@
     return EVOLUTIONS[Number(unitId)] || null;
   }
 
+  function getAtlasInfo(unitId) {
+    const aid = UNIT_ATLAS_MAP[Number(unitId)];
+    return aid ? (SPRITE_ATLASES[aid] || null) : null;
+  }
+
   function portraitPath(unitId) {
     return 'content/unit_archive/unit_ills_thum_' + unitId + '.png';
+  }
+
+  function atlasPath(atlasId) {
+    return 'content/sprite_atlas/unit_anime_atlas_' + atlasId + '.png';
   }
 
   return Object.freeze({
@@ -146,13 +245,17 @@
     UNITS,
     UNIT_MAP,
     SUMMON_POOL,
+    SPRITE_ATLASES,
+    UNIT_ATLAS_MAP,
     QUESTS,
     SPHERES,
     EVOLUTIONS,
     getUnit,
     getSphere,
     getEvolution,
+    getAtlasInfo,
     elementMultiplier,
-    portraitPath
+    portraitPath,
+    atlasPath
   });
 });

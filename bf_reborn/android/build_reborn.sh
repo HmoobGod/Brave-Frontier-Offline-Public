@@ -57,8 +57,10 @@ cat = pathlib.Path(sys.argv[2]).read_text()
 out = pathlib.Path(sys.argv[3])
 (out / "unit_archive").mkdir(parents=True, exist_ok=True)
 (out / "dungeon").mkdir(parents=True, exist_ok=True)
+(out / "sprite_atlas").mkdir(parents=True, exist_ok=True)
 
 unit_ids = set(re.findall(r'\bid:\s*(\d+)\b', cat))
+atlas_ids = set(re.findall(r'\batlasId:\s*(\d+)\b', cat))
 dungeons = set(re.findall(r'dungeon_battle_\d+\.jpg', cat))
 ui_prefixes = (
     'assets/content/header/',
@@ -72,8 +74,9 @@ ui_prefixes = (
     'assets/content/unit_top/',
 )
 
-copied_u = 0
-copied_d = 0
+copied_u = set()
+copied_d = set()
+copied_a = set()
 copied_ui = 0
 with zipfile.ZipFile(apk, 'r') as z:
     for name in z.namelist():
@@ -82,17 +85,25 @@ with zipfile.ZipFile(apk, 'r') as z:
             uid = base[len('unit_ills_thum_'):-4]
             if uid in unit_ids:
                 (out / "unit_archive" / base).write_bytes(z.read(name))
-                copied_u += 1
+                copied_u.add(uid)
+        elif base.startswith('unit_anime_atlas_') and base.endswith('.png'):
+            aid = base[len('unit_anime_atlas_'):-4]
+            if aid in atlas_ids:
+                (out / "sprite_atlas" / base).write_bytes(z.read(name))
+                copied_a.add(aid)
         elif base in dungeons:
             (out / "dungeon" / base).write_bytes(z.read(name))
-            copied_d += 1
+            copied_d.add(base)
         elif name.startswith(ui_prefixes) and not name.endswith('/'):
             rel = name[len('assets/content/'):]
             dest = out / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(z.read(name))
             copied_ui += 1
-print(f"Merged private art: {copied_u} unit portraits, {copied_d} dungeon backdrops, {copied_ui} original BF UI sprites")
+assert copied_u == unit_ids, f"Missing portraits: {sorted(unit_ids - copied_u)}"
+assert copied_d == dungeons, f"Missing dungeons: {sorted(dungeons - copied_d)}"
+assert copied_a == atlas_ids, f"Missing atlases: {sorted(atlas_ids - copied_a)}"
+print(f"Merged private art: {len(copied_u)} unit portraits, {len(copied_d)} dungeon backdrops, {len(copied_a)} sprite atlases, {copied_ui} original BF UI sprites")
 PY
 fi
 
