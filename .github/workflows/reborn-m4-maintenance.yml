@@ -106,3 +106,38 @@ jobs:
           test -s "$TMP/resources.zip"
           test -s "$TMP/dex/classes.dex"
           echo 'PASS: Android SDK 35 resources, Java and DEX compiled; no APK linked, signed or published'
+      - name: Reproduce prior forged reward acceptance
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in app store engine; do cp "bf_reborn/web/$f.js" "/tmp/diagnostics-$f.js"; done
+          trap 'for f in app store engine; do cp "/tmp/diagnostics-$f.js" "bf_reborn/web/$f.js"; done' EXIT
+          git fetch --no-tags --depth=1 origin f199de2d7e165cbdc4417a892dbf23349c361c48
+          for f in app store engine; do git show "FETCH_HEAD:bf_reborn/web/$f.js" > "bf_reborn/web/$f.js"; done
+          if python bf_reborn/tests/test_journal_diagnostics.py > /tmp/journal-baseline.log 2>&1; then
+            echo 'Baseline unexpectedly passed'
+            exit 1
+          fi
+          cat /tmp/journal-baseline.log
+          grep -F 'AssertionError: FORGED_REWARD_ACCEPTED' /tmp/journal-baseline.log
+          echo 'PASS: invalid reward accepted by prior source reproduced'
+      - name: Journal diagnostics export and exact M3 compatibility
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin efa7ceeea39204ba8a2b897d615c595cdb798387
+          LEGACY="$(mktemp -d)"
+          trap 'rm -rf "$LEGACY"' EXIT
+          for f in engine catalog; do git show "FETCH_HEAD:bf_reborn/web/$f.js" > "$LEGACY/$f.js"; done
+          LEGACY="$LEGACY" node - <<'JS' > "$LEGACY/m3.json"
+          const E=require(process.env.LEGACY+'/engine.js');
+          let s=E.seed();
+          s=E.summon(s,10,()=>0.1).state;
+          s=E.equipSphere(s,s.squad[0],'dandelga');
+          s=E.applyQuestVictory(s,'vortex-exp',()=>0.1).state;
+          s=E.setSummonerName(s,'Legacy fixture');
+          console.log(E.exportSave(s));
+          JS
+          M3_FIXTURE="$LEGACY/m3.json" python bf_reborn/tests/test_journal_diagnostics.py

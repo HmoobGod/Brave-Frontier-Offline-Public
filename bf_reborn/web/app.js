@@ -28,6 +28,45 @@
     return n;
   }
 
+  // Recovery snapshots stay local. Android uses the system document picker;
+  // browsers use a local Blob download. Neither path uploads anything.
+  function saveRecoveryFile(text) {
+    if (window.RebornRecovery && typeof window.RebornRecovery.saveJson === 'function') {
+      window.RebornRecovery.saveJson(text);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = el('a');
+    a.href = url;
+    a.download = 'BF_Reborn_Recovery.json';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  window.bfRebornRecoveryExportResult = message => toast(String(message));
+
+  function addRecoveryExport(parent, report) {
+    const text = JSON.stringify(report, null, 2);
+    const box = el('textarea', 'save-textarea');
+    box.id = 'recovery-json';
+    box.rows = 5;
+    box.readOnly = true;
+    box.hidden = true;
+    box.setAttribute('aria-label', 'Recovery diagnostic JSON');
+    const row = el('div', 'formrow');
+    const show = el('button', 'bf-btn sm', 'View recovery JSON');
+    show.id = 'btn-view-recovery';
+    show.onclick = () => { box.value = text; box.hidden = false; box.select(); };
+    const file = el('button', 'bf-btn sm gold', 'Save recovery file');
+    file.id = 'btn-save-recovery-file';
+    file.onclick = () => saveRecoveryFile(text);
+    row.append(show, file);
+    parent.append(el('p', 'muted', 'Recovery JSON is diagnostic, not a normal import. Keep it private. Unsupported structured-clone values are marked, not silently changed.'), row, box);
+  }
+
+
   function makePortrait(unitId, element) {
     const wrap = el('div', 'u-port');
     const em = C.ELEMENTS[element] || C.ELEMENTS.fire;
@@ -932,6 +971,23 @@
       toast('Save JSON exported to box below');
     } catch (err) { $('save-backup-msg').textContent = err.message; }
   };
+  $('btn-export-recovery').onclick = async () => {
+    try {
+      const report = await Store.inspectRecovery();
+      $('dlg-confirm-title').textContent = 'Save recovery diagnostics';
+      $('dlg-confirm-err').textContent = report.diagnosis;
+      const body = $('dlg-confirm-body');
+      body.replaceChildren();
+      addRecoveryExport(body, report);
+      pendingConfirm = null;
+      $('dlg-confirm-ok').hidden = true;
+      $('dlg-confirm').showModal();
+    } catch (err) { toast('Recovery export failed: ' + err.message); }
+  };
+  $('dlg-confirm').addEventListener('close', () => {
+    $('dlg-confirm-ok').hidden = false;
+    $('dlg-confirm-ok').textContent = 'Confirm';
+  });
   $('btn-import-save').onclick = () => {
     $('save-backup-msg').textContent = '';
     try {
@@ -991,6 +1047,18 @@
     return false;
   };
 
+  async function finishRecovery(action) {
+    saving = true;
+    try {
+      state = await action();
+      recovering = false;
+      renderAll();
+      toast('Save recovered. Damaged record retained.');
+    } catch (failure) {
+      $('toast').textContent = 'Recovery failed; no replacement committed. Restart to retry. ' + failure.message;
+    } finally { saving = false; }
+  }
+
   (async () => {
     try {
       state = await Store.load();
@@ -999,28 +1067,35 @@
       // Never initialize a fresh save over an unreadable existing one.
       $('toast').textContent = 'Save could not be opened. Restart the app to retry. ' + err.message;
       try {
-        const candidate = await Store.recoveryCandidate();
-        if (!candidate) return;
+        const report = await Store.inspectRecovery();
+        let candidate = null;
+        try { candidate = await Store.recoveryCandidate(); } catch (_) {}
         recovering = true;
-        $('dlg-confirm-title').textContent = 'Recover damaged save?';
-        $('dlg-confirm-err').textContent = err.message;
-        $('dlg-confirm-body').replaceChildren(
-          el('p', '', 'A valid local fallback was found for ' + (candidate.summonerName || 'Summoner') + ' (Lv.' + candidate.summonerLv + ', ' + num(candidate.units.length) + ' units).'),
-          el('p', '', 'The fallback may be older. Confirm only if you want to restore it. The damaged record will be retained; Cancel leaves everything unchanged.')
-        );
-        pendingConfirm = async () => {
-          saving = true;
-          try {
-            state = await Store.restoreCorrupt(candidate);
-            recovering = false;
-            renderAll();
-            toast('Fallback restored. Damaged record retained.');
-          } catch (failure) {
-            $('toast').textContent = 'Recovery failed; no replacement committed. Restart to retry. ' + failure.message;
-          } finally { saving = false; }
-        };
+        const body = $('dlg-confirm-body');
+        const ok = $('dlg-confirm-ok');
+        $('dlg-confirm-err').textContent = report.diagnosis + ': ' + err.message;
+        body.replaceChildren();
+        pendingConfirm = null;
+        if (candidate) {
+          $('dlg-confirm-title').textContent = 'Recover damaged save?';
+          body.append(
+            el('p', '', 'A valid local fallback was found for ' + (candidate.summonerName || 'Summoner') + ' (Lv.' + candidate.summonerLv + ', ' + num(candidate.units.length) + ' units).'),
+            el('p', '', 'The fallback may be older. Confirm only if you want to restore it. The damaged record will be retained; Cancel leaves everything unchanged.')
+          );
+          pendingConfirm = async () => finishRecovery(() => Store.restoreCorrupt(candidate));
+        } else if (report.canKeepCurrent) {
+          $('dlg-confirm-title').textContent = 'Interrupted quest recovery';
+          body.append(el('p', '', 'Your committed save is valid, but the pending reward cannot be safely applied. Export the diagnostics first. Confirm only to retain the committed save and quarantine the pending reward. Uncommitted rewards may be lost; Cancel makes no change.'));
+          ok.textContent = 'Keep committed save';
+          pendingConfirm = async () => finishRecovery(() => Store.quarantinePending(report));
+        } else {
+          $('dlg-confirm-title').textContent = 'Save recovery diagnostics';
+          body.append(el('p', '', 'The save cannot be safely repaired automatically. You can export the available diagnostics. Restart to retry; no save has been overwritten.'));
+          ok.hidden = true;
+        }
+        addRecoveryExport(body, report);
         $('dlg-confirm').showModal();
-      } catch (_) { /* A blocked database or invalid mirror is not recoverable here. */ }
+      } catch (_) { /* A blocked database or invalid mirror must remain untouched. */ }
     }
   })();
 })();

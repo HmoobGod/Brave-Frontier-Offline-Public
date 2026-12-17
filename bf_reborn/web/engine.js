@@ -448,6 +448,29 @@
     return { state: validate(next), quest: q, dropped };
   }
 
+  // A structurally valid pending candidate is not necessarily an actual
+  // quest reward. Reconstruct it using only its observed drops and the
+  // existing deterministic reward engine, without rolling new randomness.
+  function validateVictory(base, next) {
+    validateStored(base);
+    validateStored(next);
+    const added = next.units.slice(base.units.length);
+    const matches = C.QUESTS.filter(q =>
+      next.zel - base.zel === q.zel &&
+      next.karma - base.karma === q.karma &&
+      next.gems - base.gems === q.gems &&
+      added.length === (q.region === 'Vortex' ? 4 : 2) &&
+      added.every(u => q.drops.includes(u.unitId)));
+    const expected = JSON.stringify(next);
+    for (const q of matches) {
+      let i = 0;
+      const replay = applyQuestVictory(base, q.id, () =>
+        (q.drops.indexOf(added[i++].unitId) + 0.5) / q.drops.length).state;
+      if (JSON.stringify(replay) === expected) return next;
+    }
+    throw new Error('Pending quest reward does not match a valid victory');
+  }
+
   function equipSphere(s, ownedId, sphereId) {
     const next = clone(s);
     const u = next.units.find(x => x.id === String(ownedId));
@@ -544,6 +567,7 @@
     seed,
     validate,
     validateStored,
+    validateVictory,
     makeOwned,
     levelOf,
     statsOf,
