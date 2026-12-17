@@ -1,0 +1,181 @@
+"""Chromium fault injection for save atomicity, recovery and reward idempotence."""
+import functools
+import http.server
+import os
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+web = Path(__file__).resolve().parents[1] / "web"
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(web)))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+base_url = f"http://127.0.0.1:{srv.server_port}/"
+url = base_url + "index.html"
+# Abort real IndexedDB transactions AFTER the put request succeeds, before
+# transaction completion. Fault is one-shot, scoped to the current page.
+FAULT = """() => {
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function(value, key) {
+    const req = put.call(this, value, key);
+    if(window.failPut === key) {
+      window.failPut = null;
+      const tx = this.transaction;
+      req.addEventListener('success', () => tx.abort());
+    }
+    return req;
+  };
+  window.rawSave = () => new Promise((resolve,reject) => {
+    const req = indexedDB.open('bf-reborn-save-v1',1);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result, tx = db.transaction('saves'), os = tx.objectStore('saves');
+      const a = os.get('current'), b = os.get('pendingVictory');
+      tx.oncomplete = () => { db.close(); resolve({current:a.result,pending:b.result}); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}"""
+def ready(page):
+    page.wait_for_selector("#home-squad-stage .u-card")
+
+def raw(page):
+    return page.evaluate("rawSave()")
+
+def go(page):
+    page.locator(".nav-btn[data-nav=quest]").click()
+    page.locator("#quest-list button").first.click()
+
+def fail_victory(page, key):
+    page.evaluate("(key) => window.failPut = key", key)
+    go(page)
+    page.wait_for_function("document.querySelector('#btn-battle-retreat').textContent === 'Retry Save'", timeout=20000)
+    assert "Reward save failed" in page.locator("#battle-log").inner_text()
+    assert "VICTORY!" not in page.locator("#battle-log").inner_text()
+
+def reward_check(before, after, q):
+    assert after["clears"] == before["clears"] + 1
+    for k in ("gems","zel","karma"):
+        assert after[k] == before[k] + q[k]
+    assert len(after["units"]) == len(before["units"]) + 2
+    assert after["energy"] == "99999"
+    assert after["squad"] == before["squad"]
+
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_PATH") or None, args=["--no-sandbox"])
+        for width in (393, 800):
+            ctx = browser.new_context(viewport={"width":width,"height":844})
+            ctx.add_init_script("Math.random = () => 0.1; (" + FAULT + ")();")
+            page = ctx.new_page()
+            errors, remote = [], []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("request", lambda req: remote.append(req.url) if not req.url.startswith((base_url,'data:','blob:')) else None)
+            page.goto(url)
+            ready(page)
+            before = page.evaluate("BFRebornStore.load()")
+            mirror = page.evaluate("localStorage.getItem('bf_reborn_save_v1_fallback')")
+            rejected = page.evaluate("""async () => {
+              const s=await BFRebornStore.load(); s.gems+=99;
+              window.failPut='current';
+              try { await BFRebornStore.save(s); return false; } catch (_) { return true; }
+            }""")
+            assert rejected, "FALSE_SAVE_SUCCESS: aborted IndexedDB transaction reported success"
+            assert raw(page)["current"] == before
+            assert page.evaluate("localStorage.getItem('bf_reborn_save_v1_fallback')") == mirror
+
+            # Failed summon must not show success or spend gems.
+            page.locator(".nav-btn[data-nav=summon]").click()
+            page.evaluate("window.failPut='current'")
+            page.locator("#btn-summon-10").click()
+            page.wait_for_function("document.querySelector('#toast').textContent.includes('aborted')")
+            assert page.locator("#summon-results .u-card").count() == 0
+            assert raw(page)["current"] == before
+            # Rapid competing clicks must not overwrite a stale snapshot.
+            page.evaluate("""() => {
+                document.querySelector('#btn-summon-1').click();
+                document.querySelector('#btn-summon-1').click();
+            }""")
+            page.wait_for_selector("#summon-results .u-card")
+            after = raw(page)["current"]
+            assert len(after["units"]) == len(before["units"]) + 1
+            assert after["gems"] == before["gems"] - 5
+
+            # Direct stale expected state cannot overwrite committed progress.
+            assert page.evaluate("""async before => {
+                try { await BFRebornStore.save(before,undefined,before); return false; }
+                catch (_) { return true; }
+            }""",before)
+            assert raw(page)["current"] == after
+
+            # Strong synthetic squad, not a change to shipped content.
+            before = page.evaluate("""async () => {
+                const s=await BFRebornStore.load();
+                for(const u of s.units) if(s.squad.includes(u.id)) u.xp=11900;
+                s.autoBattle=true; s.battleSpeed=3;
+                return BFRebornStore.save(s);
+            }""")
+            q = page.evaluate("BFRebornCatalog.QUESTS[0]")
+            page.reload()
+            ready(page)
+
+            # Stage abort: no change and no journal. Retry the same reward.
+            fail_victory(page, "pendingVictory")
+            assert raw(page)["current"] == before and raw(page).get("pending") is None
+            page.locator("#btn-battle-retreat").click()
+            page.wait_for_selector("#screen-quest.active",timeout=15000)
+            first = raw(page)["current"]
+            reward_check(before, first, q)
+            assert raw(page).get("pending") is None
+
+            # Final commit abort: journal survives, no reward reported yet.
+            fail_victory(page, "current")
+            record = raw(page)
+            assert record["current"] == first
+            candidate = record["pending"]["next"]
+            reward_check(first, candidate, q)
+            # A normal save cannot overwrite a staged victory.
+            assert page.evaluate("""async () => {
+                const r=await rawSave();
+                try { await BFRebornStore.save(r.current); return false; } catch (_) { return true; }
+            }""")
+            # Reload mimics process death after durable staging.
+            page.reload()
+            ready(page)
+            assert raw(page)["current"] == candidate
+            assert raw(page).get("pending") is None
+            # Replay identical settlement after recovery must be idempotent.
+            assert page.evaluate("([base,next])=>BFRebornStore.settleVictory(base,next)",[first,candidate]) == candidate
+            page.reload()
+            ready(page)
+            assert raw(page)["current"] == candidate
+            assert not errors, errors
+            assert not remote, remote
+            print(f"{width}px PASS: abort after put, false-success prevented, stale save rejected, double click, stage abort/retry, commit abort/restart, exact reward once, reload, offline")
+            ctx.close()
+
+        # Existing localStorage-only saves retain their plain v1 shape; when
+        # IndexedDB is restored, the authoritative fallback snapshot migrates.
+        ctx=browser.new_context()
+        ctx.add_init_script("""if(!sessionStorage.getItem('enableIDB')) Object.defineProperty(window,'indexedDB',{value:undefined,configurable:true});""")
+        page=ctx.new_page()
+        page.goto(url)
+        ready(page)
+        saved = page.evaluate("""async () => {
+            const s=await BFRebornStore.load(); s.gems+=7;
+            const next=await BFRebornStore.save(s);
+            sessionStorage.setItem('enableIDB','1');
+            return next;
+        }""")
+        page.reload()
+        ready(page)
+        assert page.evaluate("BFRebornStore.load()") == saved
+        assert page.evaluate("localStorage.getItem('bf_reborn_save_v1_fallback_authoritative')") is None
+        print("PASS: localStorage fallback authoritative migration")
+        ctx.close()
+        browser.close()
+finally:
+    srv.shutdown()

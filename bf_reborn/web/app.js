@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
 
   let state = null;
+  let saving = false;
   let activeScreen = 'home';
   let boxPage = 0;
   let individualMode = false;
@@ -59,9 +60,16 @@
   }
 
   async function persist(next, msg) {
-    state = await Store.save(next);
-    renderAll();
-    if (msg) toast(msg);
+    if (saving) throw new Error('Save in progress. Please wait.');
+    saving = true;
+    try {
+      state = await Store.save(next, undefined, state);
+      renderAll();
+      if (msg) toast(msg);
+    } catch (err) {
+      toast('Save failed: ' + err.message);
+      throw err;
+    } finally { saving = false; }
   }
 
   const HOME_GATES = [
@@ -261,9 +269,9 @@
     // Protection buttons
     const protRow = el('div', 'formrow');
     const favBtn = el('button', 'bf-btn sm', u.favorite ? '★ Unfavorite' : '☆ Favorite');
-    favBtn.onclick = async () => { await persist(E.toggleFlag(state, u.id, 'favorite'), 'Updated favorite'); openUnitDetail(u.id); };
+    favBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'favorite'), 'Updated favorite'); openUnitDetail(u.id); } catch (_) {} };
     const lockBtn = el('button', 'bf-btn sm', u.locked ? 'Unlock' : 'Lock');
-    lockBtn.onclick = async () => { await persist(E.toggleFlag(state, u.id, 'locked'), 'Updated lock'); openUnitDetail(u.id); };
+    lockBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'locked'), 'Updated lock'); openUnitDetail(u.id); } catch (_) {} };
     protRow.append(favBtn, lockBtn);
     body.append(protRow);
 
@@ -531,7 +539,7 @@
   }
 
   function startBattle(quest) {
-    if (battle) return;
+    if (battle || saving || !state) return;
     const party = state.squad.map((id, slot) => {
       const u = state.units.find(x => x.id === id);
       if (!u) return null;
@@ -568,6 +576,7 @@
     $('battle-title').textContent = quest.name;
     $('btn-battle-auto').textContent = 'AUTO: ' + (battle.auto ? 'ON' : 'OFF');
     $('btn-battle-speed').textContent = battle.speed + '×';
+    $('btn-battle-retreat').textContent = 'Retreat';
     for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = false;
     setScreen('battle');
     renderBattleDeck();
@@ -738,14 +747,38 @@
     for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = true;
     const q = owner.quest;
     if (victory) {
-      const res = E.applyQuestVictory(state, q.id);
-      await persist(res.state);
-      if (battle !== owner) return;
-      $('battle-log').textContent = 'VICTORY! +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Dropped: ' + res.dropped.map(d => d.name).join(', ');
-      toast('Quest cleared! Drops added to Unit Box.');
+      owner.rewardBase = state;
+      owner.reward = E.applyQuestVictory(state, q.id);
+      await settleBattle(owner);
     } else {
       $('battle-log').textContent = 'DEFEAT — upgrade your squad in Unit Box!';
+      battleLater(owner, () => closeBattle(owner), 1500);
     }
+  }
+
+  async function settleBattle(owner) {
+    if (battle !== owner || saving || !owner.reward || owner.rewardCommitted) return;
+    saving = true;
+    const retry = $('btn-battle-retreat');
+    retry.disabled = true;
+    $('battle-log').textContent = 'Saving quest rewards…';
+    try {
+      state = await Store.settleVictory(owner.rewardBase, owner.reward.state);
+    } catch (err) {
+      // The same immutable reward candidate is retained; no new RNG roll,
+      // repeat reward, or false success on either staging or commit failure.
+      $('battle-log').textContent = 'Reward save failed. Tap Retry Save. If you restart, staged rewards will recover.';
+      retry.textContent = 'Retry Save';
+      retry.disabled = false;
+      toast('Save failed: ' + err.message);
+      return;
+    } finally { saving = false; }
+    if (battle !== owner) return;
+    owner.rewardCommitted = true;
+    renderAll();
+    const q = owner.quest;
+    $('battle-log').textContent = 'VICTORY! +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Dropped: ' + owner.reward.dropped.map(d => d.name).join(', ');
+    toast('Quest cleared! Drops added to Unit Box.');
     battleLater(owner, () => closeBattle(owner), 1500);
   }
 
@@ -809,7 +842,13 @@
     battleAnimId = requestAnimationFrame(drawBattle);
   }
 
-  // Event wiring
+  // Event wiring: reject competing button actions while a snapshot commits.
+  document.addEventListener('click', ev => {
+    if (saving || !state) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }
+  }, true);
   document.addEventListener('click', ev => {
     const nav = ev.target.closest('[data-nav]');
     if (nav) setScreen(nav.dataset.nav);
@@ -837,9 +876,13 @@
   $('btn-restack').onclick = async () => {
     individualMode = false;
     boxPage = 0;
-    state = await Store.load();
-    renderAll();
-    toast('Unit Box restacked (read-only)');
+    saving = true;
+    try {
+      state = await Store.load();
+      renderAll();
+      toast('Unit Box restacked (read-only)');
+    } catch (err) { toast('Restack failed: ' + err.message); }
+    finally { saving = false; }
   };
   $('dlg-confirm-ok').onclick = async () => {
     if (!pendingConfirm) return;
@@ -847,7 +890,7 @@
       const fn = pendingConfirm; pendingConfirm = null;
       $('dlg-confirm').close();
       await fn();
-    } catch (err) { $('dlg-confirm-err').textContent = err.message; }
+    } catch (err) { $('dlg-confirm-err').textContent = err.message; toast(err.message); }
   };
   async function doSummon(count) {
     try {
@@ -865,11 +908,11 @@
   $('btn-summon-1').onclick = () => doSummon(1);
   $('btn-summon-10').onclick = () => doSummon(10);
   $('opt-auto').onclick = async () => {
-    await persist({ ...state, autoBattle: !state.autoBattle }, 'Auto Battle on Start: ' + (!state.autoBattle ? 'ON' : 'OFF'));
+    try { await persist({ ...state, autoBattle: !state.autoBattle }, 'Auto Battle on Start: ' + (!state.autoBattle ? 'ON' : 'OFF')); } catch (_) {}
   };
   $('opt-speed').onclick = async () => {
     const nextSpd = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
-    await persist({ ...state, battleSpeed: nextSpd }, 'Battle Speed: ' + nextSpd + '×');
+    try { await persist({ ...state, battleSpeed: nextSpd }, 'Battle Speed: ' + nextSpd + '×'); } catch (_) {}
   };
   $('btn-save-name').onclick = async () => {
     try {
@@ -899,8 +942,10 @@
         el('p', 'muted', 'Your current save will be kept in memory so you can click Undo Last Import if needed.')
       );
       pendingConfirm = async () => {
-        rollbackSnapshot = E.exportSave(state);
+        const previous = E.exportSave(state);
         await persist(candidate, 'Restored backup (' + num(candidate.units.length) + ' units)');
+        rollbackSnapshot = previous;
+        renderMenu();
         $('save-backup-msg').textContent = 'Backup restored. Click Undo Last Import to revert.';
       };
       $('dlg-confirm').showModal();
@@ -910,8 +955,9 @@
     if (!rollbackSnapshot) return;
     try {
       const prev = E.importSave(rollbackSnapshot);
-      rollbackSnapshot = null;
       await persist(prev, 'Reverted to previous save');
+      rollbackSnapshot = null;
+      renderMenu();
       $('save-backup-msg').textContent = 'Reverted to previous save.';
     } catch (err) { $('save-backup-msg').textContent = err.message; }
   };
@@ -928,20 +974,29 @@
     $('btn-battle-speed').textContent = battle.speed + '×';
   };
   $('btn-battle-retreat').onclick = () => {
-    if (!battle || battle.over) return;
+    if (!battle) return;
+    if (battle.over) {
+      if (!battle.rewardCommitted && battle.reward) settleBattle(battle);
+      return;
+    }
     closeBattle(battle);
   };
 
   window.bfRebornHandleBack = () => {
     for (const id of ['dlg-confirm', 'dlg-unit']) { const d = $(id); if (d && d.open) { d.close(); return true; } }
-    if (battle) { $('btn-battle-retreat').click(); return true; }
+    if (battle) { if (!battle.over) $('btn-battle-retreat').click(); return true; }
     if (activeScreen === 'unit' && $('box-search').value) { $('box-search').value = ''; renderUnitBox(); return true; }
     if (activeScreen !== 'home') { setScreen('home'); return true; }
     return false;
   };
 
   (async () => {
-    state = await Store.load();
-    renderAll();
+    try {
+      state = await Store.load();
+      renderAll();
+    } catch (err) {
+      // Never initialize a fresh save over an unreadable existing one.
+      $('toast').textContent = 'Save could not be opened. Restart the app to retry. ' + err.message;
+    }
   })();
 })();

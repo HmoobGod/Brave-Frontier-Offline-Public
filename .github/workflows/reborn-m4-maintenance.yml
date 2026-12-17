@@ -46,3 +46,24 @@ jobs:
       - name: Fixed battle lifecycle regression
         if: always()
         run: python bf_reborn/tests/test_battle_lifecycle.py
+      - name: Reproduce prior false save success against exact baseline
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp bf_reborn/web/app.js /tmp/fixed-app.js
+          cp bf_reborn/web/store.js /tmp/fixed-store.js
+          trap 'cp /tmp/fixed-app.js bf_reborn/web/app.js; cp /tmp/fixed-store.js bf_reborn/web/store.js' EXIT
+          git fetch --no-tags --depth=1 origin de2fb2f9c53ea3defd42a9734fe3400068aac82d
+          git show FETCH_HEAD:bf_reborn/web/app.js > bf_reborn/web/app.js
+          git show FETCH_HEAD:bf_reborn/web/store.js > bf_reborn/web/store.js
+          if python bf_reborn/tests/test_save_transactions.py > /tmp/save-baseline.log 2>&1; then
+            echo 'Baseline unexpectedly passed'
+            exit 1
+          fi
+          cat /tmp/save-baseline.log
+          grep -F 'AssertionError: FALSE_SAVE_SUCCESS' /tmp/save-baseline.log
+          echo 'PASS: prior false save success reproduced'
+      - name: Atomic save and quest reward recovery
+        if: always()
+        run: python bf_reborn/tests/test_save_transactions.py
