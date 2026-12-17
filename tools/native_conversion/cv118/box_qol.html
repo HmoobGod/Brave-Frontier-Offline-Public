@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brave Frontier — Box QoL</title>
+<style>
+:root{color-scheme:dark;--bg:#0f141c;--panel:#19212c;--border:#334154;--muted:#9fb0c3;--text:#f3f6fa;--accent:#b4e6ca;--gold:#f2cb75;font:14px system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+button,input,select{font:inherit;min-height:42px;border:1px solid var(--border);border-radius:9px;background:#222c3a;color:var(--text);padding:7px 10px}
+button{cursor:pointer}
+button:disabled{opacity:.42;cursor:not-allowed}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);background:#151c26}
+.brand{display:flex;align-items:center;gap:8px}
+.brand strong{font-size:15px;display:block}
+.brand small{display:block;color:var(--muted);font-size:11px}
+.balances{display:flex;gap:10px;text-align:right}
+.balances span{display:block;color:var(--muted);font-size:10px}
+.balances b{display:block;font-size:14px;white-space:nowrap}
+#energy{font-size:21px;line-height:1;color:var(--accent)}
+main{max-width:960px;margin:auto;padding:10px 10px 28px}
+.toolbar{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.toolbar input{flex:1;min-width:0}
+.toolbar select{max-width:116px}
+.view-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.view-btns{display:flex;gap:6px;flex-wrap:wrap}
+.view-btns button{font-size:12px;padding:6px 10px;min-height:38px}
+.view-btns button[aria-pressed=true]{background:#29493d;border-color:#78bda1}
+#restack{color:var(--accent)}
+#count{font-size:12px;color:var(--muted)}
+#status{color:var(--accent);font-size:13px;margin:6px 0}
+#status:empty{display:none}
+#err{color:#ffc4b9;background:#462921;padding:8px 10px;border-radius:8px;margin:6px 0;font-size:13px}
+#err:empty{display:none}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}}
+.tile{position:relative;min-width:0;padding:0;overflow:hidden;border:1px solid #3f4e63;border-radius:8px;background:var(--panel);display:flex;flex-direction:column;text-align:left;contain:layout style paint}
+.tile[data-protected=true]{border-color:#d8b86a}
+.tile[data-invested=true]{border-bottom:2px solid var(--accent)}
+.portrait{width:100%;aspect-ratio:1/1;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,var(--hue),#1c2430 78%)}
+.sigil{font-size:24px;color:#fff;text-shadow:0 0 12px #fff8}
+.qty{position:absolute;right:3px;bottom:3px;border-radius:5px;background:#0b1017e0;padding:1px 4px;font-size:10px;font-weight:800;color:var(--gold)}
+.flag{position:absolute;left:3px;top:3px;border-radius:5px;background:#0b1017e0;padding:1px 4px;font-size:9px;color:#ffe29a;max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.typing{display:block;width:100%;padding:2px 4px;background:#121821;border-top:1px solid #2c3849;color:#d6e4f2;font-size:9px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info{padding:3px 4px 5px;width:100%}
+.info strong{display:block;font-size:10px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info small{display:block;margin-top:2px;font-size:9px;color:var(--muted)}
+.pages{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:16px;font-size:13px;color:var(--muted)}
+.empty{grid-column:1/-1;text-align:center;padding:24px;color:var(--muted)}
+dialog{border:1px solid var(--border);background:#18202b;color:var(--text);border-radius:14px;padding:14px;width:min(480px,calc(100vw - 20px));max-height:88dvh;overflow:auto}
+dialog::backdrop{background:#000b}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.dhead h2{margin:0;font-size:17px}
+.derr{color:#ffc4b9;background:#462921;padding:8px;border-radius:8px;font-size:13px;margin-bottom:8px}
+.derr:empty{display:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);padding:7px 0}
+.row small{display:block;color:var(--muted);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.stat{background:#101620;padding:7px;border-radius:8px}
+.stat.changed{border:1px solid #78bda1;background:#142820}
+.stat small{display:block;color:var(--muted);font-size:10px}
+.stat b{font-size:14px}
+.stat.changed b{color:var(--accent)}
+.sec{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+.sec h3{margin:0 0 6px;font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.primary{background:var(--accent);color:#10261e;border-color:transparent;font-weight:700}
+.formrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0}
+.formrow input{width:72px;flex:1;min-width:60px}
+.muted{font-size:12px;color:var(--muted)}
+.receipt{padding:9px;background:#142820;border:1px solid #5aa587;border-radius:8px;color:var(--accent);font-size:13px;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <button id="back-game" type="button" aria-label="Return to Brave Frontier">← Game</button>
+    <div><strong>BF Box QoL</strong><small id="player">Loading save…</small></div>
+  </div>
+  <div class="balances">
+    <div><span>Energy</span><b id="energy">∞</b></div>
+    <div><span>Zel</span><b id="zel">—</b></div>
+    <div><span>Gems</span><b id="gems">—</b></div>
+  </div>
+</header>
+<main>
+  <div id="err" role="alert"></div>
+  <div id="status" role="status"></div>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search unit name or ID" aria-label="Search units by name">
+    <select id="sort" aria-label="Sort units">
+      <option value="level">Level</option>
+      <option value="quantity">Quantity</option>
+      <option value="name">Name</option>
+      <option value="recent">Recent</option>
+      <option value="unit_id">Unit ID</option>
+    </select>
+  </div>
+  <div class="view-actions">
+    <span id="count">0 owned</span>
+    <div class="view-btns">
+      <button id="restack" type="button">Restack</button>
+      <button id="copies" type="button" aria-pressed="false">Individual copies</button>
+    </div>
+  </div>
+  <div id="grid" class="grid"></div>
+  <div class="pages">
+    <button id="prev" type="button">Prev</button>
+    <span id="page">1 / 1</span>
+    <button id="next" type="button">Next</button>
+  </div>
+</main>
+
+<dialog id="detail">
+  <div class="dhead"><h2 id="detail-title">Unit</h2><button data-close="detail" type="button">✕</button></div>
+  <div class="derr" id="detail-err"></div>
+  <div id="detail-body"></div>
+</dialog>
+
+<dialog id="review">
+  <div class="dhead"><h2 id="review-title">Confirm</h2><button data-close="review" type="button">✕</button></div>
+  <div class="derr" id="review-err"></div>
+  <div id="review-body"></div>
+  <div class="actions">
+    <button data-close="review" type="button">Cancel</button>
+    <button id="confirm" class="primary" type="button">Confirm &amp; Save</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const PAGE = 50, COPY_PAGE = 30;
+const ELEM = {
+  fire: { hue: '#a63a2b', glyph: '🔥' },
+  water: { hue: '#2b6da6', glyph: '💧' },
+  earth: { hue: '#2f8a52', glyph: '✦' },
+  thunder: { hue: '#b08b22', glyph: '⚡' },
+  light: { hue: '#9d9364', glyph: '☀' },
+  dark: { hue: '#633c94', glyph: '✧' }
+};
+let box = null, page = 0, copyPage = 0, individual = false, activeKey = null, targetId = null, pendingAction = null;
+
+function el(tag, cls, txt) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (txt !== undefined) n.textContent = txt;
+  return n;
+}
+function btn(txt, fn, cls = '') {
+  const b = el('button', cls, txt);
+  b.type = 'button';
+  b.addEventListener('click', fn);
+  return b;
+}
+function num(n) { return Number(n || 0).toLocaleString(); }
+function setStatus(s) { $('status').textContent = s || ''; }
+function setError(s) { $('err').textContent = s || ''; }
+
+function callBridge(fn) {
+  if (!window.BoxQolBridge) throw new Error('Android BoxQolBridge unavailable');
+  const raw = fn();
+  const res = JSON.parse(raw);
+  if (!res.ok) throw new Error(res.error || 'Operation failed');
+  return res.data;
+}
+
+function reloadFromDb(msg) {
+  setError('');
+  try {
+    box = callBridge(() => window.BoxQolBridge.loadBox());
+    render();
+    if (msg) setStatus(msg);
+  } catch (e) {
+    setError(e.message || String(e));
+  }
+}
+
+function buildCards() {
+  if (!box) return [];
+  const q = $('search').value.trim().toLowerCase();
+  const sort = $('sort').value;
+  const map = new Map();
+  for (const u of box.units) {
+    if (q && !u.name.toLowerCase().includes(q) && !String(u.unitId).includes(q)) continue;
+    const key = (!individual && u.untouched) ? (u.unitId + ':' + u.unitTypeId) : ('id:' + u.userUnitId);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(u);
+  }
+  const cards = [];
+  for (const [key, units] of map) {
+    units.sort((a, b) => a.userUnitId - b.userUnitId);
+    cards.push({ key, units, lead: units[0] });
+  }
+  cards.sort((a, b) => {
+    let c = 0;
+    if (sort === 'quantity') c = b.units.length - a.units.length;
+    else if (sort === 'name') c = a.lead.name.localeCompare(b.lead.name);
+    else if (sort === 'recent') c = b.units[b.units.length - 1].userUnitId - a.units[a.units.length - 1].userUnitId;
+    else if (sort === 'unit_id') c = a.lead.unitId - b.lead.unitId;
+    else c = b.lead.unitLvl - a.lead.unitLvl;
+    return c || a.lead.name.localeCompare(b.lead.name) || (a.lead.unitTypeId - b.lead.unitTypeId) || (a.lead.userUnitId - b.lead.userUnitId);
+  });
+  return cards;
+}
+
+function render() {
+  if (!box) return;
+  $('player').textContent = (box.username || 'Summoner') + ' · Cap ' + num(box.maxUnitCount);
+  $('energy').textContent = '∞';
+  $('zel').textContent = num(box.zel);
+  $('gems').textContent = num(box.gems);
+  $('copies').setAttribute('aria-pressed', String(individual));
+
+  const cards = buildCards();
+  const pages = Math.max(1, Math.ceil(cards.length / PAGE));
+  page = Math.min(page, pages - 1);
+  $('count').textContent = num(box.units.length) + ' owned · ' + num(cards.length) + ' cards';
+
+  const frag = document.createDocumentFragment();
+  for (const c of cards.slice(page * PAGE, (page + 1) * PAGE)) {
+    const u = c.lead;
+    const b = btn('', () => openCard(c.key), 'tile');
+    b.dataset.protected = String(u.protected);
+    b.dataset.invested = String(u.invested);
+    const em = ELEM[(u.element || 'fire').toLowerCase()] || ELEM.fire;
+    const p = el('div', 'portrait');
+    p.style.setProperty('--hue', em.hue);
+    p.append(el('span', 'sigil', em.glyph));
+    if (c.units.length > 1) p.append(el('span', 'qty', '×' + num(c.units.length)));
+    const marks = [u.inDeck ? 'PARTY' : '', u.favorite ? '★' : '', u.equipped ? 'GEAR' : '', (u.extHp + u.extAtk + u.extDef + u.extRec) > 0 ? 'IMP' : ''].filter(Boolean);
+    if (marks.length) p.append(el('span', 'flag', marks.join(' ')));
+    const info = el('div', 'info');
+    info.append(el('strong', '', u.name), el('small', '', 'Lv.' + u.unitLvl + ' · BB' + u.bbLvl));
+    b.append(p, el('span', 'typing', u.typeName), info);
+    frag.append(b);
+  }
+  if (!cards.length) frag.append(el('p', 'empty', 'No matching units in save.'));
+  $('grid').replaceChildren(frag);
+  $('page').textContent = (page + 1) + ' / ' + pages;
+  $('prev').disabled = page === 0;
+  $('next').disabled = page >= pages - 1;
+}
+
+function openCard(key) {
+  $('detail-err').textContent = '';
+  activeKey = key;
+  targetId = key.startsWith('id:') ? Number(key.slice(3)) : null;
+  copyPage = 0;
+  renderDetail();
+  if ($('detail-body').childElementCount) $('detail').showModal();
+}
+
+function statBox(label, val, before) {
+  const changed = before !== undefined && before !== val;
+  const d = el('div', changed ? 'stat changed' : 'stat');
+  d.append(el('small', '', label), el('b', '', changed ? (num(val) + ' (+' + num(val - before) + ')') : num(val)));
+  return d;
+}
+
+function renderDetail() {
+  const body = $('detail-body');
+  body.replaceChildren();
+  if (targetId !== null) {
+    const u = box.units.find(x => x.userUnitId === targetId);
+    if (!u) { $('detail').close(); return; }
+    renderUnit(body, u);
+    return;
+  }
+  const c = buildCards().find(x => x.key === activeKey);
+  if (!c) { $('detail').close(); return; }
+  if (c.units.length === 1) { targetId = c.units[0].userUnitId; renderUnit(body, c.units[0]); return; }
+  $('detail-title').textContent = c.lead.name + ' · ' + c.lead.typeName;
+  body.append(el('p', 'muted', num(c.units.length) + ' untouched copies (tap any copy to fuse/enhance)'));
+  const maxP = Math.max(1, Math.ceil(c.units.length / COPY_PAGE));
+  copyPage = Math.min(copyPage, maxP - 1);
+  const frag = document.createDocumentFragment();
+  for (const u of c.units.slice(copyPage * COPY_PAGE, (copyPage + 1) * COPY_PAGE)) {
+    const r = el('div', 'row');
+    const info = el('div');
+    info.append(el('strong', '', 'Copy #' + u.userUnitId), el('small', '', 'Lv. ' + u.unitLvl + ' · BB ' + u.bbLvl));
+    r.append(info, btn('Open', () => { targetId = u.userUnitId; renderDetail(); }));
+    frag.append(r);
+  }
+  body.append(frag);
+  const nav = el('div', 'pages');
+  const pv = btn('Prev', () => { copyPage--; renderDetail(); }); pv.disabled = copyPage === 0;
+  const nx = btn('Next', () => { copyPage++; renderDetail(); }); nx.disabled = copyPage >= maxP - 1;
+  nav.append(pv, el('span', '', (copyPage + 1) + ' / ' + maxP), nx);
+  body.append(nav);
+}
+
+function renderUnit(body, u) {
+  $('detail-title').textContent = u.name;
+  body.append(el('p', 'muted', u.typeName + ' · ID #' + u.unitId + ' · Copy #' + u.userUnitId + (u.reason ? ' · ' + u.reason : '')));
+  const sg = el('div', 'stats');
+  sg.append(
+    statBox('LEVEL', u.unitLvl),
+    statBox('BB / SBB', u.sbbLvl > 0 ? (u.bbLvl + '/' + u.sbbLvl) : u.bbLvl),
+    statBox('HP', u.baseHp + u.extHp),
+    statBox('ATK', u.baseAtk + u.extAtk),
+    statBox('DEF', u.baseDef + u.extDef),
+    statBox('REC', u.baseRec + u.extRec)
+  );
+  body.append(sg);
+
+  const act = el('div', 'actions');
+  act.append(btn(u.favorite ? '★ Unfavorite' : '☆ Favorite', () => {
+    try {
+      box = callBridge(() => window.BoxQolBridge.toggleFavorite(String(u.userUnitId)));
+      render(); renderDetail(); setStatus('Favorite updated in save/gme.sqlite');
+    } catch (e) { $('detail-err').textContent = e.message; }
+  }));
+  body.append(act);
+
+  // Duplicate Fusion (unlimited material count)
+  const fsec = el('section', 'sec');
+  fsec.append(el('h3', '', 'Duplicate Fusion (No 5-slot cap)'));
+  const elig = box.units.filter(x => x.userUnitId !== u.userUnitId && x.unitId === u.unitId && x.untouched);
+  const protectedDups = box.units.filter(x => x.userUnitId !== u.userUnitId && x.unitId === u.unitId && !x.untouched);
+  const maxByZel = Math.floor(box.zel / 100);
+  const maxQty = Math.min(elig.length, maxByZel);
+  fsec.append(el('p', 'muted', num(elig.length) + ' eligible untouched duplicates · ' + num(protectedDups.length) + ' protected/invested excluded'));
+
+  const row = el('div', 'formrow');
+  const qty = el('input');
+  qty.type = 'number'; qty.min = '1'; qty.max = String(maxQty); qty.value = String(maxQty ? 1 : 0); qty.disabled = maxQty === 0;
+  const live = el('div', 'muted');
+  const reviewBtn = btn('Review Fusion', () => {
+    try {
+      const plan = callBridge(() => window.BoxQolBridge.previewFusion(String(u.userUnitId), Number(qty.value)));
+      openFusionReview(u, plan);
+    } catch (e) { $('detail-err').textContent = e.message; }
+  }, 'primary');
+  reviewBtn.disabled = maxQty === 0;
+  const step = d => { const c = Math.max(0, Number(qty.value) || 0); qty.value = String(Math.min(maxQty, c + d)); updateLive(); };
+  const updateLive = () => {
+    const qv = Number(qty.value) || 0;
+    if (!maxQty) { live.textContent = 'No eligible untouched duplicates available.'; reviewBtn.disabled = true; return; }
+    if (qv < 1 || qv > maxQty) { live.textContent = 'Enter 1 to ' + num(maxQty); reviewBtn.disabled = true; return; }
+    live.textContent = num(qv) + ' copies · +' + num(qv * 1000) + ' EXP · ' + num(qv * 100) + ' Zel';
+    reviewBtn.disabled = false;
+  };
+  qty.addEventListener('input', updateLive);
+  const b1 = btn('+1', () => step(1)); b1.disabled = !maxQty;
+  const b10 = btn('+10', () => step(10)); b10.disabled = maxQty < 10;
+  const bMax = btn('Max', () => { qty.value = String(maxQty); updateLive(); }); bMax.disabled = !maxQty;
+  const bClr = btn('Clear', () => { qty.value = '0'; updateLive(); }); bClr.disabled = !maxQty;
+  row.append(qty, b1, b10, bMax, bClr, reviewBtn);
+  fsec.append(row, live);
+  updateLive();
+  body.append(fsec);
+
+  // Auto Enhancement (consumes real untouched Imps / Frogs / Metal fodder from box)
+  const esec = el('section', 'sec');
+  esec.append(el('h3', '', 'Auto Enhance (Real Box Materials)'));
+  esec.append(el('p', 'muted', 'Uses untouched Metal/Crystal EXP, Imps, and Burst Frogs from your box. Protected units are never touched.'));
+  const ea = el('div', 'actions');
+  for (const [mode, label] of [['exp', 'Auto EXP'], ['imp', 'Auto Imps'], ['bb', 'Auto BB'], ['all', 'Auto All']]) {
+    ea.append(btn(label, () => {
+      $('detail-err').textContent = '';
+      try {
+        const plan = callBridge(() => window.BoxQolBridge.previewEnhance(String(u.userUnitId), mode));
+        openEnhanceReview(u, plan);
+      } catch (e) { $('detail-err').textContent = e.message; }
+    }));
+  }
+  esec.append(ea);
+  body.append(esec);
+}
+
+function openFusionReview(u, plan) {
+  $('review-title').textContent = 'Confirm Duplicate Fusion';
+  $('review-err').textContent = '';
+  pendingAction = () => callBridge(() => window.BoxQolBridge.commitFusion(String(plan.targetId), plan.quantity, JSON.stringify(plan.ids)));
+  const b = $('review-body');
+  b.replaceChildren(
+    el('div', 'receipt', u.name + ' (#' + u.userUnitId + '): fuse ' + num(plan.quantity) + ' untouched duplicates for ' + num(plan.zelCost) + ' Zel.'),
+    (() => {
+      const g = el('div', 'stats');
+      g.append(
+        statBox('LEVEL', plan.afterLvl, plan.beforeLvl),
+        statBox('BB', plan.afterBb, plan.beforeBb),
+        statBox('HP', plan.afterHp, plan.beforeHp),
+        statBox('ATK', plan.afterAtk, plan.beforeAtk),
+        statBox('DEF', plan.afterDef, plan.beforeDef),
+        statBox('REC', plan.afterRec, plan.beforeRec)
+      );
+      return g;
+    })(),
+    (() => {
+      const d = el('details');
+      d.append(el('summary', '', 'Exact material IDs (' + plan.ids.length + ')'), el('p', 'muted', plan.ids.join(', ')));
+      return d;
+    })()
+  );
+  $('review').showModal();
+}
+
+function openEnhanceReview(u, plan) {
+  $('review-title').textContent = 'Confirm Auto Enhancement';
+  $('review-err').textContent = '';
+  pendingAction = () => callBridge(() => window.BoxQolBridge.commitEnhance(String(plan.targetId), plan.mode, JSON.stringify(plan.ids)));
+  const b = $('review-body');
+  b.replaceChildren(
+    el('div', 'receipt', u.name + ' (#' + u.userUnitId + '): consume ' + plan.expUsed + ' EXP, ' + plan.impUsed + ' Imp, ' + plan.bbUsed + ' BB fodder (' + num(plan.zelCost) + ' Zel).'),
+    (() => {
+      const g = el('div', 'stats');
+      g.append(
+        statBox('LEVEL', plan.afterLvl, plan.beforeLvl),
+        statBox('BB', plan.afterBb, plan.beforeBb),
+        statBox('IMP HP', plan.afterExtHp, plan.beforeExtHp),
+        statBox('IMP ATK', plan.afterExtAtk, plan.beforeExtAtk),
+        statBox('IMP DEF', plan.afterExtDef, plan.beforeExtDef),
+        statBox('IMP REC', plan.afterExtRec, plan.beforeExtRec)
+      );
+      return g;
+    })(),
+    (() => {
+      const d = el('details');
+      d.append(el('summary', '', 'Exact fodder IDs (' + plan.ids.length + ')'), el('p', 'muted', plan.ids.join(', ')));
+      return d;
+    })()
+  );
+  $('review').showModal();
+}
+
+$('confirm').onclick = () => {
+  if (!pendingAction) return;
+  try {
+    box = pendingAction();
+    pendingAction = null;
+    $('review').close();
+    render();
+    if ($('detail').open) renderDetail();
+    setStatus('Saved directly to Brave Frontier save/gme.sqlite');
+  } catch (e) {
+    $('review-err').textContent = e.message || String(e);
+  }
+};
+$('restack').onclick = () => { individual = false; page = 0; reloadFromDb('Collection restacked from save/gme.sqlite'); };
+$('copies').onclick = () => { individual = !individual; page = 0; render(); };
+$('search').addEventListener('input', () => { page = 0; render(); });
+$('sort').addEventListener('change', () => { page = 0; render(); });
+$('prev').onclick = () => { page--; render(); };
+$('next').onclick = () => { page++; render(); };
+$('back-game').onclick = () => { if (window.BoxQolBridge) window.BoxQolBridge.closeBox(); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).close());
+
+window.bfQolHandleBack = () => {
+  for (const id of ['review', 'detail']) { const d = $(id); if (d && d.open) { d.close(); return true; } }
+  if (individual) { individual = false; page = 0; render(); return true; }
+  if ($('search').value) { $('search').value = ''; page = 0; render(); return true; }
+  return false;
+};
+
+reloadFromDb();
+</script>
+</body>
+</html>
