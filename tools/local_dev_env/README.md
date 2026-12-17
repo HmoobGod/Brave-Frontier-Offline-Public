@@ -43,11 +43,11 @@ E:\BraveFrontierDevelopment\
 3. (Required) Place your verified private `CV107-R1` asset supplement (`recovered.tsv` and `recovered.zip`) into:
    - `E:\BraveFrontierDevelopment\private\assets\recovered.tsv`
    - `E:\BraveFrontierDevelopment\private\assets\recovered.zip`
-   (If omitted, the script can also extract the existing supplement from a prior signed APK placed in `private\assets\prev_signed.apk`, or build a source-only aligned APK.)
+   The builder refuses signed delivery unless the accepted 102-member resource supplement matches its pinned SHA-256. New asset supplements require an explicit verified pin update.
 
 ## One-Click Builds for Future Updates
 
-Double-click `E:\BraveFrontierDevelopment\Build-BF-APK.bat` (or run from PowerShell/cmd):
+Refresh the workspace launcher from this branch (the setup script copies it to the workspace root), then double-click it or run from PowerShell/cmd:
 
 ```cmd
 E:\BraveFrontierDevelopment\Build-BF-APK.bat 115001 CV115
