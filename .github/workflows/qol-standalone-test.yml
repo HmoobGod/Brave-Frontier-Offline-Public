@@ -48,3 +48,11 @@ jobs:
       - name: Haven compact grid, restack and fusion selection
         working-directory: tools/qol_components/original_app
         run: python test_compact.py
+      - name: Haven backup/restore, rollback, usability and back navigation
+        working-directory: tools/qol_components/original_app
+        run: |
+          node test_backup_model.js
+          python test_backup_browser.py
+      - name: Haven independent offline Android APK build and manifest check
+        run: bash tools/qol_components/original_app/android/build_android.sh
+
