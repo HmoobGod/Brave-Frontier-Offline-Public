@@ -243,3 +243,32 @@ dialog::backdrop{background:#000b}
 .formrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0}
 .formrow input{width:68px;flex:1;min-width:56px}
 .copy-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid #2c4057}
+
+/* M5: Leader Skill Banner, Town, Battle Status Pills & 5-Slot Item Bar */
+.ls-banner{background:linear-gradient(90deg,#1a2b42,#233a58);border:1px solid var(--gold-dim);border-radius:8px;padding:6px 9px;font-size:11px;color:#fff0b8;margin-bottom:7px}
+.town-npc{display:flex;gap:8px;align-items:center;background:linear-gradient(180deg,#162436,#0e1825);border:1px solid var(--gold-dim);border-radius:10px;padding:8px;margin-bottom:8px}
+.town-npc-img{width:54px;height:54px;object-fit:contain;flex-shrink:0;border-radius:8px;background:#09111b;border:1px solid #35506d}
+.town-npc-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.town-mats{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.mat-chip{background:#0b1420;border:1px solid #375372;border-radius:999px;padding:2px 7px;font-size:10px;color:#d8ecff;font-weight:700}
+.town-list{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+.town-card{display:flex;justify-content:space-between;align-items:center;gap:8px;background:linear-gradient(180deg,#152336,#0d1624);border:1px solid #35506e;border-radius:9px;padding:8px 10px}
+.town-card-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.town-card-info strong{font-size:12.5px;color:#fff4cc}
+.town-card-info small{font-size:10.5px;color:var(--muted)}
+.town-card-btns{display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.battle-status-bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px;min-height:18px}
+.b-pill{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:#102033;border:1px solid #395c84;color:#d6ebff}
+.b-pill.ls{border-color:var(--gold-dim);color:#ffe89c;background:#261e0c}
+.b-pill.miti{border-color:#5ec8ff;color:#9ee8ff;background:#0e2e44}
+.b-pill.ares{border-color:#9e7bff;color:#dfcfff;background:#241442}
+.battle-items{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:5px}
+.b-item-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;min-height:36px;border-radius:7px;border:1px solid #3d5b7d;background:linear-gradient(180deg,#1a2d44,#0d1826);color:#e8f4ff;font-size:9.5px;font-weight:700;cursor:pointer}
+.b-item-btn:disabled{opacity:.4;cursor:not-allowed}
+.b-item-btn b{font-size:10px;color:#ffe68a}
+.b-unit{touch-action:none}
+.b-unit.cursed{border-color:#c66bff}
+.b-unit.paralyzed{border-color:#ffd54f}
+.b-unit.poisoned{border-color:#7be06b}
+.b-ailment{margin-left:3px;font-size:10px}
+

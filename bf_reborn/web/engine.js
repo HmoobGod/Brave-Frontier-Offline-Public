@@ -188,6 +188,27 @@
     fail(s.summonerName === undefined || typeof s.summonerName === 'string', 'Invalid saved name');
     fail(s.autoBattle === undefined || typeof s.autoBattle === 'boolean', 'Invalid Auto setting');
     fail(s.battleSpeed === undefined || [1, 2, 3].includes(s.battleSpeed), 'Invalid battle speed');
+    fail(s.bgmEnabled === undefined || typeof s.bgmEnabled === 'boolean', 'Invalid BGM setting');
+    fail(s.sfxEnabled === undefined || typeof s.sfxEnabled === 'boolean', 'Invalid SFX setting');
+    if (s.items !== undefined) {
+      fail(s.items && typeof s.items === 'object' && !Array.isArray(s.items), 'Invalid saved items');
+      for (const [k, v] of Object.entries(s.items)) fail(!!C.getItem(k) && natural(v), 'Invalid saved item count: ' + k);
+    }
+    if (s.craftedSpheres !== undefined) {
+      fail(Array.isArray(s.craftedSpheres), 'Invalid saved craftedSpheres');
+      for (const sid of s.craftedSpheres) fail(!!C.getSphere(sid), 'Invalid crafted sphere: ' + sid);
+    }
+    if (s.town !== undefined) {
+      fail(s.town && typeof s.town === 'object' && !Array.isArray(s.town), 'Invalid saved town');
+      if (s.town.levels !== undefined) {
+        fail(s.town.levels && typeof s.town.levels === 'object', 'Invalid town levels');
+        for (const [k, v] of Object.entries(s.town.levels)) fail(natural(v) && v >= 1 && v <= 10, 'Invalid town level: ' + k);
+      }
+      if (s.town.mats !== undefined) {
+        fail(s.town.mats && typeof s.town.mats === 'object', 'Invalid town mats');
+        for (const [k, v] of Object.entries(s.town.mats)) fail(natural(v), 'Invalid town mat: ' + k);
+      }
+    }
     const owned = new Map(), spheres = new Set();
     let highest = 0n;
     for (const u of s.units) {
@@ -531,6 +552,114 @@
     return validate(next);
   }
 
+  const DEFAULT_ITEMS = Object.freeze({ high_cure: 5, fujin: 3, revive: 2, ares_flute: 2, holy_water: 3 });
+  const DEFAULT_TOWN_LEVELS = Object.freeze({ river: 1, mountain: 1, farm: 1, tree: 1 });
+  const DEFAULT_TOWN_MATS = Object.freeze({ herb: 8, ore: 8, feather: 6, crystal: 6 });
+
+  function getItems(s) {
+    return Object.assign({}, DEFAULT_ITEMS, (s && s.items) || {});
+  }
+
+  function getTown(s) {
+    const t = (s && s.town) || {};
+    return {
+      levels: Object.assign({}, DEFAULT_TOWN_LEVELS, t.levels || {}),
+      mats: Object.assign({}, DEFAULT_TOWN_MATS, t.mats || {})
+    };
+  }
+
+  function getUnlockedSpheres(s) {
+    const crafted = new Set((s && Array.isArray(s.craftedSpheres)) ? s.craftedSpheres : []);
+    return C.SPHERES.filter(sp => !sp.craftable || crafted.has(sp.id));
+  }
+
+  function harvestTown(s, facilityId) {
+    const fac = C.TOWN_FACILITIES.find(f => f.id === facilityId);
+    fail(!!fac, 'Unknown town facility: ' + facilityId);
+    const next = clone(s);
+    const town = getTown(next);
+    const lv = town.levels[fac.id] || 1;
+    const gain = 2 + lv;
+    town.mats[fac.mat] = (town.mats[fac.mat] || 0) + gain;
+    next.town = town;
+    next.karma = (next.karma || 0) + lv * 150;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), mat: fac.mat, matName: fac.matName, gain, karmaGain: lv * 150 };
+  }
+
+  function upgradeFacility(s, facilityId) {
+    const fac = C.TOWN_FACILITIES.find(f => f.id === facilityId);
+    fail(!!fac, 'Unknown town facility: ' + facilityId);
+    const next = clone(s);
+    const town = getTown(next);
+    const lv = town.levels[fac.id] || 1;
+    fail(lv < 10, fac.name + ' is already Max Level');
+    const cost = fac.baseKarma * lv;
+    fail((next.karma || 0) >= cost, 'Need ' + cost.toLocaleString() + ' Karma');
+    next.karma -= cost;
+    town.levels[fac.id] = lv + 1;
+    next.town = town;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), facility: fac, newLevel: lv + 1, cost };
+  }
+
+  function craftItem(s, itemId, qty = 1) {
+    const item = C.getItem(itemId);
+    fail(!!item, 'Unknown item: ' + itemId);
+    const n = Number(qty);
+    fail(Number.isInteger(n) && n >= 1 && n <= 20, 'Invalid craft quantity');
+    const next = clone(s);
+    const town = getTown(next);
+    const items = getItems(next);
+    const zelCost = item.zel * n;
+    fail((next.zel || 0) >= zelCost, 'Need ' + zelCost.toLocaleString() + ' Zel');
+    for (const [m, req] of Object.entries(item.mats || {})) {
+      fail((town.mats[m] || 0) >= req * n, 'Not enough ' + m + ' (need ' + (req * n) + ')');
+    }
+    next.zel -= zelCost;
+    for (const [m, req] of Object.entries(item.mats || {})) town.mats[m] -= req * n;
+    items[item.id] = (items[item.id] || 0) + n;
+    next.town = town;
+    next.items = items;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), item, qty: n, count: items[item.id] };
+  }
+
+  function craftSphere(s, sphereId) {
+    const recipe = C.SPHERE_RECIPES.find(r => r.sphereId === sphereId);
+    const sp = C.getSphere(sphereId);
+    fail(!!recipe && !!sp, 'Unknown sphere recipe: ' + sphereId);
+    const next = clone(s);
+    const crafted = Array.isArray(next.craftedSpheres) ? [...next.craftedSpheres] : [];
+    fail(!crafted.includes(sp.id), sp.name + ' is already crafted');
+    const town = getTown(next);
+    fail((next.zel || 0) >= recipe.zel, 'Need ' + recipe.zel.toLocaleString() + ' Zel');
+    fail((next.karma || 0) >= recipe.karma, 'Need ' + recipe.karma.toLocaleString() + ' Karma');
+    for (const [m, req] of Object.entries(recipe.mats || {})) {
+      fail((town.mats[m] || 0) >= req, 'Not enough ' + m + ' (need ' + req + ')');
+    }
+    next.zel -= recipe.zel;
+    next.karma -= recipe.karma;
+    for (const [m, req] of Object.entries(recipe.mats || {})) town.mats[m] -= req;
+    crafted.push(sp.id);
+    next.town = town;
+    next.craftedSpheres = crafted;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), sphere: sp };
+  }
+
+  function consumeItem(s, itemId) {
+    const item = C.getItem(itemId);
+    fail(!!item, 'Unknown item: ' + itemId);
+    const next = clone(s);
+    const items = getItems(next);
+    fail((items[item.id] || 0) >= 1, 'Out of ' + item.name);
+    items[item.id] -= 1;
+    next.items = items;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), item, remaining: items[item.id] };
+  }
+
   function exportSave(s) {
     const valid = validate(clone(s));
     return JSON.stringify({
@@ -590,6 +719,14 @@
     previewEvolution,
     applyEvolution,
     setSummonerName,
+    getItems,
+    getTown,
+    getUnlockedSpheres,
+    harvestTown,
+    upgradeFacility,
+    craftItem,
+    craftSphere,
+    consumeItem,
     exportSave,
     importSave
   });

@@ -84,7 +84,7 @@ checks++;
 
 // 10. M4 Expanded Roster, 12 Battle Sprite Atlases, Omni Evolutions & New Quests
 ok(C.UNITS.length === 81, 'expanded roster has 81 units');
-ok(Object.keys(C.SPRITE_ATLASES).length === 12, '12 verified sprite atlases');
+ok(Object.keys(C.SPRITE_ATLASES).length === 42, '42 verified sprite atlases');
 ok(C.UNITS.every(u => !!C.ELEMENTS[u.element] && u.hp > 0 && u.rarity >= 2), 'all catalog units valid');
 for (const starterId of [10011, 20011, 30011, 40011, 50011, 60011, 10017, 60025]) {
   const atlas = C.getAtlasInfo(starterId);
@@ -101,11 +101,33 @@ const mxEvo = E.applyEvolution(evoTest, '999001');
 eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
-// Every M4 quest (Morgan, St. Lamia, Cordelica, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 18, '18 total quests across Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trial');
-for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004']) {
+// Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
+ok(C.QUESTS.length === 20, '20 total quests across Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trial');
+for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
 }
+
+// M5: All 42 verified sprite atlases, Leader Skill & Combat Role parsing
+ok(Object.keys(C.SPRITE_ATLASES).length === 42, 'all 42 verified sprite atlases registered');
+ok(C.getAtlasInfo(50757) !== null, 'fallback animated sprite atlas resolved for 8★ Omni Krantz');
+const krantzLs = C.parseLeaderSkill(C.getUnit(50757));
+ok(krantzLs.hp >= 0.5 && krantzLs.mitigate > 0, 'Krantz Leader Skill parses All Stats & Mitigation');
+const krantzRole = C.getCombatRole(C.getUnit(50757));
+ok(krantzRole.mitigate && krantzRole.heal && krantzRole.cleanse, 'Krantz BB role includes mitigation, heal, and cleanse');
+
+// M5: Town harvest, facility upgrade, item synthesis, battle item consume, and sphere crafting
+let ts = JSON.parse(JSON.stringify(s));
+const h1 = E.harvestTown(ts, 'river');
+ok(h1.gain === 3 && E.getTown(h1.state).mats.herb === 11, 'Town River harvest grants +3 herb');
+const u1 = E.upgradeFacility(h1.state, 'river');
+ok(E.getTown(u1.state).levels.river === 2, 'Town River upgrades to Lv.2');
+const c1 = E.craftItem(u1.state, 'high_cure', 1);
+ok(E.getItems(c1.state).high_cure === 6, 'Synthesis crafts High Cure');
+const use1 = E.consumeItem(c1.state, 'high_cure');
+ok(E.getItems(use1.state).high_cure === 5, 'Battle item consumption decrements count');
+const sp1 = E.craftSphere(use1.state, 'sacred_jewel');
+ok(E.getUnlockedSpheres(sp1.state).some(x => x.id === 'sacred_jewel'), 'Sphere House unlocks Sacred Jewel');
+ok(E.validateStored(sp1.state) === sp1.state, 'M5 state with Town, Items & Crafted Spheres passes validateStored');
 
 console.log('PASS: ' + checks + ' Brave Frontier Reborn engine checks verified');

@@ -70,19 +70,23 @@ with sync_playwright() as p:
 
         # 5. Launch Quest -> Test region filters, Auto Battle toggle sync, Guard & Attack toolbar
         page.locator(".nav-btn[data-nav='quest']").click()
-        assert page.locator("#quest-list .quest-card").count() == 18
+        assert page.locator("#quest-list .quest-card").count() == 20
         page.locator("#quest-regions button[data-region='Morgan']").click()
         assert page.locator("#quest-area-plate").get_attribute("hidden") is None
         assert "area_plate_0002.png" in (page.locator("#quest-area-plate img").get_attribute("src") or "")
         assert page.locator("#quest-list .quest-card").count() == 2
         page.locator("#quest-regions button[data-region='All']").click()
-        assert page.locator("#quest-list .quest-card").count() == 18
+        assert page.locator("#quest-list .quest-card").count() == 20
 
         page.locator("#quest-list button:has-text('PLAY')").first.click()
         page.wait_for_selector("#screen-battle.active #battle-canvas")
+        assert "LS:" in page.locator("#battle-status-bar").inner_text()
+        assert page.locator("#battle-items .b-item-btn").count() == 5
         assert "AUTO: ON" in page.locator("#btn-battle-auto").inner_text()
         page.locator("#btn-act-auto").click()
         assert "AUTO: OFF" in page.locator("#btn-battle-auto").inner_text()
+        page.locator("#battle-items .b-item-btn[data-item-id='ares_flute']").click()
+        page.wait_for_function("document.querySelector('#battle-status-bar').textContent.includes('ARES')")
         page.locator("#btn-act-guard").click()
         page.wait_for_function("document.querySelector('#battle-deck .guarding') !== null")
         page.locator("#btn-act-attack").click()
@@ -90,7 +94,20 @@ with sync_playwright() as p:
         page.locator("#btn-battle-retreat").click()
         page.wait_for_selector("#screen-quest.active")
 
-        # 6. M3: Sphere Equip & Menu Summoner Name + Save Export/Import/Rollback
+        # 5b. M5: Town Harvest, Synthesis & Sphere House
+        page.locator(".nav-btn[data-nav='home']").click()
+        page.locator(".home-pill-bar button[data-nav='town']").click()
+        page.wait_for_selector("#screen-town.active #town-content .town-card")
+        page.locator("#town-content button:has-text('Harvest')").first.click()
+        page.wait_for_function("document.querySelector('#toast').textContent.includes('Harvested')")
+        page.locator("#town-tabs button[data-town-tab='synth']").click()
+        page.locator("#town-content button:has-text('Craft')").first.click()
+        page.wait_for_function("document.querySelector('#toast').textContent.includes('Synthesized')")
+        page.locator("#town-tabs button[data-town-tab='spheres']").click()
+        page.locator("#town-content button:has-text('Forge')").first.click()
+        page.wait_for_function("document.querySelector('#toast').textContent.includes('Forged')")
+
+        # 6. M3/M5: Sphere Equip & Menu Summoner Name + Audio Toggles + Save Export/Import/Rollback
         page.locator(".nav-btn[data-nav='home']").click()
         page.locator("#home-squad-stage .home-slot").first.click()
         page.wait_for_selector("#dlg-unit[open] #sphere-select")
@@ -100,6 +117,10 @@ with sync_playwright() as p:
         assert page.evaluate("window.bfRebornHandleBack()") is True
 
         page.locator(".nav-btn[data-nav='menu']").click()
+        page.locator("#opt-bgm").click()
+        page.wait_for_function("document.querySelector('#opt-bgm').textContent === 'OFF'")
+        page.locator("#opt-sfx").click()
+        page.wait_for_function("document.querySelector('#opt-sfx').textContent === 'OFF'")
         page.fill("#opt-name", "HmoobGod")
         page.locator("#btn-save-name").click()
         page.wait_for_function("document.querySelector('#hud-name').textContent === 'HmoobGod'")
@@ -118,7 +139,7 @@ with sync_playwright() as p:
         assert page.locator("#hud-name").inner_text() == "HmoobGod"
         assert not errors, errors
         ctx.close()
-        print(f"{width}px Brave Frontier Reborn M3 E2E (HUD ∞, Box, Fusion, Spheres, Summon ×10, Battle, Backup/Restore, Reload) PASS")
+        print(f"{width}px Brave Frontier Reborn M5 E2E (HUD ∞, Box, Fusion, Town, Spheres, Summon ×10, Battle+Items, Audio, Backup/Restore, Reload) PASS")
 
     browser.close()
 srv.shutdown()

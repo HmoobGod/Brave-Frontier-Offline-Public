@@ -10,7 +10,7 @@ WEB_DIR="$ROOT_DIR/web"
 
 PRIVATE_ART_APK=""
 OUT_DIR="${BF_REBORN_OUT:-/tmp/bf-reborn-build}"
-APK_NAME="BF_Reborn_M4_signed.apk"
+APK_NAME="BF_Reborn_M5_signed.apk"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -48,7 +48,7 @@ mkdir -p "$ASSETS_DIR" "$CLASSES_DIR" "$DEX_DIR" "$OUT_DIR"
 # 1. Copy public web app files
 cp "$WEB_DIR"/{index.html,style.css,catalog.js,engine.js,store.js,app.js} "$ASSETS_DIR/"
 
-# 2. Optionally merge private original Brave Frontier portraits & dungeon backdrops for all catalog IDs
+# 2. Optionally merge private original Brave Frontier portraits, sprite atlases, audio & dungeon backdrops for all catalog IDs
 if [[ -n "$PRIVATE_ART_APK" && -f "$PRIVATE_ART_APK" ]]; then
   python3 - "$PRIVATE_ART_APK" "$WEB_DIR/catalog.js" "$ASSETS_DIR/content" <<'PY'
 import pathlib, re, sys, zipfile
@@ -58,10 +58,14 @@ out = pathlib.Path(sys.argv[3])
 (out / "unit_archive").mkdir(parents=True, exist_ok=True)
 (out / "dungeon").mkdir(parents=True, exist_ok=True)
 (out / "sprite_atlas").mkdir(parents=True, exist_ok=True)
+(out / "sound").mkdir(parents=True, exist_ok=True)
+(out / "event").mkdir(parents=True, exist_ok=True)
 
 unit_ids = set(re.findall(r'\bid:\s*(\d+)\b', cat))
 atlas_ids = set(re.findall(r'\batlasId:\s*(\d+)\b', cat))
 dungeons = set(re.findall(r'dungeon_battle_\d+\.jpg', cat))
+sounds = set(re.findall(r'content/sound/([\w.-]+\.mp3)', cat))
+npc_files = {'assets/content/event/navi_chara1_0.png'}
 ui_prefixes = (
     'assets/content/header/',
     'assets/content/footer/',
@@ -77,6 +81,7 @@ ui_prefixes = (
 copied_u = set()
 copied_d = set()
 copied_a = set()
+copied_s = set()
 copied_ui = 0
 with zipfile.ZipFile(apk, 'r') as z:
     for name in z.namelist():
@@ -94,6 +99,12 @@ with zipfile.ZipFile(apk, 'r') as z:
         elif base in dungeons:
             (out / "dungeon" / base).write_bytes(z.read(name))
             copied_d.add(base)
+        elif name.startswith('assets/content/sound/') and base in sounds:
+            (out / "sound" / base).write_bytes(z.read(name))
+            copied_s.add(base)
+        elif name in npc_files:
+            (out / "event" / base).write_bytes(z.read(name))
+            copied_ui += 1
         elif name.startswith(ui_prefixes) and not name.endswith('/'):
             rel = name[len('assets/content/'):]
             dest = out / rel
@@ -103,7 +114,8 @@ with zipfile.ZipFile(apk, 'r') as z:
 assert copied_u == unit_ids, f"Missing portraits: {sorted(unit_ids - copied_u)}"
 assert copied_d == dungeons, f"Missing dungeons: {sorted(dungeons - copied_d)}"
 assert copied_a == atlas_ids, f"Missing atlases: {sorted(atlas_ids - copied_a)}"
-print(f"Merged private art: {len(copied_u)} unit portraits, {len(copied_d)} dungeon backdrops, {len(copied_a)} sprite atlases, {copied_ui} original BF UI sprites")
+assert copied_s == sounds, f"Missing sounds: {sorted(sounds - copied_s)}"
+print(f"Merged private art: {len(copied_u)} unit portraits, {len(copied_d)} dungeon backdrops, {len(copied_a)} sprite atlases, {len(copied_s)} BGM tracks, {copied_ui} original BF UI sprites")
 PY
 fi
 
@@ -153,7 +165,7 @@ if echo "$BADGING" | grep -q "uses-permission"; then
   exit 1
 fi
 echo "Permissions: 0 (100% offline, no INTERNET)"
-echo "$BADGING" | grep -F "versionCode='8'"
+echo "$BADGING" | grep -F "versionCode='9'"
 ln "$CANDIDATE" "$APK_OUT"
 sha256sum "$APK_OUT"
 ls -lh "$APK_OUT"

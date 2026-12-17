@@ -54,8 +54,8 @@
             </button>
           </div>
           <div class="home-pill-bar">
-            <button type="button" class="pill-ico" data-nav="summon" aria-label="Exchange">
-              <img src="content/home/home_new_btn_exchange1.png" alt="Exchange">
+            <button type="button" class="pill-ico" data-nav="town" aria-label="Town">
+              <img src="content/home/home_new_btn_exchange1.png" alt="Town">
             </button>
             <button type="button" class="pill-ico" data-nav="quest" aria-label="Missions">
               <img src="content/home/home_new_btn_mission1.png" alt="Mission">
@@ -117,6 +117,7 @@
     <!-- SQUAD EDITOR -->
     <section id="screen-squad" class="screen">
       <div class="box-head"><strong>ACTIVE SQUAD (6 UNITS)</strong><span class="muted">Tap any slot to swap</span></div>
+      <div id="squad-ls-banner" class="ls-banner">Leader Skill: —</div>
       <div id="squad-slots" class="squad-grid"></div>
       <div class="box-head" style="margin-top:10px"><strong>AVAILABLE HEROES</strong></div>
       <div id="squad-picker" class="unit-grid"></div>
@@ -128,6 +129,25 @@
       <div id="quest-regions" class="quest-regions" role="tablist" aria-label="Quest regions"></div>
       <div id="quest-area-plate" class="quest-area-plate" hidden></div>
       <div id="quest-list" class="quest-list"></div>
+    </section>
+
+    <!-- TOWN: HARVEST, SYNTHESIS HOUSE & SPHERE HOUSE -->
+    <section id="screen-town" class="screen">
+      <div class="box-head"><strong>TOWN &amp; SYNTHESIS</strong><button type="button" class="bf-btn sm" data-nav="home">Home</button></div>
+      <div class="town-npc">
+        <img src="content/event/navi_chara1_0.png" alt="Tilith" class="town-npc-img" onerror="this.style.display='none'">
+        <div class="town-npc-copy">
+          <strong>Imperial Capital Town</strong>
+          <small class="muted">Harvest materials, upgrade facilities with Karma, synthesize battle items &amp; forge endgame Spheres.</small>
+          <div id="town-mats" class="town-mats"></div>
+        </div>
+      </div>
+      <div id="town-tabs" class="quest-regions" role="tablist" aria-label="Town sections">
+        <button type="button" class="q-tab active" data-town-tab="harvest">Harvest</button>
+        <button type="button" class="q-tab" data-town-tab="synth">Synthesis</button>
+        <button type="button" class="q-tab" data-town-tab="spheres">Sphere House</button>
+      </div>
+      <div id="town-content" class="town-list"></div>
     </section>
 
     <!-- SUMMON GATE -->
@@ -150,7 +170,7 @@
     <section id="screen-menu" class="screen">
       <div class="menu-card">
         <h3>BRAVE FRONTIER REBORN</h3>
-        <p class="muted">100% Offline · M4 Animated Battle, Spheres &amp; Save Recovery · Unlimited Box · ∞ Energy</p>
+        <p class="muted">100% Offline · M5 Combat Depth, 42 Sprite Atlases, Town &amp; BGM · Unlimited Box · ∞ Energy</p>
         <div class="menu-row">
           <span>Summoner Name</span>
           <div class="menu-inline">
@@ -160,6 +180,8 @@
         </div>
         <div class="menu-row"><span>Auto Battle on Start</span><button id="opt-auto" type="button" class="bf-btn sm gold">ON</button></div>
         <div class="menu-row"><span>Battle Speed</span><button id="opt-speed" type="button" class="bf-btn sm">2×</button></div>
+        <div class="menu-row"><span>Background Music (BGM)</span><button id="opt-bgm" type="button" class="bf-btn sm gold">ON</button></div>
+        <div class="menu-row"><span>Battle Sound FX (SFX)</span><button id="opt-sfx" type="button" class="bf-btn sm gold">ON</button></div>
         <div class="menu-row"><span>Quests Cleared</span><b id="menu-clears">0</b></div>
         <div class="menu-row"><span>Owned Units</span><b id="menu-units">0</b></div>
       </div>
@@ -189,6 +211,7 @@
           <button id="btn-battle-retreat" type="button" class="bf-btn sm danger">Retreat</button>
         </div>
       </div>
+      <div id="battle-status-bar" class="battle-status-bar"></div>
       <canvas id="battle-canvas" width="480" height="320"></canvas>
       <div id="battle-log" class="battle-log">Battle started!</div>
       <div class="battle-actions" role="toolbar" aria-label="Battle actions">
@@ -197,6 +220,7 @@
         <button id="btn-act-guard" type="button" class="act-btn" aria-label="Guard"><img src="content/battle_actions/action_guard1.png" alt="Guard"></button>
         <button id="btn-act-auto" type="button" class="act-btn active" aria-label="Auto Battle"><img src="content/battle_actions/action_auto2.png" alt="Auto"></button>
       </div>
+      <div id="battle-items" class="battle-items" role="toolbar" aria-label="Battle items"></div>
       <div id="battle-deck" class="battle-deck"></div>
     </section>
   </main>

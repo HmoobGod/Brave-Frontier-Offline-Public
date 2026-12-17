@@ -120,30 +120,70 @@
   const UNIT_MAP = new Map(UNITS.map(u => [u.id, u]));
   const SUMMON_POOL = Object.freeze(UNITS.filter(u => u.role === 'summon' || (u.role === 'hero' && u.rarity >= 6)));
 
-  // Verified 480x400 cell sprite atlases from original unit_anime_atlas_<id>.png
+  // All 42 verified 480x400 cell sprite atlases from original unit_anime_atlas_<id>.png
   const SPRITE_ATLASES = Object.freeze({
+    10013: { atlasId: 10013, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 },
+    10014: { atlasId: 10014, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 },
     10015: { atlasId: 10015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 },
-    20015: { atlasId: 20015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
-    30015: { atlasId: 30015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
-    40015: { atlasId: 40015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
-    50015: { atlasId: 50015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
-    60015: { atlasId: 60015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 20 },
+    10023: { atlasId: 10023, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 16 },
+    10024: { atlasId: 10024, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 15 },
     10025: { atlasId: 10025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 28 },
+    10042: { atlasId: 10042, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 15 },
+    20013: { atlasId: 20013, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    20014: { atlasId: 20014, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    20015: { atlasId: 20015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    20023: { atlasId: 20023, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 15 },
+    20024: { atlasId: 20024, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 15 },
     20025: { atlasId: 20025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 28 },
+    20042: { atlasId: 20042, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 14 },
+    30013: { atlasId: 30013, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    30014: { atlasId: 30014, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    30015: { atlasId: 30015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    30023: { atlasId: 30023, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 14 },
+    30024: { atlasId: 30024, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 14 },
     30025: { atlasId: 30025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 23 },
+    30042: { atlasId: 30042, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 14 },
+    40013: { atlasId: 40013, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    40014: { atlasId: 40014, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    40015: { atlasId: 40015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    40023: { atlasId: 40023, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 16 },
+    40024: { atlasId: 40024, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 16 },
     40025: { atlasId: 40025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 27 },
+    40042: { atlasId: 40042, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 },
+    50013: { atlasId: 50013, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    50014: { atlasId: 50014, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 12 },
+    50015: { atlasId: 50015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 13 },
+    50023: { atlasId: 50023, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 16 },
+    50024: { atlasId: 50024, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 16 },
     50025: { atlasId: 50025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 29 },
-    60025: { atlasId: 60025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 }
+    50042: { atlasId: 50042, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 15 },
+    60013: { atlasId: 60013, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 29 },
+    60014: { atlasId: 60014, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 30 },
+    60015: { atlasId: 60015, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 20 },
+    60023: { atlasId: 60023, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 14 },
+    60024: { atlasId: 60024, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 14 },
+    60025: { atlasId: 60025, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 18 },
+    60042: { atlasId: 60042, cols: 5, frameW: 480, frameH: 400, idleFrames: 4, totalFrames: 16 }
   });
 
   const UNIT_ATLAS_MAP = Object.freeze({
-    10011: 10015, 10015: 10015, 10016: 10015, 10017: 10015,
-    20011: 20015, 20015: 20015, 20016: 20015, 20017: 20015,
-    30011: 30015, 30015: 30015, 30016: 30015, 30017: 30015,
-    40011: 40015, 40015: 40015, 40016: 40015, 40017: 40015,
-    50011: 50015, 50015: 50015, 50016: 50015, 50017: 50015,
-    60011: 60015, 60015: 60015, 60016: 60015, 60017: 60015,
+    10011: 10013, 10015: 10015, 10016: 10014, 10017: 10015, 10042: 10042,
+    20011: 20013, 20015: 20015, 20016: 20014, 20017: 20015, 20042: 20042,
+    30011: 30013, 30015: 30015, 30016: 30014, 30017: 30015, 30042: 30042,
+    40011: 40013, 40015: 40015, 40016: 40014, 40017: 40015, 40042: 40042,
+    50011: 50013, 50015: 50015, 50016: 50014, 50017: 50015, 50042: 50042,
+    60011: 60013, 60015: 60015, 60016: 60014, 60017: 60015, 60042: 60042,
     10025: 10025, 20025: 20025, 30025: 30025, 40025: 40025, 50025: 50025, 60025: 60025
+  });
+
+  // Elemental fallback pools so every playable hero & boss uses a live animated BF sprite sheet
+  const ELEMENT_ATLAS_FALLBACK = Object.freeze({
+    fire:    [10025, 10024, 10023, 10042],
+    water:   [20025, 20024, 20023, 20042],
+    earth:   [30025, 30024, 30023, 30042],
+    thunder: [40025, 40024, 40023, 40042],
+    light:   [50025, 50024, 50023, 50042],
+    dark:    [60025, 60024, 60023, 60042]
   });
 
   const QUESTS = Object.freeze([
@@ -156,30 +196,69 @@
     { id: 'vortex-bb', region: 'Vortex',  name: 'Burst Frog Sanctuary', bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 25, zel: 18000, karma: 4000, exp: 1200, gems: 1, drops: [750003, 750004], enemies: [750003, 750003, 750004] },
     { id: 'trial-max', region: 'Trial',   name: 'Trial EX: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60085], enemies: [50696, 60595] },
     // M4 Regions & Iconic Trials (unique reward signatures for strict journal validation)
-    { id: 'morgan-1',    region: 'Morgan',    name: 'Kagan Desert',                 bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 38,  zel: 28000,  karma: 7500,  exp: 2200, gems: 2,  drops: [10083, 20083, 40432], enemies: [10025, 20025, 30025] },
-    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60085, 10452, 750003], enemies: [40025, 50025, 60025] },
-    { id: 'stlamia-1',   region: 'St. Lamia', name: 'Blood Forest',                 bg: 'dungeon_battle_30100.jpg', waves: 4, enemyLv: 54,  zel: 44000,  karma: 12000, exp: 3400, gems: 2,  drops: [30083, 20442, 750003], enemies: [30447, 60117, 60527] },
-    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60085, 50612, 750003], enemies: [60177, 60667, 60527] },
-    { id: 'cordelica-1', region: 'Cordelica', name: 'Lomass Forest',                bg: 'dungeon_battle_40100.jpg', waves: 4, enemyLv: 70,  zel: 65000,  karma: 18000, exp: 5000, gems: 3,  drops: [50084, 30432, 50612], enemies: [10607, 20577, 30567] },
-    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60085, 50612, 750004], enemies: [50167, 50757, 50917] },
-    { id: 'trial-001',   region: 'Trial',     name: 'Trial 001: Ice Apostle Karl',  bg: 'dungeon_battle_2000000.jpg', waves: 2, enemyLv: 60, zel: 60000, karma: 18000, exp: 3800, gems: 5,  drops: [20236, 50612, 750004], enemies: [20015, 20236] },
-    { id: 'trial-002',   region: 'Trial',     name: 'Trial 002: Elder Grahdens',    bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 70,  zel: 70000,  karma: 22000, exp: 4400, gems: 5,  drops: [60326, 50612, 750004], enemies: [60015, 60326] },
-    { id: 'trial-003',   region: 'Trial',     name: 'Trial 003: Creator Maxwell',   bg: 'dungeon_battle_3000000.jpg', waves: 3, enemyLv: 95, zel: 120000, karma: 40000, exp: 7500, gems: 8, drops: [50525, 50612, 750004], enemies: [50015, 50167, 50525] },
-    { id: 'trial-004',   region: 'Trial',     name: 'Trial 004: Cardes the Malevolent', bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 105, zel: 145000, karma: 50000, exp: 9000, gems: 10, drops: [60425, 50612, 750004], enemies: [60025, 60497, 60425] }
+    { id: 'morgan-1',    region: 'Morgan',    name: 'Kagan Desert',                 bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 38,  zel: 28000,  karma: 7500,  exp: 2200, gems: 2,  drops: [10083, 20083, 40432], enemies: [10025, 20025, 30025], ailment: 'poison' },
+    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60085, 10452, 750003], enemies: [40025, 50025, 60025], ailment: 'paralysis' },
+    { id: 'stlamia-1',   region: 'St. Lamia', name: 'Blood Forest',                 bg: 'dungeon_battle_30100.jpg', waves: 4, enemyLv: 54,  zel: 44000,  karma: 12000, exp: 3400, gems: 2,  drops: [30083, 20442, 750003], enemies: [30447, 60117, 60527], ailment: 'poison' },
+    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60085, 50612, 750003], enemies: [60177, 60667, 60527], ailment: 'curse' },
+    { id: 'cordelica-1', region: 'Cordelica', name: 'Lomass Forest',                bg: 'dungeon_battle_40100.jpg', waves: 4, enemyLv: 70,  zel: 65000,  karma: 18000, exp: 5000, gems: 3,  drops: [50084, 30432, 50612], enemies: [10607, 20577, 30567], ailment: 'paralysis' },
+    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60085, 50612, 750004], enemies: [50167, 50757, 50917], ailment: 'curse' },
+    { id: 'trial-001',   region: 'Trial',     name: 'Trial 001: Ice Apostle Karl',  bg: 'dungeon_battle_2000000.jpg', waves: 2, enemyLv: 60, zel: 60000, karma: 18000, exp: 3800, gems: 5,  drops: [20236, 50612, 750004], enemies: [20015, 20236], ailment: 'paralysis' },
+    { id: 'trial-002',   region: 'Trial',     name: 'Trial 002: Elder Grahdens',    bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 70,  zel: 70000,  karma: 22000, exp: 4400, gems: 5,  drops: [60326, 50612, 750004], enemies: [60015, 60326], ailment: 'curse' },
+    { id: 'trial-003',   region: 'Trial',     name: 'Trial 003: Creator Maxwell',   bg: 'dungeon_battle_3000000.jpg', waves: 3, enemyLv: 95, zel: 120000, karma: 40000, exp: 7500, gems: 8, drops: [50525, 50612, 750004], enemies: [50015, 50167, 50525], ailment: 'curse' },
+    { id: 'trial-004',   region: 'Trial',     name: 'Trial 004: Cardes the Malevolent', bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 105, zel: 145000, karma: 50000, exp: 9000, gems: 10, drops: [60425, 50612, 750004], enemies: [60025, 60497, 60425], ailment: 'paralysis' },
+    // M5 Vortex Parades (unique reward tuples)
+    { id: 'vortex-zel',  region: 'Vortex',    name: 'Golden Vault (Jewel Parade)',  bg: 'dungeon_battle_100200.jpg', waves: 3, enemyLv: 22, zel: 180000, karma: 6500,  exp: 1400, gems: 1,  drops: [50084, 60084, 60085], enemies: [50025, 40025, 50042] },
+    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60085, 50612, 750003, 750004], enemies: [10042, 20042, 30042, 60042] }
   ]);
 
-  // Iconic Brave Frontier Spheres
+  // Iconic Brave Frontier Spheres (base + M5 Town Sphere House craftables)
   const SPHERES = Object.freeze([
-    { id: 'dandelga',     name: 'Dandelga',      hp: 0.30, atk: 0.30, def: 0.00, rec: 0.00, bcTurn: 12, spark: 0.00, desc: '+30% HP/ATK, +12 BC/turn' },
-    { id: 'lexida',       name: 'Lexida',        hp: 0.30, atk: 0.00, def: 0.00, rec: 0.30, bcTurn: 8,  spark: 0.25, desc: '+30% HP/REC, +25% Spark & HoT' },
-    { id: 'drevas',       name: 'Drevas',        hp: 0.30, atk: 0.00, def: 0.30, rec: 0.00, bcTurn: 6,  spark: 0.00, desc: '+30% HP/DEF, Status Immunity' },
-    { id: 'batootha',     name: 'Batootha',      hp: 0.00, atk: 0.30, def: 0.30, rec: 0.00, bcTurn: 6,  spark: 0.50, desc: '+30% ATK/DEF, +50% Spark DMG' },
-    { id: 'urias',        name: 'Urias',         hp: 0.00, atk: 0.30, def: 0.00, rec: 0.30, bcTurn: 16, spark: 0.00, desc: '+30% ATK/REC, +16 BC/turn' },
-    { id: 'leomurg',      name: 'Leomurg',       hp: 0.30, atk: 0.00, def: 0.30, rec: 0.00, bcTurn: 8,  spark: 0.00, desc: '+30% HP/DEF, Drain Guard' },
-    { id: 'malice_jewel', name: 'Malice Jewel',  hp: 0.30, atk: 0.30, def: 0.30, rec: 0.30, bcTurn: 6,  spark: 0.15, desc: '+30% All Stats' },
-    { id: 'heavens_edge', name: "Heaven's Edge", hp: 0.50, atk: 0.50, def: 0.50, rec: 0.50, bcTurn: 20, spark: 0.75, desc: '+50% All Stats, +75% Spark & +20 BC/turn' }
+    { id: 'dandelga',       name: 'Dandelga',        hp: 0.30, atk: 0.30, def: 0.00, rec: 0.00, bcTurn: 12, spark: 0.00, desc: '+30% HP/ATK, +12 BC/turn' },
+    { id: 'lexida',         name: 'Lexida',          hp: 0.30, atk: 0.00, def: 0.00, rec: 0.30, bcTurn: 8,  spark: 0.25, desc: '+30% HP/REC, +25% Spark & HoT' },
+    { id: 'drevas',         name: 'Drevas',          hp: 0.30, atk: 0.00, def: 0.30, rec: 0.00, bcTurn: 6,  spark: 0.00, desc: '+30% HP/DEF, Status Immunity', statusImmune: true },
+    { id: 'batootha',       name: 'Batootha',        hp: 0.00, atk: 0.30, def: 0.30, rec: 0.00, bcTurn: 6,  spark: 0.50, desc: '+30% ATK/DEF, +50% Spark DMG' },
+    { id: 'urias',          name: 'Urias',           hp: 0.00, atk: 0.30, def: 0.00, rec: 0.30, bcTurn: 16, spark: 0.00, desc: '+30% ATK/REC, +16 BC/turn' },
+    { id: 'leomurg',        name: 'Leomurg',         hp: 0.30, atk: 0.00, def: 0.30, rec: 0.00, bcTurn: 8,  spark: 0.00, desc: '+30% HP/DEF, Drain Guard' },
+    { id: 'malice_jewel',   name: 'Malice Jewel',    hp: 0.30, atk: 0.30, def: 0.30, rec: 0.30, bcTurn: 6,  spark: 0.15, desc: '+30% All Stats' },
+    { id: 'heavens_edge',   name: "Heaven's Edge",   hp: 0.50, atk: 0.50, def: 0.50, rec: 0.50, bcTurn: 20, spark: 0.75, desc: '+50% All Stats, +75% Spark & +20 BC/turn' },
+    { id: 'sacred_jewel',   name: 'Sacred Jewel',    hp: 0.15, atk: 0.15, def: 0.15, rec: 0.15, bcTurn: 4,  spark: 0.10, desc: '+15% All Stats (Craftable)', craftable: true },
+    { id: 'legwand_gem',    name: 'Legwand Gem',     hp: 0.25, atk: 0.25, def: 0.25, rec: 0.25, bcTurn: 8,  spark: 0.20, desc: '+25% All Stats & +8 BC/turn (Craftable)', craftable: true },
+    { id: 'buffer_jewel',   name: 'Buffer Jewel',    hp: 0.35, atk: 0.35, def: 0.35, rec: 0.35, bcTurn: 10, spark: 0.25, desc: '+35% All Stats & +25% Spark (Craftable)', craftable: true },
+    { id: 'occult_treasure',name: 'Occult Treasure', hp: 0.40, atk: 0.40, def: 0.40, rec: 0.40, bcTurn: 14, spark: 0.35, desc: '+40% All Stats & Status Immunity (Craftable)', craftable: true, statusImmune: true }
   ]);
   const SPHERE_MAP = new Map(SPHERES.map(s => [s.id, s]));
+
+  // M5 Battle Items (5 classic BF combat consumables)
+  const BATTLE_ITEMS = Object.freeze([
+    { id: 'high_cure',  name: 'High Cure',   icon: '🧪', desc: 'Heal all allies +1,800 HP',              zel: 1500, mats: { herb: 2 } },
+    { id: 'fujin',      name: 'Fujin Potion',icon: '⚡', desc: 'Fill 1 ally BB gauge to 100%',           zel: 4000, mats: { crystal: 2, feather: 1 } },
+    { id: 'revive',     name: 'Revive',      icon: '✨', desc: 'Revive 1 KO ally at 60% HP',             zel: 3500, mats: { herb: 2, feather: 2 } },
+    { id: 'ares_flute', name: "Ares' Flute", icon: '🎵', desc: '+60% BC drop rate for 2 turns',          zel: 2500, mats: { ore: 2, crystal: 1 } },
+    { id: 'holy_water', name: 'Holy Water',  icon: '💧', desc: 'Cure Poison, Curse & Paralysis (party)', zel: 1200, mats: { herb: 1, ore: 1 } }
+  ]);
+  const ITEM_MAP = new Map(BATTLE_ITEMS.map(it => [it.id, it]));
+
+  // M5 Town Harvest Facilities & Sphere House Recipes
+  const TOWN_FACILITIES = Object.freeze([
+    { id: 'river',    name: 'Crystal River',    icon: '🌊', mat: 'herb',    matName: 'Green Herb',   baseKarma: 3000 },
+    { id: 'mountain', name: 'Iron Mountain',    icon: '⛰️', mat: 'ore',     matName: 'Karma Ore',    baseKarma: 3500 },
+    { id: 'farm',     name: 'Zephyr Farm',      icon: '🌾', mat: 'feather', matName: 'Sky Feather',  baseKarma: 3500 },
+    { id: 'tree',     name: 'World Tree',       icon: '🌳', mat: 'crystal', matName: 'Blue Crystal', baseKarma: 4000 }
+  ]);
+
+  const SPHERE_RECIPES = Object.freeze([
+    { sphereId: 'sacred_jewel',    zel: 12000, karma: 5000,  mats: { herb: 3, ore: 3 } },
+    { sphereId: 'legwand_gem',     zel: 28000, karma: 12000, mats: { ore: 5, crystal: 4 } },
+    { sphereId: 'buffer_jewel',    zel: 48000, karma: 22000, mats: { ore: 6, crystal: 6, feather: 4 } },
+    { sphereId: 'occult_treasure', zel: 80000, karma: 35000, mats: { herb: 6, ore: 8, crystal: 8, feather: 6 } }
+  ]);
+
+  // Authentic offline Brave Frontier BGM tracks
+  const BGM_TRACKS = Object.freeze({
+    home:   'content/sound/bf010_map_grass.mp3',
+    battle: 'content/sound/bf011_map_firecave.mp3',
+    boss:   'content/sound/bf006_btl_boss.mp3'
+  });
 
   // Evolution paths (Six Heroes 2★/6★ -> 7★, plus Trial Bosses -> 8★ Omni)
   const EVOLUTIONS = Object.freeze({
@@ -222,13 +301,60 @@
     return sphereId ? (SPHERE_MAP.get(String(sphereId)) || null) : null;
   }
 
+  function getItem(itemId) {
+    return itemId ? (ITEM_MAP.get(String(itemId)) || null) : null;
+  }
+
   function getEvolution(unitId) {
     return EVOLUTIONS[Number(unitId)] || null;
   }
 
   function getAtlasInfo(unitId) {
-    const aid = UNIT_ATLAS_MAP[Number(unitId)];
-    return aid ? (SPRITE_ATLASES[aid] || null) : null;
+    const id = Number(unitId);
+    const direct = UNIT_ATLAS_MAP[id];
+    if (direct && SPRITE_ATLASES[direct]) return SPRITE_ATLASES[direct];
+    const def = UNIT_MAP.get(id);
+    if (!def || def.maxLv <= 1) return null;
+    const pool = ELEMENT_ATLAS_FALLBACK[def.element];
+    if (!pool) return null;
+    const pick = pool[Math.abs(id) % pool.length];
+    return SPRITE_ATLASES[pick] || null;
+  }
+
+  // Parse a unit's Leader Skill string into structured combat modifiers
+  function parseLeaderSkill(def) {
+    const out = { name: (def && def.ls) || 'None', hp: 0, atk: 0, def: 0, rec: 0, spark: 0, crit: 0, bcFill: 0, mitigate: 0 };
+    if (!def || !def.ls) return out;
+    const txt = String(def.ls);
+    const pct = (re) => { const m = txt.match(re); return m ? Math.min(1.5, parseInt(m[1], 10) / 100) : 0; };
+    const allM = pct(/\+(\d+)%\s*All/i);
+    if (allM) { out.hp += allM; out.atk += allM; out.def += allM; out.rec += allM; }
+    const hpAtk = pct(/\+(\d+)%\s*(?:Fire|Water|Earth|Thunder|Light|Dark)?\s*HP\/ATK/i);
+    if (hpAtk) { out.hp += hpAtk; out.atk += hpAtk; }
+    const atkDef = pct(/\+(\d+)%\s*(?:Fire|Water|Earth|Thunder|Light|Dark)?\s*ATK\/DEF/i);
+    if (atkDef) { out.atk += atkDef; out.def += atkDef; }
+    if (!allM && !hpAtk) out.hp += pct(/\+(\d+)%\s*(?:Fire|Water|Earth|Thunder|Light|Dark)?\s*HP(?!\/)/i);
+    if (!allM && !hpAtk && !atkDef) out.atk += pct(/\+(\d+)%\s*(?:Fire|Water|Earth|Thunder|Light|Dark)?\s*ATK(?!\/)/i);
+    if (!allM && !atkDef) out.def += pct(/\+(\d+)%\s*(?:Fire|Water|Earth|Thunder|Light|Dark)?\s*DEF/i);
+    out.spark += pct(/\+(\d+)%\s*Spark/i);
+    out.crit += pct(/\+(\d+)%\s*Crit/i);
+    if (/BB\s*Fill|BC|Gauge/i.test(txt)) out.bcFill += 0.25;
+    if (/Mitigat/i.test(txt)) out.mitigate = 0.15;
+    // Ensure every playable leader provides at least a modest stat aura
+    if (!out.hp && !out.atk && !out.spark && !out.crit && !out.bcFill) {
+      out.hp = 0.20; out.atk = 0.20;
+    }
+    return out;
+  }
+
+  // Determine BB/SBB tactical role (50% Mitigation, Heal/Cleanse, Spark/Crit buff)
+  function getCombatRole(def) {
+    if (!def) return { mitigate: false, heal: false, cleanse: false };
+    const txt = `${def.name || ''} ${def.bbName || ''} ${def.ls || ''}`.toLowerCase();
+    const mitigate = /mitigat|magress|krantz|elimo|darvanshel|shera|aegis|sanctuary|fortress|guardian|shield|emperor magress/.test(txt);
+    const heal = /selena|elimo|krantz|tree|altri|tilith|heal|sanctuary|blessing|grace|aqua|zero/.test(txt);
+    const cleanse = heal || /drevas|lance|sanctuary|holy|purif/.test(txt);
+    return { mitigate, heal, cleanse };
   }
 
   function portraitPath(unitId) {
@@ -249,11 +375,18 @@
     UNIT_ATLAS_MAP,
     QUESTS,
     SPHERES,
+    BATTLE_ITEMS,
+    TOWN_FACILITIES,
+    SPHERE_RECIPES,
+    BGM_TRACKS,
     EVOLUTIONS,
     getUnit,
     getSphere,
+    getItem,
     getEvolution,
     getAtlasInfo,
+    parseLeaderSkill,
+    getCombatRole,
     elementMultiplier,
     portraitPath,
     atlasPath
