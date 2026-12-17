@@ -52,48 +52,21 @@ public final class RebornActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
-        s.setAllowFileAccess(false);
+        s.setAllowFileAccess(true);
         s.setAllowContentAccess(false);
-        // Zero INTERNET permission + strict 403 on non-bfreborn.local hosts guarantees 100% offline isolation;
-        // setBlockNetworkImage(true) would block WebView from invoking shouldInterceptRequest for local PNG/JPGs.
-        s.setBlockNetworkLoads(false);
-        s.setBlockNetworkImage(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                return uri == null || !HOST.equalsIgnoreCase(uri.getHost());
-            }
-
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || !HOST.equalsIgnoreCase(uri.getHost())) {
-                    return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null,
-                            new ByteArrayInputStream(new byte[0]));
-                }
-                String path = uri.getPath();
-                if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
-                if (path.contains("..") || path.contains("\\")) {
-                    return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null,
-                            new ByteArrayInputStream(new byte[0]));
-                }
-                String assetPath = "reborn" + path;
-                try {
-                    InputStream in = getAssets().open(assetPath);
-                    Map<String, String> h = new HashMap<String, String>();
-                    h.put("Cache-Control", "no-store");
-                    return new WebResourceResponse(mimeFor(assetPath), isText(assetPath) ? "UTF-8" : null, 200, "OK", h, in);
-                } catch (IOException e) {
-                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null,
-                            new ByteArrayInputStream("Not Found".getBytes(StandardCharsets.UTF_8)));
-                }
+                Uri uri = request != null ? request.getUrl() : null;
+                return uri == null || !uri.toString().startsWith("file:///android_asset/reborn/");
             }
         });
 
         if (savedInstanceState == null) {
-            webView.loadUrl("https://" + HOST + "/index.html");
+            webView.loadUrl("file:///android_asset/reborn/index.html");
         } else {
             webView.restoreState(savedInstanceState);
         }
