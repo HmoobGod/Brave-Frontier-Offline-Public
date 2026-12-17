@@ -34,7 +34,8 @@
       impRec: extra.impRec || 0,
       bb: Math.max(1, Math.min(MAX_BB, extra.bb || 1)),
       favorite: !!extra.favorite,
-      locked: !!extra.locked
+      locked: !!extra.locked,
+      sphereId: extra.sphereId || null
     };
   }
 
@@ -56,14 +57,22 @@
       Guardian: [1.00, 0.92, 1.12, 1.00],
       Oracle:   [0.95, 1.00, 0.95, 1.18]
     }[u.typing] || [1, 1, 1, 1];
+    const sp = C.getSphere(u.sphereId);
+    const baseHp  = Math.round(def.hp  * ratio * tMod[0]) + (u.impHp  || 0);
+    const baseAtk = Math.round(def.atk * ratio * tMod[1]) + (u.impAtk || 0);
+    const baseDef = Math.round(def.def * ratio * tMod[2]) + (u.impDef || 0);
+    const baseRec = Math.round(def.rec * ratio * tMod[3]) + (u.impRec || 0);
     return {
       level: lv,
       maxLv: def.maxLv,
-      hp:  Math.round(def.hp  * ratio * tMod[0]) + (u.impHp  || 0),
-      atk: Math.round(def.atk * ratio * tMod[1]) + (u.impAtk || 0),
-      def: Math.round(def.def * ratio * tMod[2]) + (u.impDef || 0),
-      rec: Math.round(def.rec * ratio * tMod[3]) + (u.impRec || 0),
+      hp:  Math.round(baseHp  * (1 + (sp ? sp.hp  : 0))),
+      atk: Math.round(baseAtk * (1 + (sp ? sp.atk : 0))),
+      def: Math.round(baseDef * (1 + (sp ? sp.def : 0))),
+      rec: Math.round(baseRec * (1 + (sp ? sp.rec : 0))),
       bb:  u.bb || 1,
+      sbbUnlocked: (u.bb || 1) >= MAX_BB && def.rarity >= 6,
+      sphereId: sp ? sp.id : null,
+      sphere: sp,
       impHp: u.impHp || 0,
       impAtk: u.impAtk || 0,
       impDef: u.impDef || 0,
@@ -76,7 +85,7 @@
   }
 
   function isProtected(s, u) {
-    return !!(u.favorite || u.locked || isInSquad(s, u.id));
+    return !!(u.favorite || u.locked || u.sphereId || isInSquad(s, u.id));
   }
 
   function isInvested(u) {
@@ -93,6 +102,7 @@
     if (isInSquad(s, u.id)) out.push('PARTY');
     if (u.favorite) out.push('★');
     if (u.locked) out.push('LOCK');
+    if (u.sphereId) out.push('EQP');
     if (isInvested(u)) out.push('INV');
     return out.join(' ');
   }
@@ -398,6 +408,92 @@
     return { state: validate(next), quest: q, dropped };
   }
 
+  function equipSphere(s, ownedId, sphereId) {
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(ownedId));
+    fail(!!u, 'Unit not found');
+    if (sphereId) {
+      fail(!!C.getSphere(sphereId), 'Unknown sphere: ' + sphereId);
+      // Unequip this unique sphere from any other unit currently holding it
+      for (const other of next.units) {
+        if (other.id !== u.id && other.sphereId === sphereId) other.sphereId = null;
+      }
+      u.sphereId = String(sphereId);
+    } else {
+      u.sphereId = null;
+    }
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validate(next);
+  }
+
+  function previewEvolution(s, ownedId) {
+    const u = s.units.find(x => x.id === String(ownedId));
+    fail(!!u, 'Unit not found');
+    const evo = C.getEvolution(u.unitId);
+    fail(!!evo, 'This unit is already at max evolution');
+    const lv = levelOf(u);
+    fail(lv >= evo.minLv, 'Needs Lv.' + evo.minLv + ' to evolve (currently Lv.' + lv + ')');
+    fail((s.zel || 0) >= evo.zel, 'Need ' + evo.zel.toLocaleString() + ' Zel to evolve');
+    const before = statsOf(u);
+    const nextUnit = { ...clone(u), unitId: evo.to, xp: 0, bb: Math.max(1, Math.floor((u.bb || 1) / 2)) };
+    const after = statsOf(nextUnit);
+    return {
+      ownedId: u.id,
+      fromDef: C.getUnit(u.unitId),
+      toDef: C.getUnit(evo.to),
+      zel: evo.zel,
+      before,
+      after
+    };
+  }
+
+  function applyEvolution(s, ownedId) {
+    const plan = previewEvolution(s, ownedId);
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(ownedId));
+    u.unitId = plan.toDef.id;
+    u.xp = 0;
+    u.bb = Math.max(1, Math.floor((u.bb || 1) / 2));
+    next.zel -= plan.zel;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validate(next), plan };
+  }
+
+  function setSummonerName(s, name) {
+    const clean = String(name || '').trim().slice(0, 18);
+    fail(clean.length >= 1, 'Summoner name cannot be empty');
+    const next = clone(s);
+    next.summonerName = clean;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validate(next);
+  }
+
+  function exportSave(s) {
+    const valid = validate(clone(s));
+    return JSON.stringify({
+      format: 'bf-reborn-backup-v1',
+      exportedAt: new Date().toISOString(),
+      state: valid
+    }, null, 2);
+  }
+
+  function importSave(jsonText) {
+    let parsed;
+    try { parsed = JSON.parse(String(jsonText || '')); }
+    catch { throw new Error('Invalid JSON backup file'); }
+    const raw = (parsed && parsed.format === 'bf-reborn-backup-v1' && parsed.state) ? parsed.state : parsed;
+    const valid = validate(clone(raw));
+    // Ensure monotonic lastOwnedId covers every unit in the imported save
+    let maxId = BigInt(valid.lastOwnedId || '0');
+    for (const u of valid.units) {
+      fail(/^\d+$/.test(u.id), 'Invalid non-numeric unit ID in backup: ' + u.id);
+      if (BigInt(u.id) > maxId) maxId = BigInt(u.id);
+      if (u.sphereId) fail(!!C.getSphere(u.sphereId), 'Unknown sphere in backup: ' + u.sphereId);
+    }
+    valid.lastOwnedId = String(maxId);
+    return valid;
+  }
+
   return Object.freeze({
     VERSION,
     MAX_BB,
@@ -424,6 +520,12 @@
     toggleFlag,
     setSquadSlot,
     summon,
-    applyQuestVictory
+    applyQuestVictory,
+    equipSphere,
+    previewEvolution,
+    applyEvolution,
+    setSummonerName,
+    exportSave,
+    importSave
   });
 });

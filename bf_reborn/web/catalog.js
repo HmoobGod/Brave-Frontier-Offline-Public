@@ -86,8 +86,54 @@
     { id: 'trial-max', region: 'Trial',   name: 'Trial 003: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60085], enemies: [50696, 60595] }
   ]);
 
+  // Iconic Brave Frontier Spheres
+  const SPHERES = Object.freeze([
+    { id: 'dandelga',     name: 'Dandelga',      hp: 0.30, atk: 0.30, def: 0.00, rec: 0.00, bcTurn: 12, spark: 0.00, desc: '+30% HP/ATK, +12 BC/turn' },
+    { id: 'lexida',       name: 'Lexida',        hp: 0.30, atk: 0.00, def: 0.00, rec: 0.30, bcTurn: 8,  spark: 0.25, desc: '+30% HP/REC, +25% Spark & HoT' },
+    { id: 'drevas',       name: 'Drevas',        hp: 0.30, atk: 0.00, def: 0.30, rec: 0.00, bcTurn: 6,  spark: 0.00, desc: '+30% HP/DEF, Status Immunity' },
+    { id: 'batootha',     name: 'Batootha',      hp: 0.00, atk: 0.30, def: 0.30, rec: 0.00, bcTurn: 6,  spark: 0.50, desc: '+30% ATK/DEF, +50% Spark DMG' },
+    { id: 'urias',        name: 'Urias',         hp: 0.00, atk: 0.30, def: 0.00, rec: 0.30, bcTurn: 16, spark: 0.00, desc: '+30% ATK/REC, +16 BC/turn' },
+    { id: 'leomurg',      name: 'Leomurg',       hp: 0.30, atk: 0.00, def: 0.30, rec: 0.00, bcTurn: 8,  spark: 0.00, desc: '+30% HP/DEF, Drain Guard' },
+    { id: 'malice_jewel', name: 'Malice Jewel',  hp: 0.30, atk: 0.30, def: 0.30, rec: 0.30, bcTurn: 6,  spark: 0.15, desc: '+30% All Stats' },
+    { id: 'heavens_edge', name: "Heaven's Edge", hp: 0.50, atk: 0.50, def: 0.50, rec: 0.50, bcTurn: 20, spark: 0.75, desc: '+50% All Stats, +75% Spark & +20 BC/turn' }
+  ]);
+  const SPHERE_MAP = new Map(SPHERES.map(s => [s.id, s]));
+
+  // Evolution paths (2★ -> 6★ -> 7★ for all Six Heroes)
+  const EVOLUTIONS = Object.freeze({
+    10011: { to: 10016, minLv: 10, zel: 10000 },
+    10016: { to: 10017, minLv: 40, zel: 50000 },
+    20011: { to: 20016, minLv: 10, zel: 10000 },
+    20016: { to: 20017, minLv: 40, zel: 50000 },
+    30011: { to: 30016, minLv: 10, zel: 10000 },
+    30016: { to: 30017, minLv: 40, zel: 50000 },
+    40011: { to: 40016, minLv: 10, zel: 10000 },
+    40016: { to: 40017, minLv: 40, zel: 50000 },
+    50011: { to: 50016, minLv: 10, zel: 10000 },
+    50016: { to: 50017, minLv: 40, zel: 50000 },
+    60011: { to: 60016, minLv: 10, zel: 10000 },
+    60016: { to: 60017, minLv: 40, zel: 50000 }
+  });
+
+  function elementMultiplier(atkEl, defEl) {
+    if ((atkEl === 'fire' && defEl === 'earth') || (atkEl === 'earth' && defEl === 'thunder') ||
+        (atkEl === 'thunder' && defEl === 'water') || (atkEl === 'water' && defEl === 'fire')) return 1.5;
+    if ((defEl === 'fire' && atkEl === 'earth') || (defEl === 'earth' && atkEl === 'thunder') ||
+        (defEl === 'thunder' && atkEl === 'water') || (defEl === 'water' && atkEl === 'fire')) return 0.75;
+    if ((atkEl === 'light' && defEl === 'dark') || (atkEl === 'dark' && defEl === 'light')) return 1.3;
+    return 1.0;
+  }
+
   function getUnit(unitId) {
     return UNIT_MAP.get(Number(unitId)) || null;
+  }
+
+  function getSphere(sphereId) {
+    return sphereId ? (SPHERE_MAP.get(String(sphereId)) || null) : null;
+  }
+
+  function getEvolution(unitId) {
+    return EVOLUTIONS[Number(unitId)] || null;
   }
 
   function portraitPath(unitId) {
@@ -101,7 +147,12 @@
     UNIT_MAP,
     SUMMON_POOL,
     QUESTS,
+    SPHERES,
+    EVOLUTIONS,
     getUnit,
+    getSphere,
+    getEvolution,
+    elementMultiplier,
     portraitPath
   });
 });

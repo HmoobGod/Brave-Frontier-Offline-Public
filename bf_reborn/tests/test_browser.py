@@ -75,13 +75,35 @@ with sync_playwright() as p:
         page.locator("#btn-battle-retreat").click()
         page.wait_for_selector("#screen-quest.active")
 
-        # 6. Reload persistence check
+        # 6. M3: Sphere Equip & Menu Summoner Name + Save Export/Import/Rollback
+        page.locator(".nav-btn[data-nav='home']").click()
+        page.locator("#home-squad-stage .home-slot").first.click()
+        page.wait_for_selector("#dlg-unit[open] #sphere-select")
+        page.select_option("#sphere-select", "dandelga")
+        page.locator("#dlg-unit button:has-text('Equip')").click()
+        page.wait_for_function("document.querySelector('#toast').textContent.includes('Dandelga')")
+        assert page.evaluate("window.bfRebornHandleBack()") is True
+
+        page.locator(".nav-btn[data-nav='menu']").click()
+        page.fill("#opt-name", "HmoobGod")
+        page.locator("#btn-save-name").click()
+        page.wait_for_function("document.querySelector('#hud-name').textContent === 'HmoobGod'")
+        page.locator("#btn-export-save").click()
+        page.wait_for_function("document.querySelector('#save-json-box').value.includes('bf-reborn-backup-v1')")
+        page.locator("#btn-import-save").click()
+        page.wait_for_selector("#dlg-confirm[open]")
+        page.locator("#dlg-confirm-ok").click()
+        page.wait_for_selector("#dlg-confirm", state="hidden")
+        page.wait_for_function("!document.querySelector('#btn-rollback-save').disabled")
+
+        # 7. Reload persistence check
         page.reload()
         page.wait_for_selector("#home-squad-stage .u-card")
         assert page.locator("#hud-energy").inner_text() == "∞"
+        assert page.locator("#hud-name").inner_text() == "HmoobGod"
         assert not errors, errors
         ctx.close()
-        print(f"{width}px Brave Frontier Reborn E2E (HUD ∞, 5-col Box, Fusion, Summon ×10, Battle, Reload) PASS")
+        print(f"{width}px Brave Frontier Reborn M3 E2E (HUD ∞, Box, Fusion, Spheres, Summon ×10, Battle, Backup/Restore, Reload) PASS")
 
     browser.close()
 srv.shutdown()

@@ -148,11 +148,30 @@
     <section id="screen-menu" class="screen">
       <div class="menu-card">
         <h3>BRAVE FRONTIER REBORN</h3>
-        <p class="muted">100% Offline · Custom Ground-Up Engine · Unlimited Box · ∞ Energy</p>
+        <p class="muted">100% Offline · M3 Evolution, Spheres, SBB/Spark Battle · Unlimited Box · ∞ Energy</p>
+        <div class="menu-row">
+          <span>Summoner Name</span>
+          <div class="menu-inline">
+            <input id="opt-name" type="text" maxlength="18" placeholder="Summoner" aria-label="Summoner name">
+            <button id="btn-save-name" type="button" class="bf-btn sm gold">Save</button>
+          </div>
+        </div>
         <div class="menu-row"><span>Auto Battle on Start</span><button id="opt-auto" type="button" class="bf-btn sm gold">ON</button></div>
         <div class="menu-row"><span>Battle Speed</span><button id="opt-speed" type="button" class="bf-btn sm">2×</button></div>
         <div class="menu-row"><span>Quests Cleared</span><b id="menu-clears">0</b></div>
         <div class="menu-row"><span>Owned Units</span><b id="menu-units">0</b></div>
+      </div>
+
+      <div class="menu-card" style="margin-top:8px">
+        <h3>SAVE BACKUP &amp; RESTORE</h3>
+        <p class="muted">Export your complete offline save to JSON or restore from a backup. Previous save is automatically backed up before import.</p>
+        <div class="formrow">
+          <button id="btn-export-save" type="button" class="bf-btn sm gold">Export Save JSON</button>
+          <button id="btn-import-save" type="button" class="bf-btn sm">Import JSON Below</button>
+          <button id="btn-rollback-save" type="button" class="bf-btn sm danger" disabled>Undo Last Import</button>
+        </div>
+        <textarea id="save-json-box" class="save-textarea" rows="4" placeholder="Exported save JSON appears here, or paste a backup JSON to import…" aria-label="Save backup JSON"></textarea>
+        <div id="save-backup-msg" class="muted"></div>
       </div>
     </section>
 

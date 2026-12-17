@@ -242,7 +242,7 @@
     info.append(
       el('strong', '', u.typing + ' · Copy #' + u.id + (E.protectionLabel(state, u) ? ' · ' + E.protectionLabel(state, u) : '')),
       el('div', 'muted', 'BB: ' + def.bbName + ' (Lv.' + st.bb + '/' + E.MAX_BB + ')'),
-      el('div', 'muted', 'LS: ' + def.ls)
+      el('div', 'muted', 'LS: ' + def.ls + (st.sbbUnlocked ? ' · ★ SBB UNLOCKED' : ''))
     );
     header.append(port, info);
     body.append(header);
@@ -268,6 +268,71 @@
     body.append(protRow);
 
     if (def.maxLv > 1) {
+      // Sphere Equipment (marks unit EQP-protected & boosts stats + battle BC/Spark)
+      const ssec = el('section', 'sec');
+      ssec.append(el('h4', '', 'EQUIP SPHERE'));
+      const srow = el('div', 'formrow');
+      const sel = document.createElement('select');
+      sel.id = 'sphere-select';
+      sel.style.flex = '1';
+      sel.append(Object.assign(document.createElement('option'), { value: '', textContent: '— No Sphere Equipped —' }));
+      for (const sp of C.SPHERES) {
+        const holder = state.units.find(x => x.sphereId === sp.id && x.id !== u.id);
+        const hName = holder ? (' [on ' + C.getUnit(holder.unitId).name + ']') : '';
+        const opt = document.createElement('option');
+        opt.value = sp.id;
+        opt.textContent = sp.name + ' (' + sp.desc + ')' + hName;
+        if (u.sphereId === sp.id) opt.selected = true;
+        sel.append(opt);
+      }
+      const spBtn = el('button', 'bf-btn sm gold', 'Equip');
+      spBtn.onclick = async () => {
+        try {
+          await persist(E.equipSphere(state, u.id, sel.value || null), sel.value ? ('Equipped ' + C.getSphere(sel.value).name) : 'Unequipped sphere');
+          if ($('dlg-unit').open) openUnitDetail(u.id);
+        } catch (err) { $('dlg-unit-err').textContent = err.message; }
+      };
+      srow.append(sel, spBtn);
+      ssec.append(srow);
+      body.append(ssec);
+
+      // Unit Evolution (Six Heroes 2★ -> 6★ -> 7★)
+      const evo = C.getEvolution(u.unitId);
+      if (evo) {
+        const toDef = C.getUnit(evo.to);
+        const evsec = el('section', 'sec');
+        evsec.append(el('h4', '', 'EVOLVE UNIT'));
+        const evBox = el('div', 'evo-box');
+        const eImg = document.createElement('img');
+        eImg.src = C.portraitPath(toDef.id);
+        eImg.alt = toDef.name;
+        const eInfo = el('div', '', '');
+        eInfo.style.flex = '1';
+        eInfo.append(
+          el('strong', '', '→ ' + toDef.name + ' (★' + toDef.rarity + ')'),
+          el('div', 'muted', 'Requires Lv.' + evo.minLv + ' & ' + num(evo.zel) + ' Zel (current Lv.' + st.level + ')')
+        );
+        const evBtn = el('button', 'bf-btn sm gold', 'Evolve');
+        evBtn.id = 'btn-evolve-unit';
+        evBtn.disabled = st.level < evo.minLv || (state.zel || 0) < evo.zel;
+        evBtn.onclick = () => {
+          $('dlg-unit-err').textContent = '';
+          try {
+            const plan = E.previewEvolution(state, u.id);
+            openConfirmModal('Confirm Evolution',
+              'Evolve ' + plan.fromDef.name + ' into ' + plan.toDef.name + ' (★' + plan.toDef.rarity + ') for ' + num(plan.zel) + ' Zel?',
+              plan.before, plan.after, [u.id],
+              async () => {
+                const res = E.applyEvolution(state, u.id);
+                await persist(res.state, 'Evolved into ' + res.plan.toDef.name + '!');
+                openUnitDetail(u.id);
+              });
+          } catch (err) { $('dlg-unit-err').textContent = err.message; }
+        };
+        evBox.append(eImg, eInfo, evBtn);
+        evsec.append(evBox);
+        body.append(evsec);
+      }
       // Duplicate Fusion (No 5-slot cap)
       const fsec = el('section', 'sec');
       fsec.append(el('h4', '', 'DUPLICATE FUSION (NO 5-SLOT CAP)'));
@@ -396,11 +461,15 @@
     }
   }
 
+  let rollbackSnapshot = null;
+
   function renderMenu() {
+    if ($('opt-name')) $('opt-name').value = state.summonerName || 'Summoner';
     $('opt-auto').textContent = state.autoBattle ? 'ON' : 'OFF';
     $('opt-speed').textContent = state.battleSpeed + '×';
     $('menu-clears').textContent = num(state.clears);
     $('menu-units').textContent = num(state.units.length);
+    if ($('btn-rollback-save')) $('btn-rollback-save').disabled = !rollbackSnapshot;
   }
 
   function renderScreen() {
@@ -415,7 +484,7 @@
 
   function renderAll() { renderHud(); renderScreen(); }
 
-  // ===== LIVE 6-UNIT CANVAS BATTLE ENGINE =====
+  // ===== LIVE 6-UNIT CANVAS BATTLE ENGINE (SBB, SPARK, ELEMENTAL ADVANTAGE, SPHERES) =====
   const imgCache = new Map();
   function cachedImg(src) {
     if (imgCache.has(src)) return imgCache.get(src);
@@ -431,7 +500,14 @@
       if (!u) return null;
       const def = C.getUnit(u.unitId);
       const st = E.statsOf(u);
-      return { slot, id: u.id, unitId: u.unitId, name: def.name, element: def.element, bbName: def.bbName, maxHp: st.hp, hp: st.hp, atk: st.atk, def: st.def, bb: 60, acted: false, lunge: 0 };
+      const sp = st.sphere;
+      return {
+        slot, id: u.id, unitId: u.unitId, name: def.name, element: def.element, bbName: def.bbName,
+        maxHp: st.hp, hp: st.hp, atk: st.atk, def: st.def, rec: st.rec,
+        bb: 75, maxBb: st.sbbUnlocked ? 200 : 100, sbbUnlocked: st.sbbUnlocked,
+        bcTurn: sp ? sp.bcTurn : 0, sparkBonus: sp ? sp.spark : 0,
+        acted: false, lunge: 0
+      };
     }).filter(Boolean);
     if (!party.length) { toast('Assign at least 1 unit to your squad'); return; }
 
@@ -444,6 +520,7 @@
       party,
       enemies: [],
       popups: [],
+      lastHitAt: 0,
       busy: false,
       over: false,
       bgImg: cachedImg('content/dungeon/' + quest.bg)
@@ -489,16 +566,20 @@
     deck.replaceChildren();
     for (const p of battle.party) {
       const em = C.ELEMENTS[p.element] || C.ELEMENTS.fire;
-      const b = el('button', 'b-unit' + (p.hp <= 0 ? ' dead' : p.acted ? ' acted' : p.bb >= 100 ? ' bb-ready' : ''));
+      const isSbb = p.sbbUnlocked && p.bb >= 200;
+      const isBb = p.bb >= 100;
+      const b = el('button', 'b-unit' + (p.hp <= 0 ? ' dead' : p.acted ? ' acted' : isSbb ? ' sbb-ready' : isBb ? ' bb-ready' : ''));
       b.style.setProperty('--el-col', em.color);
       b.disabled = p.hp <= 0 || p.acted || battle.busy || battle.over;
       const img = document.createElement('img');
       img.src = C.portraitPath(p.unitId);
       img.onerror = () => { img.style.display = 'none'; };
       const info = el('div', 'b-info');
-      info.append(el('strong', '', p.name + (p.bb >= 100 ? ' ★BB' : '')));
+      info.append(el('strong', '', p.name + (isSbb ? ' ★SBB' : isBb ? ' ★BB' : '')));
       const hpBar = el('div', 'b-bar b-hp'); hpBar.append(Object.assign(el('div'), { style: 'width:' + Math.max(0, Math.round(100 * p.hp / p.maxHp)) + '%' }));
-      const bbBar = el('div', 'b-bar b-bb'); bbBar.append(Object.assign(el('div'), { style: 'width:' + Math.min(100, Math.round(p.bb)) + '%' }));
+      const bbPct = p.bb > 100 ? Math.min(100, Math.round(p.bb - 100)) : Math.min(100, Math.round(p.bb));
+      const bbBar = el('div', 'b-bar b-bb' + (p.bb > 100 ? ' sbb' : ''));
+      bbBar.append(Object.assign(el('div'), { style: 'width:' + bbPct + '%' }));
       info.append(hpBar, bbBar);
       b.append(img, info);
       b.onclick = () => playerAttack(p);
@@ -512,17 +593,33 @@
     if (!living.length) return;
     p.acted = true;
     p.lunge = 1;
-    const useBb = p.bb >= 100;
-    if (useBb) p.bb = 0; else p.bb = Math.min(100, p.bb + 35);
+    const now = Date.now();
+    const isSpark = battle.lastHitAt > 0 && (now - battle.lastHitAt) <= 450;
+    battle.lastHitAt = now;
+    const useSbb = p.sbbUnlocked && p.bb >= 200;
+    const useBb = useSbb || p.bb >= 100;
+    if (useBb) p.bb = 0; else p.bb = Math.min(p.maxBb, p.bb + 38 + (isSpark ? 14 : 0));
     const targets = useBb ? living : [living[0]];
     for (const t of targets) {
-      const crit = Math.random() < 0.35;
-      const dmg = Math.round(p.atk * (useBb ? 2.4 : 1.15) * (crit ? 1.5 : 1) * (0.9 + Math.random() * 0.2));
+      const crit = Math.random() < (useSbb ? 0.5 : 0.35);
+      const elMult = C.elementMultiplier(p.element, t.element);
+      const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
+      const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
+      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
       t.hp = Math.max(0, t.hp - dmg);
       t.flash = 1;
-      battle.popups.push({ x: 85 + t.slot * 75, y: 120 + (t.slot % 2) * 35, text: (crit ? 'CRIT ' : '') + num(dmg), color: useBb ? '#ffe878' : '#fff', life: 1 });
+      const tags = [];
+      if (useSbb) tags.push('SBB');
+      if (isSpark) tags.push('SPARK');
+      if (elMult >= 1.3) tags.push('WEAK');
+      else if (crit) tags.push('CRIT');
+      const col = useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
+      battle.popups.push({ x: 85 + t.slot * 75, y: 118 + (t.slot % 2) * 35, text: (tags.length ? tags.join(' ') + ' ' : '') + num(dmg), color: col, life: 1 });
     }
-    $('battle-log').textContent = p.name + (useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!');
+    if (useSbb) {
+      for (const m of battle.party) { if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.18)); }
+    }
+    $('battle-log').textContent = p.name + (useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '');
     renderBattleDeck();
 
     if (battle.enemies.every(e => e.hp <= 0)) {
@@ -531,7 +628,7 @@
         if (!battle) return;
         if (battle.wave < battle.totalWaves) {
           battle.wave++;
-          for (const m of battle.party) { m.acted = false; if (m.hp > 0) m.bb = Math.min(100, m.bb + 25); }
+          for (const m of battle.party) { m.acted = false; if (m.hp > 0) m.bb = Math.min(m.maxBb, m.bb + 28 + m.bcTurn); }
           spawnWave();
           battle.busy = false;
           renderBattleDeck();
@@ -554,7 +651,8 @@
         const alive = battle.party.filter(m => m.hp > 0);
         if (!alive.length) break;
         const t = alive[Math.floor(Math.random() * alive.length)];
-        const dmg = Math.max(40, Math.round(e.atk - t.def * 0.22));
+        const elMult = C.elementMultiplier(e.element, t.element);
+        const dmg = Math.max(40, Math.round((e.atk - t.def * 0.22) * elMult));
         t.hp = Math.max(0, t.hp - dmg);
         battle.popups.push({ x: 350, y: 120 + t.slot * 26, text: '-' + num(dmg), color: '#ff8a80', life: 1 });
       }
@@ -562,7 +660,10 @@
         finishBattle(false);
         return;
       }
-      for (const m of battle.party) m.acted = false;
+      for (const m of battle.party) {
+        m.acted = false;
+        if (m.hp > 0 && m.bcTurn > 0) m.bb = Math.min(m.maxBb, m.bb + m.bcTurn);
+      }
       battle.busy = false;
       renderBattleDeck();
       if (battle.auto) scheduleAutoTurn();
@@ -720,6 +821,50 @@
   $('opt-speed').onclick = async () => {
     const nextSpd = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
     await persist({ ...state, battleSpeed: nextSpd }, 'Battle Speed: ' + nextSpd + '×');
+  };
+  $('btn-save-name').onclick = async () => {
+    try {
+      const next = E.setSummonerName(state, $('opt-name').value);
+      await persist(next, 'Summoner name updated to ' + next.summonerName);
+    } catch (err) { toast(err.message); }
+  };
+  $('btn-export-save').onclick = async () => {
+    try {
+      const txt = E.exportSave(state);
+      $('save-json-box').value = txt;
+      $('save-backup-msg').textContent = 'Exported ' + num(state.units.length) + ' units (' + num(txt.length) + ' bytes).';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try { await navigator.clipboard.writeText(txt); toast('Save JSON exported & copied to clipboard'); return; } catch {}
+      }
+      toast('Save JSON exported to box below');
+    } catch (err) { $('save-backup-msg').textContent = err.message; }
+  };
+  $('btn-import-save').onclick = () => {
+    $('save-backup-msg').textContent = '';
+    try {
+      const candidate = E.importSave($('save-json-box').value);
+      $('dlg-confirm-title').textContent = 'Confirm Save Restore';
+      $('dlg-confirm-err').textContent = '';
+      $('dlg-confirm-body').replaceChildren(
+        el('p', '', 'Restore save for ' + (candidate.summonerName || 'Summoner') + ' (Lv.' + candidate.summonerLv + ', ' + num(candidate.units.length) + ' units, ' + num(candidate.gems) + ' Gems, ' + num(candidate.zel) + ' Zel)?'),
+        el('p', 'muted', 'Your current save will be kept in memory so you can click Undo Last Import if needed.')
+      );
+      pendingConfirm = async () => {
+        rollbackSnapshot = E.exportSave(state);
+        await persist(candidate, 'Restored backup (' + num(candidate.units.length) + ' units)');
+        $('save-backup-msg').textContent = 'Backup restored. Click Undo Last Import to revert.';
+      };
+      $('dlg-confirm').showModal();
+    } catch (err) { $('save-backup-msg').textContent = 'Import rejected: ' + err.message; }
+  };
+  $('btn-rollback-save').onclick = async () => {
+    if (!rollbackSnapshot) return;
+    try {
+      const prev = E.importSave(rollbackSnapshot);
+      rollbackSnapshot = null;
+      await persist(prev, 'Reverted to previous save');
+      $('save-backup-msg').textContent = 'Reverted to previous save.';
+    } catch (err) { $('save-backup-msg').textContent = err.message; }
   };
   $('btn-battle-auto').onclick = () => {
     if (!battle) return;

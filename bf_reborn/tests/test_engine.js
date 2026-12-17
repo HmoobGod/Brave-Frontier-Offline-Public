@@ -49,5 +49,37 @@ s = sumRes.state;
 const qRes = E.applyQuestVictory(s, 'vortex-exp', () => 0.2);
 eq(qRes.state.energy, '99999');
 ok(qRes.state.zel > s.zel && qRes.state.gems > s.gems && qRes.dropped.length === 4, 'quest rewards & drops applied');
+s = qRes.state;
+
+// 6. Sphere equip boosts stats, marks EQP-protected, and transfers cleanly
+const baseLeaderStats = E.statsOf(s.units.find(u => u.id === squadLeader));
+s = E.equipSphere(s, squadLeader, 'heavens_edge');
+const eqLeader = s.units.find(u => u.id === squadLeader);
+const eqStats = E.statsOf(eqLeader);
+ok(eqStats.atk > baseLeaderStats.atk && eqStats.hp > baseLeaderStats.hp, 'Heaven Edge boosts stats');
+ok(E.protectionLabel(s, eqLeader).includes('EQP'), 'equipped unit displays EQP protection');
+ok(eqStats.sbbUnlocked === true, '7★ BB Lv.10 unlocks SBB');
+
+// 7. Unit Evolution (2★ Vargas -> 6★ Holy Flame Vargas -> 7★ Blazing Soul Vargas)
+const evoRes = E.applyEvolution(s, stackVargas.id);
+eq(evoRes.plan.toDef.id, 10016);
+eq(evoRes.state.units.find(u => u.id === stackVargas.id).unitId, 10016);
+s = evoRes.state;
+
+// 8. Elemental multiplier chart
+eq(C.elementMultiplier('fire', 'earth'), 1.5);
+eq(C.elementMultiplier('fire', 'water'), 0.75);
+eq(C.elementMultiplier('light', 'dark'), 1.3);
+eq(C.elementMultiplier('fire', 'light'), 1.0);
+
+// 9. Summoner name + Portable Save Export/Import & corrupted rejection
+s = E.setSummonerName(s, 'HmoobGod');
+eq(s.summonerName, 'HmoobGod');
+const exported = E.exportSave(s);
+const restored = E.importSave(exported);
+eq(restored.summonerName, 'HmoobGod');
+eq(restored.units.length, s.units.length);
+assert.throws(() => E.importSave('{bad json'), /Invalid JSON/);
+checks++;
 
 console.log('PASS: ' + checks + ' Brave Frontier Reborn engine checks verified');

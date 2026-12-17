@@ -160,7 +160,12 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 /* Menu */
 .menu-card{background:#162231;border:1px solid var(--gold-dim);border-radius:10px;padding:12px}
 .menu-card h3{margin:0 0 4px;color:var(--gold)}
-.menu-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #2b3f54}
+.menu-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #2b3f54}
+.menu-inline{display:flex;gap:5px;align-items:center}
+.menu-inline input{width:128px;min-height:34px;padding:4px 8px}
+.save-textarea{width:100%;margin-top:6px;border:1px solid #7a663d;border-radius:8px;background:#0a121b;color:#d6e8ff;padding:7px;font:11px/1.35 monospace;resize:vertical}
+.evo-box{display:flex;align-items:center;gap:8px;padding:7px;border-radius:8px;background:#101a26;border:1px solid #6b5629;margin:6px 0}
+.evo-box img{width:44px;height:44px;border-radius:6px;object-fit:cover}
 
 /* Battle Canvas Screen with Original BF Battle Header & Footer Frame */
 #screen-battle{padding:4px}
@@ -171,6 +176,7 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 .battle-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px;border-radius:8px;background:#101a28 url('content/battle/battle_footer_frame_ip5.png') center/100% 100% no-repeat}
 .b-unit{display:flex;align-items:center;gap:6px;padding:5px;border-radius:8px;border:2px solid var(--el-col,#597491);background:linear-gradient(180deg,#213245e6,#131e2be6);cursor:pointer;text-align:left;color:#fff}
 .b-unit.bb-ready{border-color:#ffdf70;box-shadow:0 0 8px #ffdf7088}
+.b-unit.sbb-ready{border-color:#ff7b47;box-shadow:0 0 11px #ff7b47cc,inset 0 0 8px #ffe06666}
 .b-unit.acted{opacity:.55}
 .b-unit.dead{opacity:.3;filter:grayscale(1)}
 .b-unit img{width:40px;height:40px;border-radius:5px;object-fit:cover;flex-shrink:0}
@@ -180,6 +186,7 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 .b-bar div{height:100%}
 .b-hp div{background:linear-gradient(90deg,#2ab859,#78f29e)}
 .b-bb div{background:linear-gradient(90deg,#d4981e,#ffe36e)}
+.b-bb.sbb div{background:linear-gradient(90deg,#e63922,#ffae2b,#fff39e)}
 
 /* Authentic Brave Frontier Bottom Ticker + Gold-Framed Footer Tabs */
 .bf-ticker{background:#040608;border-top:2px solid #594b30;border-bottom:1px solid #2b2314;padding:3px 10px;font:700 12px/1.2 Arial,sans-serif;color:#f5f5f5;letter-spacing:.2px;flex-shrink:0}
