@@ -86,7 +86,7 @@ try:
             assert not page.evaluate("BFRebornStore.inspectRecovery()")["quarantine"]
             page.reload();dialog(page)
             page.locator("#dlg-confirm-ok").click();ready(page)
-            assert raw(page)=={"current":before,"present":False}
+            assert raw(page)["current"]==before and not raw(page)["present"] and raw(page).get("pending") is None
             recovered=page.evaluate("BFRebornStore.inspectRecovery()")
             assert recovered["quarantine"][0]["record"]["value"]==forged
 

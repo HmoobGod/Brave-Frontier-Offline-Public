@@ -39,7 +39,11 @@
     const a = el('a');
     a.href = url;
     a.download = 'BF_Reborn_Recovery.json';
-    document.body.append(a);
+    // The startup recovery dialog deliberately blocks background clicks.
+    // Keep the download activation within that permitted dialog surface.
+    a.hidden = true;
+    const dialog = $('dlg-confirm');
+    (dialog.open ? dialog : document.body).append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
