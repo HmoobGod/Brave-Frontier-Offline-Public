@@ -9,29 +9,39 @@
 html,body{margin:0;height:100%;background:#0a1018;color:var(--text);overflow:hidden}
 .bf-shell{display:flex;flex-direction:column;height:100dvh;max-width:540px;margin:0 auto;background:radial-gradient(circle at 50% 25%,#1a2738,#0c131d 80%);border-left:1px solid #2b3e54;border-right:1px solid #2b3e54}
 
-/* Authentic Brave Frontier Original Header (header_ui3.png, 644x206) */
-.bf-hud{position:relative;width:100%;aspect-ratio:644/206;background:#101b2c url('content/header/header_ui3.png') center/100% 100% no-repeat;box-shadow:0 3px 10px #000b;flex-shrink:0}
-.hud-name-val{position:absolute;top:11%;left:3%;font:800 clamp(9px,2.5vw,12px) Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;max-width:25%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hud-lv-val{position:absolute;top:25%;left:20%;font:900 clamp(9px,2.5vw,12px) Arial,sans-serif;color:#ffe694;text-shadow:0 1px 3px #000}
-.hud-exp-bar{position:absolute;top:41%;left:9%;width:20%;height:13%;background:#0a121be6;border:1px solid #6b88a6;border-radius:6px;overflow:hidden;display:grid;place-items:center}
-.hud-en-bar{position:absolute;top:58%;left:9%;width:20%;height:14%;background:#0a121be6;border:1px solid #48c97b;border-radius:6px;overflow:hidden;display:grid;place-items:center}
+/* Authentic Brave Frontier Original Header (header_ui3.png cropped to top 644x172) */
+.bf-hud{position:relative;width:100%;aspect-ratio:644/172;background:#0a121c;flex-shrink:0;overflow:hidden;box-shadow:0 2px 8px #000c}
+.hud-chrome{position:absolute;inset:0;background:url('content/header/header_ui3.png') 0 0/100% 119.77% no-repeat;z-index:2;pointer-events:none}
+.hud-exp-bar{position:absolute;left:8.5%;top:45.2%;width:20.2%;height:10.8%;background:#0a0e14;z-index:1;overflow:hidden}
+.hud-en-bar{position:absolute;left:8.5%;top:62.2%;width:20.2%;height:11.2%;background:#0a0e14;z-index:1;overflow:hidden}
 .bar-fill{position:absolute;left:0;top:0;bottom:0}
-.bar-fill.exp{background:linear-gradient(90deg,#c96c18,#f5a638)}
-.bar-fill.en{background:linear-gradient(90deg,#1f8c4d,#53e089)}
-.hud-exp-bar span,.hud-en-bar span{position:relative;z-index:1;font:900 clamp(8px,2.1vw,10px) Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
-.en-inf{font-size:clamp(13px,3.6vw,17px)!important;line-height:1;color:#fff9d6!important}
-.hud-gem-val,.hud-zel-val,.hud-karma-val{position:absolute;right:5%;font:900 clamp(9px,2.5vw,12px) Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;font-variant-numeric:tabular-nums}
-.hud-gem-val{top:19%;color:#9ef0ff}
-.hud-zel-val{top:36%;color:#ffe89e}
-.hud-karma-val{top:52%;color:#b8d9ff}
+.bar-fill.exp{background:linear-gradient(180deg,#ffba42 0%,#e86a00 55%,#b84200 100%)}
+.bar-fill.en{background:linear-gradient(180deg,#88ff52 0%,#2ec42e 55%,#147a1c 100%)}
+.hud-name-val,.hud-rank-val{position:absolute;top:2.5%;width:27.5%;text-align:center;z-index:3;font:900 clamp(9px,2.8vw,13px)/1.1 Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000,1px 0 2px #000,-1px 0 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-name-val{left:1.5%}
+.hud-rank-val{right:1.5%}
+.hud-lv-val{position:absolute;top:23.5%;left:15.5%;width:13%;text-align:right;z-index:3;font:900 clamp(9px,2.8vw,13px)/1 Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
+.hud-exp-txt,.hud-en-txt{position:absolute;left:8.5%;width:20.2%;text-align:center;z-index:3;font:900 clamp(8px,2.2vw,10px)/1 Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000;pointer-events:none}
+.hud-exp-txt{top:46%}
+.hud-en-txt{top:60.5%}
+.en-inf{font-size:clamp(14px,4.2vw,19px)!important;line-height:.85;color:#fffbe0!important;text-shadow:0 1px 3px #000,0 0 4px #000}
+.hud-refill-txt{position:absolute;top:77%;left:2%;width:26%;text-align:center;z-index:3;font:900 clamp(7px,1.9vw,9px)/1 Arial,sans-serif;color:#d6f5ff;letter-spacing:.4px;text-shadow:0 1px 2px #000}
+.hud-gem-val,.hud-zel-val,.hud-karma-val{position:absolute;right:3.5%;width:20%;text-align:right;z-index:3;font:900 clamp(9px,2.7vw,12px)/1 Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000;font-variant-numeric:tabular-nums}
+.hud-gem-val{top:23.5%}
+.hud-zel-val{top:42%}
+.hud-karma-val{top:60.5%}
+.hud-arena-orbs{position:absolute;right:3.6%;bottom:11.5%;display:flex;gap:clamp(4px,1.4vw,8px);z-index:3}
+.hud-arena-orbs i{display:block;width:clamp(8px,2.5vw,13px);height:clamp(8px,2.5vw,13px);border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#8cf5ff 45%,#2ba6c7 85%);box-shadow:0 0 5px #7ff6ff}
 
-.bf-toast{padding:6px 10px;background:#163829;border-bottom:1px solid #48c97b;color:#d6ffea;font-size:12px;font-weight:600;text-align:center;flex-shrink:0}
+.bf-toast{padding:5px 10px;background:#163829;border-bottom:1px solid #48c97b;color:#d6ffea;font-size:12px;font-weight:600;text-align:center;flex-shrink:0}
 .bf-toast:empty{display:none}
 
 /* Main Stage */
-.bf-stage{flex:1;overflow-y:auto;overflow-x:hidden;position:relative}
+.bf-stage{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;display:flex;flex-direction:column}
 .screen{display:none;padding:8px 8px 16px;min-height:100%}
 .screen.active{display:block}
+#screen-home{padding:0;min-height:0;height:100%;overflow:hidden}
+#screen-home.active{display:flex;flex-direction:column}
 
 /* Buttons & Inputs */
 .bf-btn{min-height:38px;padding:7px 11px;border-radius:8px;border:1px solid #8a7346;background:linear-gradient(180deg,#344e6b,#1d2e42);color:#fff;font:700 12px system-ui,sans-serif;cursor:pointer;text-shadow:0 1px 2px #000}
@@ -45,19 +55,56 @@ html,body{margin:0;height:100%;background:#0a1018;color:var(--text);overflow:hid
 input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;background:#101a26;color:#fff;padding:6px 9px;font:inherit}
 .muted{color:var(--muted);font-size:11px}
 
-/* Home Screen with Real Original BF World Map & Portal Artwork */
-.home-banner{min-height:calc(100dvh - 180px);display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:8px;border-radius:10px;border:2px solid var(--gold-dim);background:linear-gradient(180deg,#0f1a2988,#0b111bd9),url('content/area/area_0001.jpg') center/cover no-repeat}
-.home-ls{background:#0b131de0;border:1px solid var(--gold-dim);border-radius:8px;padding:5px 9px}
-.home-ls small{display:block;font-size:9px;color:var(--gold);letter-spacing:1px;font-weight:800}
-.home-ls strong{font-size:12px;color:#fff}
-.home-squad-stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;border-radius:8px;border:1px solid #8a7346;background:linear-gradient(180deg,#16120cbb,#120e09d9),url('content/party_edit/unit_table.png') center/cover no-repeat}
-.home-portals{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.portal-btn{position:relative;padding:3px;border:2px solid var(--gold-dim);border-radius:8px;background:#101b2c;cursor:pointer;overflow:hidden;text-align:center}
-.portal-btn img{display:block;width:100%;height:auto;border-radius:5px}
-.portal-btn span{display:block;padding:3px 0 1px;font:900 11px Georgia,serif;color:#ffe6a3;text-shadow:0 1px 2px #000}
-.home-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.tool-img-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;border:2px solid #7d6639;border-radius:8px;background:linear-gradient(180deg,#2e4259,#162333);cursor:pointer;color:#fff3c4;font:900 12px Georgia,serif;text-shadow:0 1px 2px #000}
-.tool-img-btn img{height:34px;width:auto;display:block}
+/* AUTHENTIC BRAVE FRONTIER HOME: 5-Unit Vertical Showcase (character_frame.png 644x354) */
+.home-showcase{position:relative;width:100%;aspect-ratio:644/354;flex-shrink:0;background:#161108;overflow:hidden}
+.home-squad-strip{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);z-index:1}
+.home-slot{position:relative;width:100%;height:100%;padding:0;border:none;cursor:pointer;overflow:hidden;background:#1a140a url('content/home/home_character_frame_bg.png') center/cover no-repeat}
+.home-slot img{width:100%;height:100%;object-fit:cover;object-position:center 22%;transform:scale(1.18);display:block}
+.home-slot .slot-fb{display:grid;place-items:center;width:100%;height:100%;font-size:28px}
+.home-orbs-layer{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);z-index:3;pointer-events:none}
+.home-orb-cell{position:relative;width:100%;height:100%}
+.home-orb-cell .el-orb{position:absolute;right:5%;bottom:4.6%;width:27.5%;aspect-ratio:1/1;border-radius:50%;box-shadow:inset 0 2px 4px #ffffffcc,0 1px 3px #000e;border:1px solid #0008}
+.el-orb.el-fire{background:radial-gradient(circle at 35% 30%,#ffb38a,#e83a1d 55%,#7a0c04)}
+.el-orb.el-water{background:radial-gradient(circle at 35% 30%,#b3f0ff,#1f88e8 55%,#073075)}
+.el-orb.el-earth{background:radial-gradient(circle at 35% 30%,#c8ff99,#26b832 55%,#0a5414)}
+.el-orb.el-thunder{background:radial-gradient(circle at 35% 30%,#fff9b0,#f0b800 55%,#7d5200)}
+.el-orb.el-light{background:radial-gradient(circle at 35% 30%,#ffffff,#dce6f2 55%,#7e8da1)}
+.el-orb.el-dark{background:radial-gradient(circle at 35% 30%,#e6b0ff,#8426d9 55%,#32085c)}
+.home-char-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:2;pointer-events:none}
+.home-leader-tag{position:absolute;top:3%;left:2%;z-index:4;font:900 clamp(11px,3.6vw,17px)/1 Georgia,serif;letter-spacing:.5px;color:#ffe78a;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 4px #000;pointer-events:none}
+
+/* AUTHENTIC GOLDEN-SEPIA LOWER HOME STAGE (Gears Parchment + Pill Bars + Gate Carousel) */
+.home-lower{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;padding:6px 6px 8px;background:radial-gradient(ellipse at 50% 35%,#6e5a2b 0%,#3c3015 48%,#181207 100%);overflow:hidden}
+.home-lower::before{content:"";position:absolute;inset:0;background:url('content/home/home_character_frame_bg.png') center 18%/105% auto no-repeat;opacity:.22;filter:sepia(1) saturate(2.4) brightness(1.4);pointer-events:none}
+.home-lower>*{position:relative;z-index:1}
+
+.home-pill-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.home-pill-bar{display:flex;align-items:center;gap:3px;padding:3px 6px;border-radius:14px;border:2px solid #c9a653;background:linear-gradient(180deg,#5e4b23,#261c0b 65%,#140f06);box-shadow:0 3px 6px #000a,inset 0 1px 0 #fff4c266}
+.pill-ico{position:relative;width:clamp(36px,10.5vw,46px);height:clamp(30px,8.5vw,38px);padding:0;border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffe9a8}
+.pill-ico img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 1px 2px #000)}
+.pill-ico .pill-glyph{font-size:clamp(14px,4vw,18px);line-height:1;filter:drop-shadow(0 1px 2px #000)}
+.pill-ico small{font:900 clamp(7px,1.9vw,8.5px)/1 Arial,sans-serif;color:#ffe694;text-shadow:0 1px 2px #000;margin-top:1px}
+.pill-bang{position:absolute;top:-4px;right:-3px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff786b,#d91e18);border:1.5px solid #fff;color:#fff;font:900 11px/13px Arial,sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 3px #000}
+
+.home-event-banner{align-self:flex-end;margin-top:4px;padding:5px 10px;width:min(56%,230px);border:1.5px solid #f0cb6e;border-radius:5px;background:linear-gradient(115deg,#38250b 0%,#8a5315 55%,#d48b28 100%);text-align:left;cursor:pointer;box-shadow:0 2px 6px #000a}
+.eb-tag{font:900 9px/1 Arial,sans-serif;color:#ffe89e;letter-spacing:.7px;text-shadow:0 1px 2px #000}
+.eb-title{font:800 10.5px/1.2 Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+
+/* Horizontal Swipeable Gate Carousel */
+.home-carousel{position:relative;flex:1;min-height:110px;display:flex;flex-direction:column;justify-content:center;align-items:center;margin-top:2px;touch-action:pan-y}
+.gate-stage{position:relative;width:100%;height:100%;min-height:110px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.gate-item{position:absolute;top:50%;padding:0;border:none;background:transparent;cursor:pointer;transition:transform .22s ease,opacity .22s ease}
+.gate-item img{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 10px #000c)}
+.gate-item.center{width:clamp(195px,58vw,275px);transform:translate(-50%,-50%) scale(1);left:50%;z-index:3;opacity:1}
+.gate-item.left{width:clamp(145px,44vw,205px);left:0%;transform:translate(-52%,-50%) scale(.84);z-index:2;opacity:.88}
+.gate-item.right{width:clamp(145px,44vw,205px);left:100%;transform:translate(-48%,-50%) scale(.84);z-index:2;opacity:.88}
+.gate-arrow{position:absolute;top:46%;transform:translateY(-50%);z-index:4;width:28px;height:44px;padding:0;border:none;background:transparent;cursor:pointer;opacity:.85}
+.gate-arrow img{width:100%;height:100%;object-fit:contain}
+.gate-arrow.left{left:2px}
+.gate-arrow.right{right:2px}
+.gate-dots{display:flex;gap:7px;justify-content:center;align-items:center;padding-top:2px;z-index:4}
+.gate-dot{width:8px;height:8px;border-radius:50%;border:1px solid #000;background:#6b6456;padding:0;cursor:pointer}
+.gate-dot.active{background:radial-gradient(circle,#fff,#ffe89e);box-shadow:0 0 6px #fff,0 0 10px #ffe082;transform:scale(1.18)}
 
 /* Authentic Unit Box (Original BF Stone/Parchment Texture + 5-Col Portrait Grid) */
 #screen-unit{background:linear-gradient(180deg,#241d14dd,#14100be6),url('content/party_edit/unit_table.png') center/cover fixed}
@@ -134,18 +181,19 @@ input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;backgrou
 .b-hp div{background:linear-gradient(90deg,#2ab859,#78f29e)}
 .b-bb div{background:linear-gradient(90deg,#d4981e,#ffe36e)}
 
-/* Authentic Brave Frontier Bottom Navigation Sprites */
-.bf-nav{display:grid;grid-template-columns:repeat(6,1fr);background:linear-gradient(180deg,#23394f,#0d1726);border-top:3px solid var(--gold-dim);flex-shrink:0}
-.nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 2px 4px;border:none;border-right:1px solid #26394d;background:transparent;color:#d0e0f0;font-size:9px;font-weight:800;cursor:pointer;min-height:54px;text-shadow:0 1px 2px #000}
-.nav-btn:last-child{border-right:none}
-.nav-btn.active{background:linear-gradient(180deg,#634d1d,#2b200a);color:#fff4c2;box-shadow:inset 0 2px 0 var(--gold)}
-.bf-nav-art{display:block;width:36px;height:36px;background-image:url('content/footer/footer_btn2.png');background-repeat:no-repeat;background-size:172px 344px}
-.nav-home{background-position:-38px -37px}
-.nav-unit{background-position:-113px 0}
-.nav-squad{background-position:-113px -37px}
-.nav-quest{background-position:-38px -73px}
-.nav-summon{background-position:-75px -183px}
-.nav-menu{background-image:url('content/home/home_new_btn_menu1.png');background-size:contain;background-position:center}
+/* Authentic Brave Frontier Bottom Ticker + Gold-Framed Footer Tabs */
+.bf-ticker{background:#040608;border-top:2px solid #594b30;border-bottom:1px solid #2b2314;padding:3px 10px;font:700 12px/1.2 Arial,sans-serif;color:#f5f5f5;letter-spacing:.2px;flex-shrink:0}
+.bf-nav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:3px 3px 4px;background:linear-gradient(180deg,#2c2414,#0b0905);border-top:2px solid #967a3e;flex-shrink:0}
+.nav-btn{position:relative;display:grid;place-items:center;padding:2px;border:2px solid #b5944a;border-radius:10px 10px 5px 5px;background:linear-gradient(180deg,#f0dfa6 0%,#9e7b31 28%,#241b0c 100%);cursor:pointer;aspect-ratio:1/1;overflow:hidden;box-shadow:inset 0 1px 0 #fff7d6}
+.nav-btn.active{border-color:#ffe791;background:linear-gradient(180deg,#fff3c4 0%,#d4a438 35%,#4a340a 100%);box-shadow:0 0 8px #ffe082aa,inset 0 1px 0 #fff}
+.nav-btn:not(.active) .bf-nav-art{filter:brightness(.86) saturate(.9)}
+.bf-nav-art{display:block;width:100%;height:100%;border-radius:7px;background-image:url('content/footer/footer_btn2.png');background-repeat:no-repeat;background-size:483.02% 984.62%}
+.nav-home{background-position:81.03% 34.78%}
+.nav-unit{background-position:83.00% .22%}
+.nav-squad{background-position:81.53% 11.74%}
+.nav-quest{background-position:27.83% 23.26%}
+.nav-summon{background-position:53.20% 57.83%}
+.nav-menu{background-position:27.34% 46.30%}
 
 /* Dialogs */
 dialog{border:2px solid var(--gold-dim);border-radius:12px;background:#162231;color:#fff;padding:12px;width:min(460px,calc(100vw - 20px));max-height:86dvh;overflow:auto}

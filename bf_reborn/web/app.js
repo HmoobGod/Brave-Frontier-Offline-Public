@@ -64,11 +64,32 @@
     if (msg) toast(msg);
   }
 
+  const HOME_GATES = [
+    { id: 'vortex', label: 'Vortex Gate', img: 'content/home/home_win_gate.png', nav: 'quest' },
+    { id: 'quest', label: 'Quest', img: 'content/home/home_win_quest.png', nav: 'quest' },
+    { id: 'arena', label: 'Arena', img: 'content/home/home_win_arena.png', nav: 'quest' },
+    { id: 'raid', label: 'Raid Battle', img: 'content/home/home_win_raid_open.png', nav: 'quest' },
+    { id: 'randall', label: 'Imperial Capital Randall', img: 'content/home/home_win_randall.png', nav: 'summon' },
+    { id: 'akras', label: 'Akras Summoners Hall', img: 'content/home/home_win_akras_smn_hall.png', nav: 'squad' },
+  ];
+  const TICKER_TEXT = {
+    home: 'Select a Menu.',
+    unit: 'Unit Box — Tap any unit to fuse or enhance.',
+    squad: 'Manage Squad — Tap a slot then choose a hero.',
+    quest: 'Select a Quest or Vortex Dungeon.',
+    summon: 'Rare Summon Gate — Summon 6★ & 7★ Heroes.',
+    menu: 'Settings & Offline Save Status.',
+    battle: 'Battle in progress — Auto Battle active.',
+  };
+  let gateIndex = 0;
+
   function setScreen(name) {
     if (battle && name !== 'battle') return; // stay in battle until finished or retreated
     activeScreen = name;
     for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === 'screen-' + name);
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('active', b.dataset.nav === name);
+    const tk = $('bf-ticker');
+    if (tk) tk.textContent = TICKER_TEXT[name] || 'Select a Menu.';
     renderScreen();
   }
 
@@ -86,17 +107,73 @@
     $('hud-karma').textContent = num(state.karma);
   }
 
+  function renderGateCarousel() {
+    const stage = $('gate-stage');
+    const dots = $('gate-dots');
+    if (!stage || !dots) return;
+    const n = HOME_GATES.length;
+    const prevIdx = (gateIndex - 1 + n) % n;
+    const nextIdx = (gateIndex + 1) % n;
+    stage.replaceChildren();
+    for (const [idx, pos] of [[prevIdx, 'left'], [gateIndex, 'center'], [nextIdx, 'right']]) {
+      const g = HOME_GATES[idx];
+      const btn = el('button', 'gate-item ' + pos);
+      btn.type = 'button';
+      btn.setAttribute('aria-label', g.label);
+      const img = document.createElement('img');
+      img.src = g.img;
+      img.alt = g.label;
+      btn.append(img);
+      btn.onclick = () => {
+        if (pos === 'center') setScreen(g.nav);
+        else { gateIndex = idx; renderGateCarousel(); }
+      };
+      stage.append(btn);
+    }
+    dots.replaceChildren();
+    HOME_GATES.forEach((g, idx) => {
+      const d = el('button', 'gate-dot' + (idx === gateIndex ? ' active' : ''));
+      d.type = 'button';
+      d.setAttribute('aria-label', g.label);
+      d.onclick = () => { gateIndex = idx; renderGateCarousel(); };
+      dots.append(d);
+    });
+  }
+
   function renderHome() {
     const leaderId = state.squad[0];
     const leader = state.units.find(u => u.id === leaderId);
     const lDef = leader ? C.getUnit(leader.unitId) : null;
-    $('home-ls-text').textContent = lDef ? (lDef.name + ': ' + lDef.ls) : 'Assign a squad leader';
+    $('home-ls-text').textContent = lDef ? (lDef.name + ' · ' + lDef.ls) : 'Six Heroes 7★ Rate Up';
     const stage = $('home-squad-stage');
+    const orbs = $('home-orbs-layer');
     stage.replaceChildren();
-    for (const id of state.squad) {
+    if (orbs) orbs.replaceChildren();
+    // Classic Brave Frontier 5-unit vertical showcase matching character_frame.png
+    for (let i = 0; i < 5; i++) {
+      const id = state.squad[i];
       const u = state.units.find(x => x.id === id);
-      if (u) stage.append(makeUnitCard(u, 1, () => openUnitDetail(u.id)));
+      const slot = el('button', 'home-slot u-card');
+      slot.type = 'button';
+      const orbCell = el('div', 'home-orb-cell');
+      if (u) {
+        const def = C.getUnit(u.unitId);
+        const em = C.ELEMENTS[def.element] || C.ELEMENTS.fire;
+        slot.setAttribute('aria-label', def.name);
+        const img = document.createElement('img');
+        img.src = C.portraitPath(u.unitId);
+        img.alt = def.name;
+        img.onerror = () => { img.remove(); slot.append(el('span', 'slot-fb', em.glyph)); };
+        slot.append(img);
+        orbCell.append(el('span', 'el-orb el-' + def.element));
+        slot.onclick = () => openUnitDetail(u.id);
+      } else {
+        slot.onclick = () => setScreen('squad');
+      }
+      stage.append(slot);
+      if (orbs) orbs.append(orbCell);
     }
+    renderGateCarousel();
   }
 
   function renderUnitBox() {
@@ -589,6 +666,19 @@
     const cls = ev.target.closest('[data-close]');
     if (cls) $(cls.dataset.close).close();
   });
+  $('gate-prev').onclick = () => { gateIndex = (gateIndex - 1 + HOME_GATES.length) % HOME_GATES.length; renderGateCarousel(); };
+  $('gate-next').onclick = () => { gateIndex = (gateIndex + 1) % HOME_GATES.length; renderGateCarousel(); };
+  let swipeX = null;
+  $('home-carousel').addEventListener('touchstart', e => { swipeX = e.touches[0].clientX; }, { passive: true });
+  $('home-carousel').addEventListener('touchend', e => {
+    if (swipeX === null) return;
+    const dx = e.changedTouches[0].clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 36) {
+      gateIndex = (gateIndex + (dx < 0 ? 1 : -1) + HOME_GATES.length) % HOME_GATES.length;
+      renderGateCarousel();
+    }
+  }, { passive: true });
   $('box-search').addEventListener('input', () => { boxPage = 0; renderUnitBox(); });
   $('box-sort').addEventListener('change', () => { boxPage = 0; renderUnitBox(); });
   $('box-prev').onclick = () => { boxPage--; renderUnitBox(); };

@@ -8,33 +8,80 @@
 </head>
 <body>
 <div id="app" class="bf-shell">
-  <!-- Authentic Brave Frontier Original Header (header_ui3.png) -->
+  <!-- Authentic Brave Frontier Original Header (header_ui3.png cropped to 644x172) -->
   <header class="bf-hud">
-    <span class="hud-lv-val">Lv <b id="hud-lv">15</b></span>
+    <div class="hud-exp-bar"><div id="hud-exp-fill" class="bar-fill exp"></div></div>
+    <div class="hud-en-bar"><div class="bar-fill en" style="width:100%"></div></div>
+    <div class="hud-chrome" aria-hidden="true"></div>
     <span class="hud-name-val" id="hud-name">Summoner</span>
-    <div class="hud-exp-bar"><div id="hud-exp-fill" class="bar-fill exp"></div><span id="hud-exp-text">0 / 3750</span></div>
-    <div class="hud-en-bar"><div class="bar-fill en" style="width:100%"></div><span id="hud-energy" class="en-inf">∞</span></div>
+    <span class="hud-lv-val"><b id="hud-lv">15</b></span>
+    <span class="hud-exp-txt" id="hud-exp-text">0 / 3750</span>
+    <span class="hud-en-txt"><b id="hud-energy" class="en-inf">∞</b></span>
+    <span class="hud-refill-txt">INFINITE</span>
+    <span class="hud-rank-val">Tactician</span>
     <span class="hud-gem-val"><b id="hud-gems">150</b></span>
     <span class="hud-zel-val"><b id="hud-zel">250,000</b></span>
     <span class="hud-karma-val"><b id="hud-karma">50,000</b></span>
+    <span class="hud-arena-orbs" aria-hidden="true"><i></i><i></i><i></i></span>
   </header>
 
   <div id="toast" class="bf-toast" role="status" aria-live="polite"></div>
 
   <!-- Main Screen Viewport -->
   <main id="stage" class="bf-stage">
-    <!-- HOME -->
+    <!-- AUTHENTIC BRAVE FRONTIER HOME SCREEN (NO SCROLL) -->
     <section id="screen-home" class="screen active">
-      <div class="home-banner">
-        <div class="home-ls"><small>LEADER SKILL</small><strong id="home-ls-text">—</strong></div>
-        <div id="home-squad-stage" class="home-squad-stage"></div>
-        <div class="home-portals">
-          <button type="button" class="portal-btn" data-nav="quest"><img src="content/home/home_win_quest.png" alt="Quests"><span>QUESTS &amp; VORTEX</span></button>
-          <button type="button" class="portal-btn" data-nav="summon"><img src="content/home/home_win_gate.png" alt="Summon Gate"><span>SUMMON GATE</span></button>
+      <!-- 5-Unit Vertical Portrait Showcase with real character_frame.png -->
+      <div class="home-showcase">
+        <div id="home-squad-stage" class="home-squad-strip"></div>
+        <img class="home-char-frame" src="content/home/character_frame.png" alt="">
+        <div id="home-orbs-layer" class="home-orbs-layer" aria-hidden="true"></div>
+        <span class="home-leader-tag">LEADER</span>
+      </div>
+
+      <!-- Authentic Golden-Sepia Gear Parchment Lower Stage -->
+      <div class="home-lower">
+        <div class="home-pill-row">
+          <div class="home-pill-bar">
+            <button type="button" class="pill-ico" data-nav="menu" aria-label="Menu">
+              <img src="content/home/home_new_btn_menu1.png" alt="Menu">
+            </button>
+            <button type="button" class="pill-ico" data-nav="unit" aria-label="Unit Box">
+              <span class="pill-glyph">⚔</span><small>UNITS</small>
+            </button>
+            <button type="button" class="pill-ico" data-nav="squad" aria-label="Squad">
+              <span class="pill-glyph">🛡</span><small>SQUAD</small>
+            </button>
+          </div>
+          <div class="home-pill-bar">
+            <button type="button" class="pill-ico" data-nav="summon" aria-label="Exchange">
+              <img src="content/home/home_new_btn_exchange1.png" alt="Exchange">
+            </button>
+            <button type="button" class="pill-ico" data-nav="quest" aria-label="Missions">
+              <img src="content/home/home_new_btn_mission1.png" alt="Mission">
+            </button>
+            <button type="button" class="pill-ico has-badge" data-nav="summon" aria-label="Summon Gate">
+              <span class="pill-glyph">✦</span><small>GATE</small><i class="pill-bang">!</i>
+            </button>
+          </div>
         </div>
-        <div class="home-tools">
-          <button type="button" class="tool-img-btn" data-nav="unit"><img src="content/unit_top/unit_top_box_btn1.png" alt="Unit Box"><span>UNIT BOX</span></button>
-          <button type="button" class="tool-img-btn" data-nav="squad"><img src="content/unit_top/unit_top_edit_btn1.png" alt="Squad Edit"><span>SQUAD</span></button>
+
+        <!-- Compact Event / Leader Banner (matches BF right-aligned promo card) -->
+        <button type="button" class="home-event-banner" data-nav="summon">
+          <div class="eb-tag">RARE SUMMON</div>
+          <div class="eb-title" id="home-ls-text">Six Heroes 7★ Rate Up</div>
+        </button>
+
+        <!-- Horizontal Swipeable Gate Carousel (Vortex Gate, Quest, Arena, Raid, Randall, Akras) -->
+        <div id="home-carousel" class="home-carousel">
+          <button type="button" id="gate-prev" class="gate-arrow left" aria-label="Previous Gate">
+            <img src="content/mission_select/arrow_left.png" alt="‹">
+          </button>
+          <div id="gate-stage" class="gate-stage"></div>
+          <button type="button" id="gate-next" class="gate-arrow right" aria-label="Next Gate">
+            <img src="content/mission_select/arrow_right.png" alt="›">
+          </button>
+          <div id="gate-dots" class="gate-dots"></div>
         </div>
       </div>
     </section>
@@ -126,14 +173,15 @@
     </section>
   </main>
 
-  <!-- Authentic Brave Frontier Bottom Navigation (footer_btn2.png + home_new_btn_menu1.png) -->
+  <!-- Authentic Brave Frontier Bottom Ticker + 6 Gold-Framed Footer Buttons -->
+  <div class="bf-ticker" id="bf-ticker">Select a Menu.</div>
   <nav class="bf-nav" aria-label="Main navigation">
-    <button type="button" class="nav-btn active" data-nav="home"><i class="bf-nav-art nav-home"></i><span>Home</span></button>
-    <button type="button" class="nav-btn" data-nav="unit"><i class="bf-nav-art nav-unit"></i><span>Unit</span></button>
-    <button type="button" class="nav-btn" data-nav="squad"><i class="bf-nav-art nav-squad"></i><span>Squad</span></button>
-    <button type="button" class="nav-btn" data-nav="quest"><i class="bf-nav-art nav-quest"></i><span>Quest</span></button>
-    <button type="button" class="nav-btn" data-nav="summon"><i class="bf-nav-art nav-summon"></i><span>Summon</span></button>
-    <button type="button" class="nav-btn" data-nav="menu"><i class="bf-nav-art nav-menu"></i><span>Menu</span></button>
+    <button type="button" class="nav-btn active" data-nav="home" aria-label="Home"><i class="bf-nav-art nav-home"></i></button>
+    <button type="button" class="nav-btn" data-nav="unit" aria-label="Unit"><i class="bf-nav-art nav-unit"></i></button>
+    <button type="button" class="nav-btn" data-nav="squad" aria-label="Squad"><i class="bf-nav-art nav-squad"></i></button>
+    <button type="button" class="nav-btn" data-nav="quest" aria-label="Quest"><i class="bf-nav-art nav-quest"></i></button>
+    <button type="button" class="nav-btn" data-nav="summon" aria-label="Summon"><i class="bf-nav-art nav-summon"></i></button>
+    <button type="button" class="nav-btn" data-nav="menu" aria-label="Menu"><i class="bf-nav-art nav-menu"></i></button>
   </nav>
 </div>
 
