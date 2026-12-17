@@ -10,7 +10,7 @@ WEB_DIR="$ROOT_DIR/web"
 
 PRIVATE_ART_APK=""
 OUT_DIR="${BF_REBORN_OUT:-/tmp/bf-reborn-build}"
-APK_NAME="BF_Reborn_M1_signed.apk"
+APK_NAME="BF_Reborn_M4_signed.apk"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -29,8 +29,18 @@ WORK_DIR="$OUT_DIR/work"
 ASSETS_DIR="$WORK_DIR/assets/reborn"
 CLASSES_DIR="$WORK_DIR/classes"
 DEX_DIR="$WORK_DIR/dex"
-KEYSTORE="${BF_REBORN_KEYSTORE:-$OUT_DIR/bf-reborn-dev.jks}"
 APK_OUT="$OUT_DIR/$APK_NAME"
+
+# Security gate only: no fallback key generation and no placeholder delivery.
+set +x
+umask 077
+[[ "$APK_NAME" == "$(basename "$APK_NAME")" && ! -e "$APK_OUT" ]] || { echo 'Invalid or existing APK output' >&2; exit 1; }
+[[ -n "$PRIVATE_ART_APK" && -f "$PRIVATE_ART_APK" ]] || { echo 'Required private input unavailable; stopping before build' >&2; exit 1; }
+SIGN_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$SIGN_DIR"' EXIT
+export BF_REBORN_STORE_PASS="${BF_REBORN_STORE_PASS:-android}"
+export BF_REBORN_KEY_PASS="${BF_REBORN_KEY_PASS:-android}"
+bash "$SCRIPT_DIR/check_update_signer.sh" "$SIGN_DIR"
 
 rm -rf "$WORK_DIR"
 mkdir -p "$ASSETS_DIR" "$CLASSES_DIR" "$DEX_DIR" "$OUT_DIR"
@@ -109,42 +119,30 @@ PY
 
 "$BT/zipalign" -f -p 4 "$WORK_DIR/unsigned.apk" "$WORK_DIR/aligned.apk"
 
-if [[ -n "${BF_REBORN_KEYSTORE_B64:-}" && -f "${BF_REBORN_KEYSTORE_B64}" ]]; then
-  base64 -d "$BF_REBORN_KEYSTORE_B64" > "$WORK_DIR/sign.keystore"
-  "$BT/apksigner" sign \
-    --ks "$WORK_DIR/sign.keystore" \
-    --ks-pass pass:android \
-    --key-pass pass:android \
-    --ks-key-alias androiddebugkey \
-    --out "$APK_OUT" \
-    "$WORK_DIR/aligned.apk"
-  rm -f "$WORK_DIR/sign.keystore"
-else
-  if [[ ! -f "$KEYSTORE" ]]; then
-    keytool -genkeypair -noprompt \
-      -keystore "$KEYSTORE" -storetype PKCS12 \
-      -storepass bf-reborn-dev -keypass bf-reborn-dev \
-      -alias bf-reborn-dev -keyalg RSA -keysize 2048 -validity 3650 \
-      -dname "CN=Brave Frontier Reborn, OU=Offline, O=BFReborn, C=US" >/dev/null 2>&1
-  fi
-  "$BT/apksigner" sign \
-    --ks "$KEYSTORE" \
-    --ks-pass pass:bf-reborn-dev \
-    --key-pass pass:bf-reborn-dev \
-    --ks-key-alias bf-reborn-dev \
-    --out "$APK_OUT" \
-    "$WORK_DIR/aligned.apk"
-fi
+# Stage privately and verify before publishing.
+CANDIDATE="$WORK_DIR/candidate.apk"
+"$BT/apksigner" sign \
+  --ks "$SIGN_DIR/sign.keystore" \
+  --ks-pass env:BF_REBORN_STORE_PASS \
+  --key-pass env:BF_REBORN_KEY_PASS \
+  --ks-key-alias androiddebugkey \
+  --out "$CANDIDATE" \
+  "$WORK_DIR/aligned.apk"
+rm -f "$SIGN_DIR/sign.keystore"
+unset BF_REBORN_STORE_PASS BF_REBORN_KEY_PASS
 
 # 5. Verify alignment, signature, package, and zero permissions
-"$BT/zipalign" -c -p 4 "$APK_OUT"
-"$BT/apksigner" verify --verbose --print-certs "$APK_OUT" | grep -E "Verifies|Signer #1 certificate SHA-256"
-BADGING="$("$BT/aapt2" dump badging "$APK_OUT")"
+"$BT/zipalign" -c -p 4 "$CANDIDATE"
+"$BT/apksigner" verify --verbose --print-certs "$CANDIDATE" > "$WORK_DIR/signature.txt"
+[[ "$(grep -E '^Signer #[0-9]+ certificate SHA-256 digest:' "$WORK_DIR/signature.txt")" == 'Signer #1 certificate SHA-256 digest: a0920f3c9065cb5260e60b7c7f57f1d0a38b2cad05c6c69b73f33a593d25e660' ]] || { echo 'Unexpected APK signer' >&2; exit 1; }
+BADGING="$("$BT/aapt2" dump badging "$CANDIDATE")"
 echo "$BADGING" | grep -F "package: name='org.bravefrontier.reborn'"
-if echo "$BADGING" | grep -q "uses-permission:"; then
+if echo "$BADGING" | grep -q "uses-permission"; then
   echo "ERROR: Unexpected permissions found!" >&2
   exit 1
 fi
 echo "Permissions: 0 (100% offline, no INTERNET)"
+echo "$BADGING" | grep -F "versionCode='8'"
+ln "$CANDIDATE" "$APK_OUT"
 sha256sum "$APK_OUT"
 ls -lh "$APK_OUT"
