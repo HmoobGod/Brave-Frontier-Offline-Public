@@ -95,7 +95,9 @@ public class MainActivity extends Activity {
     private static final int PICK_BACKGROUND = 1001;
     private static final int PICK_SAVE_FILE = 1002;
     private static final int CREATE_SAVE_FILE = 1003;
+    private static final int PICK_ASSET_PACK = 1004;
     private static final int MAX_SAVE_BYTES = 1024 * 1024;
+    private OriginalAssetPack originalAssets;
     // v225: route-only Android Back handling. Do not mutate P, S, or v7 saves.
     private boolean backNavigationPending = false;
     private int backDispatchToken = 0;
@@ -277,6 +279,23 @@ public class MainActivity extends Activity {
                 }
             });
         }
+        @JavascriptInterface public String getOriginalAssetsStatus() {
+            try {
+                int count = originalAssets != null ? originalAssets.indexedCount() : 0;
+                return new JSONObject().put("imported", count > 0).put("count", count).toString();
+            } catch (Exception e) {
+                return "{\"imported\":false,\"count\":0}";
+            }
+        }
+        @JavascriptInterface public void importOriginalAssets() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try { startActivityForResult(intent, PICK_ASSET_PACK); }
+                catch (ActivityNotFoundException ex) { toGame("error", "No Android file picker is available."); }
+            });
+        }
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -308,10 +327,26 @@ public class MainActivity extends Activity {
         if (isIsolatedTraceApp()) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
+        originalAssets = new OriginalAssetPack(this);
         game = new WebView(this);
         game.setBackgroundColor(Color.rgb(14, 21, 33));
         game.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         game.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView view, android.webkit.WebResourceRequest request) {
+                if (originalAssets != null && request != null && request.getUrl() != null) {
+                    String u = request.getUrl().toString();
+                    final String prefix = "file:///android_asset/";
+                    if (u.startsWith(prefix)) {
+                        String rel = u.substring(prefix.length());
+                        int q = rel.indexOf('?');
+                        if (q >= 0) rel = rel.substring(0, q);
+                        android.webkit.WebResourceResponse hit = originalAssets.interceptMissing(getAssets(), rel);
+                        if (hit != null) return hit;
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
             // v234: only the first start for an explicit native main-page
             // load can clear a prior failure. A duplicate start cannot.
             @Override public void onPageStarted(WebView view, String url,
@@ -1540,6 +1575,35 @@ public class MainActivity extends Activity {
                     toGame("exportResult", "true", "You can import the .json in a browser or another APK.");
                 } catch (Exception ex) { toGame("exportResult", "false", ex.getMessage()); }
             } else toGame("exportResult", "false", "File picker cancelled.");
+            return;
+        }
+        if (requestCode == PICK_ASSET_PACK) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && originalAssets != null) {
+                final Uri uri = data.getData();
+                new Thread(() -> {
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        if (in == null) throw new IOException("Selected archive is not readable.");
+                        int count = originalAssets.importFromStream(in);
+                        runOnUiThread(() -> {
+                            if (game != null && !isFinishing() && !isDestroyed()) {
+                                game.evaluateJavascript(
+                                        "window.BFGlobalQoLInventoryV10600&&window.BFGlobalQoLInventoryV10600.onAssetsImported(true," + count + ");",
+                                        null);
+                                game.reload();
+                            }
+                        });
+                    } catch (final Exception ex) {
+                        runOnUiThread(() -> {
+                            if (game != null && !isFinishing() && !isDestroyed()) {
+                                String msg = ex.getMessage() != null ? ex.getMessage() : "Import failed";
+                                game.evaluateJavascript(
+                                        "window.BFGlobalQoLInventoryV10600&&window.BFGlobalQoLInventoryV10600.onAssetsImported(false," + JSONObject.quote(msg) + ");",
+                                        null);
+                            }
+                        });
+                    }
+                }, "bf-asset-import").start();
+            }
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);

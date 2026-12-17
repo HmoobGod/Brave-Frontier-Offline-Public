@@ -153,7 +153,30 @@
  barStatus.className = 'bf10600-status';
  barStatus.setAttribute('role', 'status');
 
- bar.append(restackBtn, stackBtn, compactBtn, barStatus);
+ bar.append(restackBtn, stackBtn, compactBtn);
+
+ if (window.BFAndroid && typeof window.BFAndroid.importOriginalAssets === 'function') {
+  const importAssetsBtn = document.createElement('button');
+  importAssetsBtn.id = 'bf10600-import-assets';
+  importAssetsBtn.type = 'button';
+  const refreshAssetLabel = () => {
+   try {
+    const st = JSON.parse(window.BFAndroid.getOriginalAssetsStatus() || '{}');
+    importAssetsBtn.textContent = st.imported ? ('ORIGINAL ART: ' + Number(st.count).toLocaleString() + ' FILES') : 'IMPORT ORIGINAL ASSETS (CV104/ZIP)';
+    importAssetsBtn.setAttribute('aria-pressed', String(!!st.imported));
+   } catch (_) {
+    importAssetsBtn.textContent = 'IMPORT ORIGINAL ASSETS (CV104/ZIP)';
+   }
+  };
+  refreshAssetLabel();
+  importAssetsBtn.addEventListener('click', () => {
+   barStatus.textContent = 'Select CV104_full_signed.apk or original BF asset ZIP…';
+   window.BFAndroid.importOriginalAssets();
+  });
+  bar.append(importAssetsBtn);
+ }
+
+ bar.append(barStatus);
  results.before(bar);
 
  // 3. Fusion & Auto-Enhance Panel right below #bf-box-detail
@@ -444,8 +467,11 @@
  renderFusionPanel();
 
  window.BFGlobalQoLInventoryV10600 = Object.freeze({
-  version: '106.00',
+  version: '106.01',
   refresh: () => { applyStackingToDom(); renderFusionPanel(); },
+  onAssetsImported: (ok, detail) => {
+   barStatus.textContent = ok ? ('Imported ' + Number(detail).toLocaleString() + ' original game assets — reloading…') : ('Asset import failed: ' + detail);
+  },
   eligibleDuplicates,
   previewAutoEnhance,
   isUntouched,
