@@ -1200,6 +1200,14 @@ public class MainActivity extends Activity {
                 } catch (IOException advancedError) {
                     android.util.Log.w("BraveFrontier", "Optional advanced Auto Battle unavailable", advancedError);
                 }
+                // v106 QoL: Infinity energy HUD, untouched duplicate stacking, Restack,
+                // 5-column compact grid, unlimited-material duplicate fusion & Auto Enhance.
+                try {
+                    String inventoryQol = readPackagedText("bf10600_qol_inventory_fusion.js");
+                    view.evaluateJavascript(inventoryQol, null);
+                } catch (IOException inventoryError) {
+                    android.util.Log.w("BraveFrontier", "Optional inventory QoL unavailable", inventoryError);
+                }
                 // Optional Auto use of the existing experimental SBB prototype.
                 try {
                     String autoSbb = readPackagedText("bf_auto_sbb_demo.js");
