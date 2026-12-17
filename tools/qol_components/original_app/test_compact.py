@@ -7,7 +7,6 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)))
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{srv.server_port}/original_app/'
-shots=Path(os.environ.get('HAVEN_SCREENSHOTS','/tmp/haven-compact'));shots.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
     for width,columns in [(320,5),(393,5),(800,7)]:
@@ -19,14 +18,14 @@ with sync_playwright() as p:
         assert page.locator('.card').count()==11
         assert page.locator('.card[data-protected=true]').count()==4
         assert page.locator('.card[data-protected=true] .quantity').count()==0
-        assert page.locator('.card .portrait-art').count()==11
-        assert page.evaluate("""async()=>{const i=new Image();i.src='art/haven-portraits-v1.webp';await i.decode();return i.naturalWidth===750&&i.naturalHeight===750}""")
-        assert page.locator('.card[data-form="6"] .portrait-art').first.evaluate("e=>getComputedStyle(e).backgroundPosition")=='100% 100%'
+        assert page.locator('.card .portrait .sigil').count()==11
+        assert page.locator('.card[data-form="6"] .sigil').first.inner_text()=='ϟ'
+        assert page.locator('.card .portrait-art, .card img').count()==0
+        assert page.evaluate("!performance.getEntriesByType('resource').some(e=>e.name.includes('haven-portraits'))")
         assert page.locator('.card').first.bounding_box()['width']>=44
         assert page.locator('.card .typing').evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth)")
         assert page.locator('.card .card-info small').evaluate_all("els=>els.every(e=>e.scrollWidth<=e.clientWidth)")
         assert page.locator('.card:has-text("PARTY")').count()==1
-        page.screenshot(path=str(shots/f'collection-{width}.png'),full_page=True)
         initial=page.evaluate("""async()=>{const s=await CollectionStore.open(),x=await s.read();s.close();return JSON.stringify(x)}""")
         page.click('#copies');assert page.locator('.card').count()==30
         assert page.locator('#copies').get_attribute('aria-pressed')=='true'
@@ -62,6 +61,6 @@ with sync_playwright() as p:
         assert page.locator('#search').input_value()=='Ember'
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert not errors,errors
-        ctx.close();print(f'{width}px compact grid, portraits, labels, read-only restack, protected material selection PASS')
+        ctx.close();print(f'{width}px compact grid, original sigils, labels, read-only restack, protected material selection PASS')
     browser.close()
 srv.shutdown()

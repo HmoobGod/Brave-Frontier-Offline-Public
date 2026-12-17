@@ -18,7 +18,8 @@ header{padding:10px max(10px,calc((100vw - 1100px)/2))}
 .collection-tile[data-invested=true]{border-bottom:2px solid #94c4b0}
 .portrait{position:relative;height:auto;aspect-ratio:1;width:100%;display:block;overflow:hidden;background:#253244}
 .portrait::before{display:none}
-.portrait-art{position:absolute;width:100%;height:150%;top:-10%;left:0;background-image:url('art/haven-portraits-v1.webp');background-size:300% 200%;background-repeat:no-repeat}
+.collection-tile .portrait{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 28%,var(--hue),#202832 85%)}
+.collection-tile .portrait .sigil{font-size:clamp(23px,7vw,48px);line-height:1;position:relative;text-shadow:0 1px 8px #0008;color:#f7f7f5}
 .quantity{z-index:1;right:2px;top:2px;max-width:calc(100% - 4px);padding:2px 3px;border-radius:4px;background:#10151dee;font-size:clamp(10px,2.6vw,13px);line-height:1.15;overflow-wrap:anywhere}
 .flag{z-index:1;left:2px;top:2px;max-width:calc(100% - 4px);padding:2px 3px;background:#10151dee;border-radius:4px;color:#ffdc9c;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
 .typing{padding:3px 2px;text-align:center;font-size:clamp(10px,2.6vw,13px);line-height:1.2;white-space:nowrap;border-bottom:0;background:#131b25;color:#d3e6e1}

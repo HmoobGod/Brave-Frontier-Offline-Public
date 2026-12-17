@@ -20,8 +20,7 @@ function tile(c,click,material=false,eligibleCount=null){
  b.dataset.key=c.key;b.dataset.form=c.form.id;b.dataset.protected=String(M.protectedUnit(u));b.dataset.invested=String(M.invested(u));
  b.setAttribute('aria-label',c.form.name+' '+u.type+' '+c.units.length+' copies · Level '+M.level(u)+(flags(u)?' '+flags(u):''));
  b.title=c.form.name+' · '+u.type+' · Lv. '+M.level(u)+(flags(u)?' · '+flags(u):'');
- const p=el('div','portrait'),art=el('span','portrait-art');
- const index=M.FORMS.findIndex(f=>f.id===c.form.id);art.style.backgroundPosition=(index%3)*50+'% '+Math.floor(index/3)*100+'%';art.setAttribute('aria-hidden','true');p.append(art);
+ const p=el('div','portrait');p.style.setProperty('--hue',c.form.color);const sigil=el('span','sigil',c.form.glyph);sigil.setAttribute('aria-hidden','true');p.append(sigil);
  const count=eligibleCount===null?c.units.length:eligibleCount;
  if(count>1)p.append(el('span','quantity','×'+counts(count)));
  if(flags(u)){const marks=[u.assigned?'PARTY':'',u.favorite?'★':'',u.locked?'LOCK':'',u.equipped?'GEAR':'',M.invested(u)&&!M.protectedUnit(u)?'◆':''].filter(Boolean);const flag=el('span','flag',marks.join(' '));flag.title=flags(u);p.append(flag)}
