@@ -150,4 +150,44 @@ const afterSp = E.statsOf(spUnlock.state.units.find(u => u.id === '999002'));
 ok(afterSp.hp > beforeSp.hp && afterSp.spSpent === 20, 'Omni SP +20% All Stats increases HP and records 20 SP');
 ok(E.validateStored(spUnlock.state) === spUnlock.state, 'Full M6 state passes validateStored');
 
+// M6.2: original explicit milestone progression and tagged battle outcomes.
+const legacyMilestoneState = E.seed();
+ok(E.getMilestones(legacyMilestoneState).every(m => !m.claimed), 'legacy saves have no claimed milestones');
+assert.throws(() => E.claimMilestone(legacyMilestoneState, 'pathfinder'), /not claimable/); checks++;
+const eligible = { ...legacyMilestoneState, clears: 25 };
+const claimed = E.claimMilestone(eligible, 'pathfinder').state;
+eq(claimed.gems, eligible.gems + 3);
+eq(claimed.milestoneClaims, ['pathfinder']);
+ok(eligible.milestoneClaims === undefined, 'claim does not mutate previous save');
+assert.throws(() => E.claimMilestone(claimed, 'pathfinder'), /not claimable/); checks++;
+eq(E.importSave(E.exportSave(claimed)), claimed);
+assert.throws(() => E.validateStored({ ...claimed, milestoneClaims: ['pathfinder', 'pathfinder'] }), /milestone/); checks++;
+assert.throws(() => E.validateStored({ ...claimed, milestoneClaims: ['unknown'] }), /milestone/); checks++;
+for (const won of [true, false]) {
+  const outcome = { kind: 'arena', id: 'arena-champion', won };
+  const result = E.applyArenaResult(claimed, outcome.id, won).state;
+  eq(E.validateBattleOutcome(claimed, result, outcome), result);
+  assert.throws(() => E.validateBattleOutcome(claimed, { ...result, gems: result.gems + 1 }, outcome), /replay/); checks++;
+  assert.throws(() => E.validateBattleOutcome(claimed, result, { ...outcome, won: !won }), /replay/); checks++;
+}
+const scoreOutcome = { kind: 'fh', id: 'fh-middle', score: 200000 };
+const scoreState = E.applyFhRun(claimed, scoreOutcome.id, scoreOutcome.score).state;
+eq(E.validateBattleOutcome(claimed, scoreState, scoreOutcome), scoreState);
+assert.throws(() => E.validateBattleOutcome(claimed, scoreState, { ...scoreOutcome, score: 5000001 }), /Invalid score/); checks++;
+assert.throws(() => E.validateBattleOutcome(claimed, scoreState, { kind: 'unknown' }), /Unknown battle outcome/); checks++;
+assert.throws(() => E.validateBattleOutcome(claimed, scoreState), /valid victory/); checks++;
+const altered = JSON.parse(JSON.stringify(scoreState)); altered.units[0].favorite = !altered.units[0].favorite;
+assert.throws(() => E.validateBattleOutcome(claimed, altered, scoreOutcome), /replay/); checks++;
+// All six milestone thresholds and their isolated exact rewards.
+const fullProgress = { ...E.seed(), clears: 100, arena: { wins: 10 }, fh: {bestScore: 250000},
+  town: {levels: {farm: 3, tree: 3, river: 3, mountain: 3}} };
+let progressed = fullProgress;
+for (const m of E.getMilestones(fullProgress)) {
+  const before = progressed;
+  progressed = E.claimMilestone(progressed, m.id).state;
+  eq(progressed.gems, before.gems + m.reward);
+}
+ok(E.getMilestones(progressed).every(m => m.claimed), 'all six claims retained');
+eq(fullProgress.gems, legacyMilestoneState.gems);
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');
+

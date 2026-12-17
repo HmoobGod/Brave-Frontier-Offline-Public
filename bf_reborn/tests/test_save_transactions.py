@@ -160,6 +160,58 @@ try:
             page.reload()
             ready(page)
             assert raw(page)["current"] == candidate
+            # M6.2: tagged battle result journal is durable, replay-safe, and
+            # rejects an otherwise valid candidate that changes protected data.
+            for outcome in (
+                {"kind":"arena","id":"arena-champion","won":True},
+                {"kind":"arena","id":"arena-champion","won":False},
+                {"kind":"fh","id":"fh-middle","score":200000},
+            ):
+                result = page.evaluate("""async tag => {
+                    const base = await BFRebornStore.load();
+                    const next = tag.kind === 'arena'
+                      ? BFRebornEngine.applyArenaResult(base, tag.id, tag.won).state
+                      : BFRebornEngine.applyFhRun(base, tag.id, tag.score).state;
+                    const bad = JSON.parse(JSON.stringify(next));
+                    bad.units[0].favorite = !bad.units[0].favorite;
+                    let rejected = false;
+                    try { await BFRebornStore.settleVictory(base,bad,undefined,tag); } catch (_) { rejected = true; }
+                    if (!rejected) throw new Error('Forged tagged outcome accepted');
+                    window.failPut = 'current';
+                    let aborted = false;
+                    try { await BFRebornStore.settleVictory(base,next,undefined,tag); } catch (_) { aborted = true; }
+                    return {base,next,aborted};
+                }""", outcome)
+                assert result["aborted"]
+                rec = raw(page)
+                assert rec["current"] == result["base"] and rec["pending"]["outcome"] == outcome
+                page.reload(); ready(page)
+                assert raw(page)["current"] == result["next"] and raw(page).get("pending") is None
+                assert page.evaluate("([b,n,t]) => BFRebornStore.settleVictory(b,n,undefined,t)",
+                                     [result["base"],result["next"],outcome]) == result["next"]
+            # Actual menu claim: injected commit abort leaves both reward and
+            # claimed flag unchanged; retry and reload pay exactly once.
+            claim_base = page.evaluate("""async () => {
+                const s = await BFRebornStore.load(); s.clears = 5;
+                return BFRebornStore.save(s);
+            }""")
+            page.reload(); ready(page)
+            page.locator(".nav-btn[data-nav=menu]").click()
+            claim = page.locator("#milestone-list .menu-row").first.locator("button")
+            page.evaluate("window.failPut='current'")
+            claim.click()
+            page.wait_for_function("document.querySelector('#toast').textContent.includes('aborted') || document.querySelector('#toast').textContent.includes('failed')", timeout=10000)
+            assert raw(page)["current"] == claim_base
+            claim.click()
+            page.wait_for_function("document.querySelector('#milestone-list button').textContent === 'Claimed'")
+            after_claim = raw(page)["current"]
+            assert after_claim["gems"] == claim_base["gems"] + 3
+            assert after_claim["milestoneClaims"] == ["pathfinder"]
+            page.reload(); ready(page)
+            page.locator(".nav-btn[data-nav=menu]").click()
+            assert claim.is_disabled() and claim.inner_text() == "Claimed"
+            assert raw(page)["current"] == after_claim
+            print(f"{width}px PASS: tagged win/loss/score commit abort, restart, replay, forged state and milestone UI rollback/retry")
             assert not errors, errors
             assert not remote, remote
             print(f"{width}px PASS: abort after put, false-success prevented, stale save rejected, double click, stage abort/retry, commit abort/restart, exact reward once, reload, offline")

@@ -21,7 +21,7 @@
 
   // Keep the exact base for conflict checks but store only changed/added
   // units in the victory candidate. Old pending {base,next} remains readable.
-  function journalFor(base, next) {
+  function journalFor(base, next, outcome) {
     if (next.units.length < base.units.length) throw conflict();
     const changed = [];
     for (let i = 0; i < base.units.length; i++) {
@@ -30,13 +30,14 @@
     }
     const { units, ...fields } = next;
     const journal = { base, delta: { fields, changed, added: units.slice(base.units.length) } };
+    if (outcome !== undefined) journal.outcome = outcome;
     if (!same(journalNext(journal), next)) throw conflict();
     return journal;
   }
 
   function journalNext(pending) {
     E.validateStored(pending.base);
-    if (pending.next !== undefined) return E.validateVictory(pending.base, pending.next);
+    if (pending.next !== undefined) return E.validateBattleOutcome(pending.base, pending.next, pending.outcome);
     const d = pending.delta;
     if (!d || !d.fields || !Array.isArray(d.changed) || !Array.isArray(d.added)) throw conflict();
     const units = pending.base.units.slice(), seen = new Set();
@@ -47,7 +48,7 @@
       seen.add(i);
       units[i] = u;
     }
-    return E.validateVictory(pending.base, { ...pending.base, ...d.fields, units: units.concat(d.added) });
+    return E.validateBattleOutcome(pending.base, { ...pending.base, ...d.fields, units: units.concat(d.added) }, pending.outcome);
   }
 
   function openDb(name) {
@@ -177,12 +178,13 @@
   // Persist a complete, immutable victory candidate before publishing it.
   // The final transaction replaces current AND removes the journal atomically.
   // A retry after commit is idempotent; a restart after staging resumes it.
-  async function settleVictory(previous, candidate, name = DB_NAME) {
+  async function settleVictory(previous, candidate, name = DB_NAME, outcome) {
     const base = snapshot(previous), next = snapshot(candidate);
-    E.validateVictory(base, next);
+    const tag = outcome === undefined ? undefined : JSON.parse(JSON.stringify(outcome));
+    E.validateBattleOutcome(base, next, tag);
     if (typeof indexedDB === 'undefined') return fallbackSave(next, base);
     checkFallbackMarker();
-    const journal = journalFor(base, next);
+    const journal = journalFor(base, next, tag);
     await transaction(name, (os, current, pending, hasPending, hasCurrent) => {
       if (!hasPending && same(current, next)) return;
       if (!same(current, base)) throw conflict();
@@ -314,3 +316,4 @@
 
   return Object.freeze({ load, save, settleVictory, recoveryCandidate, restoreCorrupt, inspectRecovery, quarantinePending });
 });
+

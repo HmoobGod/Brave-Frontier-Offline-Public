@@ -847,6 +847,26 @@
     if ($('opt-sfx')) $('opt-sfx').textContent = isSfxOn() ? 'ON' : 'OFF';
     $('menu-clears').textContent = num(state.clears);
     $('menu-units').textContent = num(state.units.length);
+    const milestones = $('milestone-list');
+    if (milestones) {
+      milestones.replaceChildren();
+      for (const m of E.getMilestones(state)) {
+        const line = el('div', 'menu-row');
+        const info = el('div', '');
+        const label = { pathfinder: 'Quest clears', wayfarer: 'Quest clears', trailblazer: 'Quest clears',
+          'steady-hand': 'Arena wins', 'high-water': 'Best score', caretaker: 'Combined facility levels' }[m.id];
+        info.append(el('strong', '', m.name), el('div', 'muted', label + ': ' + num(Math.min(m.progress, m.goal)) + '/' + num(m.goal) + ' · ' + m.reward + ' Gems'));
+        const btn = el('button', 'bf-btn sm gold', m.claimed ? 'Claimed' : 'Claim');
+        btn.type = 'button';
+        btn.disabled = m.claimed || m.progress < m.goal;
+        btn.onclick = async () => {
+          if (saving) return;
+          try { await persist(E.claimMilestone(state, m.id).state, 'Milestone claimed: ' + m.name); }
+          catch (err) { toast(err.message); }
+        };
+        line.append(info, btn); milestones.append(line);
+      }
+    }
     if ($('btn-rollback-save')) $('btn-rollback-save').disabled = !rollbackSnapshot;
   }
 
@@ -1535,33 +1555,22 @@
     }
     const q = owner.quest;
     if (owner.mode === 'arena' && owner.opp) {
-      try {
-        const res = E.applyArenaResult(state, owner.opp.id, victory);
-        await persist(res.state);
-        if (battle !== owner) return;
-        $('battle-log').textContent = (victory ? 'ARENA VICTORY! ' : 'ARENA DEFEAT · ')
-          + '+' + num(res.abpGain) + ' ABP'
-          + (res.rankedUp ? (' · RANK UP: ' + res.rank.name + ' (+' + res.gemBonus + ' Gems!)') : '');
-        toast(victory ? ('Arena Win! +' + num(res.abpGain) + ' ABP') : 'Arena Defeat (+25 ABP)');
-      } catch (err) { $('battle-log').textContent = 'Arena save failed: ' + err.message; }
-      battleLater(owner, () => closeBattle(owner, false), 1500);
+      owner.rewardBase = state;
+      owner.reward = E.applyArenaResult(state, owner.opp.id, victory);
+      owner.rewardOutcome = { kind: 'arena', id: owner.opp.id, won: victory };
+      await settleBattle(owner);
       return;
     }
     if (owner.mode === 'fh' && owner.fhStage) {
       if (victory) {
-        try {
-          const res = E.applyFhRun(state, owner.fhStage.id, owner.fhScore);
-          await persist(res.state);
-          if (battle !== owner) return;
-          $('battle-log').textContent = 'FH CLEAR! Score: ' + num(res.score)
-            + ' · +' + num(res.zelGain) + ' Zel · +' + res.gemGain + ' Gem(s)'
-            + (res.hrUp ? (' · HR UP: HR ' + res.fh.hr + '!') : '');
-          toast('Frontier Hunter cleared! Score: ' + num(res.score));
-        } catch (err) { $('battle-log').textContent = 'FH save failed: ' + err.message; }
+        owner.rewardBase = state;
+        owner.reward = E.applyFhRun(state, owner.fhStage.id, owner.fhScore);
+        owner.rewardOutcome = { kind: 'fh', id: owner.fhStage.id, score: owner.reward.score };
+        await settleBattle(owner);
       } else {
         $('battle-log').textContent = 'FH DEFEAT — Score: ' + num(owner.fhScore);
+        battleLater(owner, () => closeBattle(owner, false), 1500);
       }
-      battleLater(owner, () => closeBattle(owner, false), 1500);
       return;
     }
     if (victory) {
@@ -1582,7 +1591,7 @@
     retry.disabled = true;
     $('battle-log').textContent = 'Saving quest rewards…';
     try {
-      state = await Store.settleVictory(owner.rewardBase, owner.reward.state);
+      state = await Store.settleVictory(owner.rewardBase, owner.reward.state, undefined, owner.rewardOutcome);
     } catch (err) {
       // The same immutable reward candidate is retained; no new RNG roll,
       // repeat reward, or false success on either staging or commit failure.
@@ -1595,6 +1604,18 @@
     if (battle !== owner) return;
     owner.rewardCommitted = true;
     renderAll();
+    const res = owner.reward;
+    if (owner.rewardOutcome?.kind === 'arena') {
+      $('battle-log').textContent = (owner.rewardOutcome.won ? 'VICTORY! ' : 'DEFEAT · ') + '+' + num(res.abpGain) + ' ABP' +
+        (res.rankedUp ? ' · Rank up: ' + res.rank.name : '');
+      battleLater(owner, () => closeBattle(owner, false), 1500);
+      return;
+    }
+    if (owner.rewardOutcome?.kind === 'fh') {
+      $('battle-log').textContent = 'CLEAR! Score: ' + num(res.score) + ' · +' + num(res.zelGain) + ' Zel · +' + res.gemGain + ' Gem(s)';
+      battleLater(owner, () => closeBattle(owner, false), 1500);
+      return;
+    }
     const q = owner.quest;
     $('battle-log').textContent = 'VICTORY! +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Dropped: ' + owner.reward.dropped.map(d => d.name).join(', ');
     toast('Quest cleared! Drops added to Unit Box.');
@@ -2098,3 +2119,4 @@
     }
   })();
 })();
+

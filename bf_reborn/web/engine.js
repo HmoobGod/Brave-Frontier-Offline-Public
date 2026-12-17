@@ -235,6 +235,10 @@
       for (const k of ['totalScore', 'bestScore', 'runs']) fail(s.fh[k] === undefined || natural(s.fh[k]), 'Invalid fh ' + k);
       fail(s.fh.hr === undefined || (natural(s.fh.hr) && s.fh.hr >= 1 && s.fh.hr <= 50), 'Invalid fh hr');
     }
+    if (s.milestoneClaims !== undefined) {
+      fail(Array.isArray(s.milestoneClaims) && new Set(s.milestoneClaims).size === s.milestoneClaims.length &&
+        s.milestoneClaims.every(id => MILESTONES.some(m => m.id === id)), 'Invalid saved milestone claims');
+    }
     if (s.activePreset !== undefined) {
       fail(natural(s.activePreset) && s.activePreset < 5, 'Invalid activePreset');
     }
@@ -781,6 +785,56 @@
     return { state: validateStored(next), fh, score, zelGain, karmaGain, gemGain, hrUp, targetHit: score >= stg.targetScore };
   }
 
+  // Original account progression: milestones are explicitly claimed, never
+  // granted automatically, and eligibility derives from existing saved totals.
+  const MILESTONES = Object.freeze([
+    { id: 'pathfinder', name: 'Pathfinder', goal: 5, reward: 3, progress: s => s.clears || 0 },
+    { id: 'wayfarer', name: 'Wayfarer', goal: 25, reward: 8, progress: s => s.clears || 0 },
+    { id: 'trailblazer', name: 'Trailblazer', goal: 100, reward: 15, progress: s => s.clears || 0 },
+    { id: 'steady-hand', name: 'Steady Hand', goal: 10, reward: 5, progress: s => getArena(s).wins },
+    { id: 'high-water', name: 'High Water', goal: 250000, reward: 6, progress: s => getFh(s).bestScore },
+    { id: 'caretaker', name: 'Caretaker', goal: 12, reward: 5,
+      progress: s => Object.values(DEFAULT_TOWN_LEVELS).length + Object.keys(DEFAULT_TOWN_LEVELS)
+        .reduce((sum, id) => sum + getTown(s).levels[id] - 1, 0) }
+  ].map(Object.freeze));
+
+  function getMilestones(s) {
+    const claims = s.milestoneClaims || [];
+    return MILESTONES.map(m => ({ id: m.id, name: m.name, goal: m.goal, reward: m.reward,
+      progress: m.progress(s), claimed: claims.includes(m.id) }));
+  }
+
+  function claimMilestone(s, id) {
+    validateStored(s);
+    const m = getMilestones(s).find(x => x.id === id);
+    fail(m && !m.claimed && m.progress >= m.goal, 'Milestone is not claimable');
+    const next = clone(s);
+    next.milestoneClaims = [...(next.milestoneClaims || []), id];
+    next.gems += m.reward;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), milestone: m };
+  }
+
+  // Tagged result journals use deterministic replay, not arbitrary state
+  // replacement. Untagged legacy quest journals retain their existing gate.
+  function validateBattleOutcome(base, next, outcome) {
+    if (outcome === undefined) return validateVictory(base, next);
+    validateStored(base); validateStored(next);
+    fail(outcome && typeof outcome === 'object' && !Array.isArray(outcome), 'Invalid battle outcome');
+    let expected;
+    if (outcome.kind === 'arena') {
+      fail(Object.keys(outcome).length === 3 && typeof outcome.won === 'boolean' &&
+        typeof outcome.id === 'string', 'Invalid arena outcome');
+      expected = applyArenaResult(base, outcome.id, outcome.won).state;
+    } else if (outcome.kind === 'fh') {
+      fail(Object.keys(outcome).length === 3 && Number.isSafeInteger(outcome.score) &&
+        outcome.score >= 0 && outcome.score <= 5000000 && typeof outcome.id === 'string', 'Invalid score outcome');
+      expected = applyFhRun(base, outcome.id, outcome.score).state;
+    } else throw new Error('Unknown battle outcome');
+    fail(JSON.stringify(expected) === JSON.stringify(next), 'Pending battle result does not match replay');
+    return next;
+  }
+
   function getPresets(s) {
     const active = Number.isInteger(s && s.activePreset) ? s.activePreset : 0;
     const raw = Array.isArray(s && s.presets) ? s.presets : [];
@@ -873,6 +927,9 @@
     validate,
     validateStored,
     validateVictory,
+    validateBattleOutcome,
+    getMilestones,
+    claimMilestone,
     makeOwned,
     levelOf,
     statsOf,
@@ -915,3 +972,4 @@
     importSave
   });
 });
+
