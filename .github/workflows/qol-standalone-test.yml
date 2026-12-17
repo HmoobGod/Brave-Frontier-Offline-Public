@@ -40,3 +40,8 @@ jobs:
       - name: No ownership capacity acquisition and legacy recovery
         working-directory: tools/qol_components
         run: python test_capacity_browser.py
+      - name: Original Haven Collection model and responsive persistent application
+        working-directory: tools/qol_components/original_app
+        run: |
+          node test_model.js
+          python test_browser.py
