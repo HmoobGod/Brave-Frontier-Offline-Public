@@ -165,7 +165,7 @@ if echo "$BADGING" | grep -q "uses-permission"; then
   exit 1
 fi
 echo "Permissions: 0 (100% offline, no INTERNET)"
-echo "$BADGING" | grep -F "versionCode='10'"
+echo "$BADGING" | grep -F "versionCode='11'"
 ln "$CANDIDATE" "$APK_OUT"
 sha256sum "$APK_OUT"
 ls -lh "$APK_OUT"

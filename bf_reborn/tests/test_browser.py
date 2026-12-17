@@ -78,13 +78,16 @@ with sync_playwright() as p:
         page.locator("#quest-regions button[data-region='All']").click()
         assert page.locator("#quest-list .quest-card").count() == 20
 
+        page.locator("#quest-repeat-bar button[data-rep='3']").click()
         page.locator("#quest-list button:has-text('PLAY')").first.click()
         page.wait_for_selector("#screen-battle.active #battle-canvas")
         assert "LS:" in page.locator("#battle-status-bar").inner_text()
         assert page.locator("#battle-items .b-item-btn").count() == 5
         assert "AUTO: ON" in page.locator("#btn-battle-auto").inner_text()
+        assert not page.locator("#btn-battle-repeat").is_disabled()
+        assert "REP: 2×" in page.locator("#btn-battle-repeat").inner_text()
         page.locator("#btn-battle-repeat").click()
-        assert "REP: 3×" in page.locator("#btn-battle-repeat").inner_text()
+        assert "REP: OFF" in page.locator("#btn-battle-repeat").inner_text()
         page.locator("#btn-act-auto").click()
         assert "AUTO: OFF" in page.locator("#btn-battle-auto").inner_text()
         page.locator("#battle-items .b-item-btn[data-item-id='ares_flute']").click()

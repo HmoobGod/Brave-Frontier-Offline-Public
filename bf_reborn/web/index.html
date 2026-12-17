@@ -138,6 +138,14 @@
     <!-- QUEST & VORTEX SELECT -->
     <section id="screen-quest" class="screen">
       <div class="box-head"><strong>QUESTS &amp; VORTEX</strong><span class="muted">Energy: ∞</span></div>
+      <div id="quest-repeat-bar" class="box-filters" role="group" aria-label="Auto-Repeat before battle">
+        <span class="muted" style="font-size:11px;align-self:center;margin-right:2px">Auto-Repeat:</span>
+        <button type="button" class="f-chip active" data-rep="0">OFF</button>
+        <button type="button" class="f-chip" data-rep="3">3×</button>
+        <button type="button" class="f-chip" data-rep="5">5×</button>
+        <button type="button" class="f-chip" data-rep="10">10×</button>
+        <button type="button" class="f-chip" data-rep="-1">∞</button>
+      </div>
       <div id="quest-regions" class="quest-regions" role="tablist" aria-label="Quest regions"></div>
       <div id="quest-area-plate" class="quest-area-plate" hidden></div>
       <div id="quest-list" class="quest-list"></div>

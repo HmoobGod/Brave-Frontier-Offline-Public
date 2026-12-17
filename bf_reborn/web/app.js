@@ -232,6 +232,7 @@
   let townTab = 'harvest';
   let arenaTab = 'arena';
   let boxFilter = { element: 'all', rarity: 0, favOnly: false };
+  let questRepeatCount = 0; // Pre-battle Auto-Repeat setting: 0 = OFF, 3/5/10 = total runs, -1 = infinite
   let repeatRemaining = 0; // 0 = OFF, >0 = remaining auto-repeats, -1 = infinite
 
   function setScreen(name, opts) {
@@ -827,7 +828,10 @@
       info.append(head, el('small', '', q.waves + ' Waves · Lv.' + q.enemyLv + ' · +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Energy: ∞'));
       const go = el('button', 'bf-btn bf-play-btn sm', 'PLAY');
       go.type = 'button';
-      go.onclick = () => startBattle(q);
+      go.onclick = () => {
+        repeatRemaining = questRepeatCount === -1 ? -1 : Math.max(0, questRepeatCount - 1);
+        startBattle(q);
+      };
       card.append(info, go);
       list.append(card);
     }
@@ -1125,7 +1129,9 @@
     syncRepeatButton();
     $('btn-battle-speed').textContent = battle.speed + '×';
     $('btn-battle-retreat').textContent = 'Retreat';
-    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = false;
+    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-repeat','btn-battle-speed']) {
+      if ($(id)) $(id).disabled = false;
+    }
     setScreen('battle');
     renderBattleStatusBar();
     renderBattleItems();
@@ -1979,11 +1985,24 @@
     battle.speed = battle.speed === 1 ? 2 : battle.speed === 2 ? 3 : 1;
     $('btn-battle-speed').textContent = battle.speed + '×';
   };
+  if ($('quest-repeat-bar')) $('quest-repeat-bar').addEventListener('click', ev => {
+    const chip = ev.target.closest('[data-rep]');
+    if (!chip) return;
+    questRepeatCount = Number(chip.dataset.rep);
+    for (const b of $('quest-repeat-bar').querySelectorAll('[data-rep]')) {
+      b.classList.toggle('active', Number(b.dataset.rep) === questRepeatCount);
+    }
+    toast(questRepeatCount === -1 ? 'Pre-battle Auto-Repeat: ∞' : questRepeatCount > 0 ? ('Pre-battle Auto-Repeat: ' + questRepeatCount + ' runs') : 'Pre-battle Auto-Repeat: OFF');
+  });
   if ($('btn-battle-repeat')) $('btn-battle-repeat').onclick = () => {
     if (!battle || battle.over || battle.mode !== 'quest') return;
-    repeatRemaining = repeatRemaining === 0 ? 3 : repeatRemaining === 3 ? 5 : repeatRemaining === 5 ? -1 : 0;
+    if (repeatRemaining !== 0) {
+      repeatRemaining = 0;
+    } else {
+      repeatRemaining = questRepeatCount === -1 ? -1 : questRepeatCount > 1 ? (questRepeatCount - 1) : 3;
+    }
     syncRepeatButton();
-    toast(repeatRemaining === -1 ? 'Auto-Repeat: ∞ (Infinite)' : repeatRemaining > 0 ? ('Auto-Repeat: ' + repeatRemaining + ' runs') : 'Auto-Repeat: OFF');
+    toast(repeatRemaining === -1 ? 'Auto-Repeat: ∞ (Infinite)' : repeatRemaining > 0 ? ('Auto-Repeat: ' + repeatRemaining + ' more run(s)') : 'Auto-Repeat: OFF');
   };
   if ($('arena-tabs')) $('arena-tabs').addEventListener('click', ev => {
     const t = ev.target.closest('[data-arena-tab]');
