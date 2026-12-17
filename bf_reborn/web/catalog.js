@@ -114,7 +114,36 @@
     { id: 10607, name: 'Crimson Knight Claire',    element: 'fire',    rarity: 8, maxLv: 150, hp: 7238, atk: 3294, def: 3100, rec: 2688, bbName: 'Flare Twin-Pike',  ls: '+100% Spark & +50% HP/ATK',   role: 'summon' },
     { id: 20577, name: 'Azure Wanderer Colt',      element: 'water',   rarity: 8, maxLv: 150, hp: 7725, atk: 3416, def: 2684, rec: 2495, bbName: 'Glacier Waltz',    ls: '+150% Crit & +50% HP/ATK',    role: 'summon' },
     { id: 30567, name: 'Heroic Leader Quaid',      element: 'earth',   rarity: 8, maxLv: 150, hp: 7982, atk: 3034, def: 2806, rec: 2498, bbName: 'Fourfold Sabre',   ls: '+120% ATK & +50% HP (Rainbow)', role: 'summon' },
-    { id: 50917, name: 'Sacred Emperor Sirius',    element: 'light',   rarity: 8, maxLv: 150, hp: 7976, atk: 2984, def: 2753, rec: 2602, bbName: 'Celestial Crown',  ls: '+50% All Stats & +120% Spark',role: 'summon' }
+    { id: 50917, name: 'Sacred Emperor Sirius',    element: 'light',   rarity: 8, maxLv: 150, hp: 7976, atk: 2984, def: 2753, rec: 2602, bbName: 'Celestial Crown',  ls: '+50% All Stats & +120% Spark',role: 'summon' },
+
+    // M9 Addition: Authentic BF Global Quest & Vortex Enemies (role: 'enemy', excluded from Summon Gate)
+    { id: 10030, name: 'Burny',                    element: 'fire',    rarity: 1, maxLv: 10, hp: 620,  atk: 240,  def: 190,  rec: 180,  bbName: 'Fire Spark',       ls: '—', role: 'enemy' },
+    { id: 20030, name: 'Squirty',                  element: 'water',   rarity: 1, maxLv: 10, hp: 640,  atk: 230,  def: 200,  rec: 210,  bbName: 'Water Splash',     ls: '—', role: 'enemy' },
+    { id: 30030, name: 'Mossy',                    element: 'earth',   rarity: 1, maxLv: 10, hp: 680,  atk: 220,  def: 230,  rec: 180,  bbName: 'Vine Whip',        ls: '—', role: 'enemy' },
+    { id: 40030, name: 'Sparky',                   element: 'thunder', rarity: 1, maxLv: 10, hp: 600,  atk: 260,  def: 180,  rec: 170,  bbName: 'Static Jolt',      ls: '—', role: 'enemy' },
+    { id: 50030, name: 'Glowy',                    element: 'light',   rarity: 1, maxLv: 10, hp: 640,  atk: 240,  def: 210,  rec: 200,  bbName: 'Flash Ray',        ls: '—', role: 'enemy' },
+    { id: 60030, name: 'Gloomy',                   element: 'dark',    rarity: 1, maxLv: 10, hp: 660,  atk: 250,  def: 200,  rec: 160,  bbName: 'Shadow Nib',       ls: '—', role: 'enemy' },
+    { id: 10050, name: 'Goblin',                   element: 'fire',    rarity: 1, maxLv: 20, hp: 920,  atk: 380,  def: 290,  rec: 240,  bbName: 'Flame Club',       ls: '—', role: 'enemy' },
+    { id: 30050, name: 'Mandragora',               element: 'earth',   rarity: 1, maxLv: 20, hp: 980,  atk: 350,  def: 340,  rec: 290,  bbName: 'Toxic Shriek',     ls: '—', role: 'enemy' },
+    { id: 40050, name: 'Harpy',                    element: 'thunder', rarity: 1, maxLv: 20, hp: 940,  atk: 410,  def: 310,  rec: 300,  bbName: 'Gale Talon',       ls: '—', role: 'enemy' },
+    { id: 60050, name: 'Skeleton',                 element: 'dark',    rarity: 1, maxLv: 20, hp: 960,  atk: 420,  def: 300,  rec: 220,  bbName: 'Bone Cleave',      ls: '—', role: 'enemy' },
+    { id: 40071, name: 'Minotaur',                 element: 'thunder', rarity: 2, maxLv: 30, hp: 1950, atk: 780,  def: 620,  rec: 410,  bbName: 'Thunder Axe',      ls: '—', role: 'enemy' },
+    { id: 10072, name: 'Cerberus',                 element: 'fire',    rarity: 3, maxLv: 40, hp: 2850, atk: 1120, def: 860,  rec: 640,  bbName: 'Hellfire Fang',    ls: '—', role: 'enemy' },
+    { id: 30072, name: 'Titania',                  element: 'earth',   rarity: 3, maxLv: 40, hp: 2740, atk: 980,  def: 940,  rec: 1080, bbName: 'Fairy Gale',       ls: '—', role: 'enemy' },
+    { id: 50061, name: 'Pegasus',                  element: 'light',   rarity: 3, maxLv: 40, hp: 2680, atk: 1040, def: 910,  rec: 920,  bbName: 'Radiant Charge',   ls: '—', role: 'enemy' },
+    { id: 30273, name: 'Golem',                    element: 'earth',   rarity: 4, maxLv: 60, hp: 4650, atk: 1520, def: 1780, rec: 820,  bbName: 'Quake Slam',       ls: '—', role: 'enemy' },
+    { id: 60233, name: 'Disciple Zebra',           element: 'dark',    rarity: 4, maxLv: 60, hp: 4920, atk: 1860, def: 1420, rec: 1150, bbName: 'Deadly Shadow',    ls: '—', role: 'enemy' },
+    { id: 50131, name: 'Jewel Ghost',              element: 'light',   rarity: 2, maxLv: 1,  hp: 320,  atk: 120,  def: 900,  rec: 100,  bbName: '—',                ls: '—', role: 'enemy' },
+    { id: 50132, name: 'Jewel King',               element: 'light',   rarity: 3, maxLv: 1,  hp: 650,  atk: 240,  def: 1200, rec: 150,  bbName: '—',                ls: '—', role: 'enemy' },
+    { id: 50133, name: 'Jewel God',                element: 'light',   rarity: 4, maxLv: 1,  hp: 1200, atk: 420,  def: 1600, rec: 220,  bbName: '—',                ls: '—', role: 'enemy' },
+    { id: 10133, name: 'Fire Totem',               element: 'fire',    rarity: 4, maxLv: 1,  hp: 3800, atk: 1320, def: 1180, rec: 600,  bbName: 'Crimson Pillar',   ls: '—', role: 'enemy' },
+    { id: 20133, name: 'Water Totem',              element: 'water',   rarity: 4, maxLv: 1,  hp: 3900, atk: 1260, def: 1240, rec: 650,  bbName: 'Tidal Pillar',     ls: '—', role: 'enemy' },
+    { id: 30133, name: 'Earth Totem',              element: 'earth',   rarity: 4, maxLv: 1,  hp: 4100, atk: 1220, def: 1360, rec: 600,  bbName: 'Stone Pillar',     ls: '—', role: 'enemy' },
+    { id: 40133, name: 'Thunder Totem',            element: 'thunder', rarity: 4, maxLv: 1,  hp: 3750, atk: 1380, def: 1140, rec: 600,  bbName: 'Volt Pillar',      ls: '—', role: 'enemy' },
+    { id: 50123, name: 'Light Totem',              element: 'light',   rarity: 4, maxLv: 1,  hp: 4050, atk: 1360, def: 1280, rec: 720,  bbName: 'Solar Pillar',     ls: '—', role: 'enemy' },
+    { id: 60123, name: 'Dark Totem',               element: 'dark',    rarity: 4, maxLv: 1,  hp: 4050, atk: 1410, def: 1240, rec: 680,  bbName: 'Abyss Pillar',     ls: '—', role: 'enemy' },
+    { id: 50354, name: 'Miracle Totem',            element: 'light',   rarity: 5, maxLv: 1,  hp: 5800, atk: 1920, def: 1680, rec: 950,  bbName: 'Miracle Ray',      ls: '—', role: 'enemy' },
+    { id: 10354, name: 'Fire Mecha God',           element: 'fire',    rarity: 5, maxLv: 1,  hp: 6400, atk: 2150, def: 1850, rec: 900,  bbName: 'Inferno Core',     ls: '—', role: 'enemy' }
   ]);
 
   const UNIT_MAP = new Map(UNITS.map(u => [u.id, u]));
@@ -176,39 +205,30 @@
     10025: 10025, 20025: 20025, 30025: 30025, 40025: 40025, 50025: 50025, 60025: 60025
   });
 
-  // Elemental fallback pools so every playable hero & boss uses a live animated BF sprite sheet
-  const ELEMENT_ATLAS_FALLBACK = Object.freeze({
-    fire:    [10025, 10024, 10023, 10042],
-    water:   [20025, 20024, 20023, 20042],
-    earth:   [30025, 30024, 30023, 30042],
-    thunder: [40025, 40024, 40023, 40042],
-    light:   [50025, 50024, 50023, 50042],
-    dark:    [60025, 60024, 60023, 60042]
-  });
-
+  // M9: Authentic BF Global enemy rosters per region/vortex (no misplaced rare-summon heroes in story waves)
   const QUESTS = Object.freeze([
-    { id: 'mistral-1', region: 'Mistral', name: "Adventurer's Prairie", bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 5,  zel: 4500,  karma: 1200, exp: 320,  gems: 1, drops: [10083, 20083], enemies: [10011, 20011, 30011] },
-    { id: 'mistral-2', region: 'Mistral', name: 'Cave of Flames',       bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 12, zel: 8500,  karma: 2400, exp: 650,  gems: 1, drops: [10083, 750003], enemies: [10011, 10042, 10016] },
-    { id: 'mistral-3', region: 'Mistral', name: 'Forest of Beasts',     bg: 'dungeon_battle_10400.jpg', waves: 4, enemyLv: 22, zel: 14000, karma: 3800, exp: 1100, gems: 1, drops: [30083, 40432], enemies: [30011, 30415, 30016] },
-    { id: 'mistral-4', region: 'Mistral', name: 'Tower of Mistral',     bg: 'dungeon_battle_10700.jpg', waves: 4, enemyLv: 35, zel: 22000, karma: 6000, exp: 1850, gems: 2, drops: [60085, 750003], enemies: [50016, 60016, 50696] },
+    { id: 'mistral-1', region: 'Mistral', name: "Adventurer's Prairie", bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 5,  zel: 4500,  karma: 1200, exp: 320,  gems: 1, drops: [10083, 20083], enemies: [10030, 20030, 30030] },
+    { id: 'mistral-2', region: 'Mistral', name: 'Cave of Flames',       bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 12, zel: 8500,  karma: 2400, exp: 650,  gems: 1, drops: [10083, 750003], enemies: [10030, 10050, 10072] },
+    { id: 'mistral-3', region: 'Mistral', name: 'Forest of Beasts',     bg: 'dungeon_battle_10400.jpg', waves: 4, enemyLv: 22, zel: 14000, karma: 3800, exp: 1100, gems: 1, drops: [30083, 40432], enemies: [30030, 30050, 30072] },
+    { id: 'mistral-4', region: 'Mistral', name: 'Tower of Mistral',     bg: 'dungeon_battle_10700.jpg', waves: 4, enemyLv: 35, zel: 22000, karma: 6000, exp: 1850, gems: 2, drops: [60085, 750003], enemies: [40050, 60050, 50061] },
     { id: 'vortex-exp',region: 'Vortex',  name: 'Super Metal Parade',   bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 18, zel: 12000, karma: 2000, exp: 900,  gems: 1, drops: [10083, 20083, 30083, 40083, 50084, 60084, 60085], enemies: [60085, 10083, 60084] },
     { id: 'vortex-imp',region: 'Vortex',  name: 'Imp Parade',           bg: 'dungeon_battle_10400.jpg', waves: 3, enemyLv: 20, zel: 15000, karma: 3000, exp: 1000, gems: 1, drops: [40432, 10452, 20442, 30432, 50612], enemies: [40432, 10452, 50612] },
     { id: 'vortex-bb', region: 'Vortex',  name: 'Burst Frog Sanctuary', bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 25, zel: 18000, karma: 4000, exp: 1200, gems: 1, drops: [750003, 750004], enemies: [750003, 750003, 750004] },
     { id: 'trial-max', region: 'Trial',   name: 'Trial EX: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60085], enemies: [50696, 60595] },
     // M4 Regions & Iconic Trials (unique reward signatures for strict journal validation)
-    { id: 'morgan-1',    region: 'Morgan',    name: 'Kagan Desert',                 bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 38,  zel: 28000,  karma: 7500,  exp: 2200, gems: 2,  drops: [10083, 20083, 40432], enemies: [10025, 20025, 30025], ailment: 'poison' },
-    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60085, 10452, 750003], enemies: [40025, 50025, 60025], ailment: 'paralysis' },
-    { id: 'stlamia-1',   region: 'St. Lamia', name: 'Blood Forest',                 bg: 'dungeon_battle_30100.jpg', waves: 4, enemyLv: 54,  zel: 44000,  karma: 12000, exp: 3400, gems: 2,  drops: [30083, 20442, 750003], enemies: [30447, 60117, 60527], ailment: 'poison' },
-    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60085, 50612, 750003], enemies: [60177, 60667, 60527], ailment: 'curse' },
-    { id: 'cordelica-1', region: 'Cordelica', name: 'Lomass Forest',                bg: 'dungeon_battle_40100.jpg', waves: 4, enemyLv: 70,  zel: 65000,  karma: 18000, exp: 5000, gems: 3,  drops: [50084, 30432, 50612], enemies: [10607, 20577, 30567], ailment: 'paralysis' },
-    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60085, 50612, 750004], enemies: [50167, 50757, 50917], ailment: 'curse' },
+    { id: 'morgan-1',    region: 'Morgan',    name: 'Kagan Desert',                 bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 38,  zel: 28000,  karma: 7500,  exp: 2200, gems: 2,  drops: [10083, 20083, 40432], enemies: [10050, 40071, 30273], ailment: 'poison' },
+    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60085, 10452, 750003], enemies: [60050, 10072, 40071], ailment: 'paralysis' },
+    { id: 'stlamia-1',   region: 'St. Lamia', name: 'Blood Forest',                 bg: 'dungeon_battle_30100.jpg', waves: 4, enemyLv: 54,  zel: 44000,  karma: 12000, exp: 3400, gems: 2,  drops: [30083, 20442, 750003], enemies: [30072, 60050, 30273], ailment: 'poison' },
+    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60085, 50612, 750003], enemies: [60050, 10072, 60233], ailment: 'curse' },
+    { id: 'cordelica-1', region: 'Cordelica', name: 'Lomass Forest',                bg: 'dungeon_battle_40100.jpg', waves: 4, enemyLv: 70,  zel: 65000,  karma: 18000, exp: 5000, gems: 3,  drops: [50084, 30432, 50612], enemies: [30273, 40071, 50061], ailment: 'paralysis' },
+    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60085, 50612, 750004], enemies: [50123, 60123, 50354], ailment: 'curse' },
     { id: 'trial-001',   region: 'Trial',     name: 'Trial 001: Ice Apostle Karl',  bg: 'dungeon_battle_2000000.jpg', waves: 2, enemyLv: 60, zel: 60000, karma: 18000, exp: 3800, gems: 5,  drops: [20236, 50612, 750004], enemies: [20015, 20236], ailment: 'paralysis' },
     { id: 'trial-002',   region: 'Trial',     name: 'Trial 002: Elder Grahdens',    bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 70,  zel: 70000,  karma: 22000, exp: 4400, gems: 5,  drops: [60326, 50612, 750004], enemies: [60015, 60326], ailment: 'curse' },
     { id: 'trial-003',   region: 'Trial',     name: 'Trial 003: Creator Maxwell',   bg: 'dungeon_battle_3000000.jpg', waves: 3, enemyLv: 95, zel: 120000, karma: 40000, exp: 7500, gems: 8, drops: [50525, 50612, 750004], enemies: [50015, 50167, 50525], ailment: 'curse' },
     { id: 'trial-004',   region: 'Trial',     name: 'Trial 004: Cardes the Malevolent', bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 105, zel: 145000, karma: 50000, exp: 9000, gems: 10, drops: [60425, 50612, 750004], enemies: [60025, 60497, 60425], ailment: 'paralysis' },
     // M5 Vortex Parades (unique reward tuples)
-    { id: 'vortex-zel',  region: 'Vortex',    name: 'Golden Vault (Jewel Parade)',  bg: 'dungeon_battle_100200.jpg', waves: 3, enemyLv: 22, zel: 180000, karma: 6500,  exp: 1400, gems: 1,  drops: [50084, 60084, 60085], enemies: [50025, 40025, 50042] },
-    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60085, 50612, 750003, 750004], enemies: [10042, 20042, 30042, 60042] }
+    { id: 'vortex-zel',  region: 'Vortex',    name: 'Golden Vault (Jewel Parade)',  bg: 'dungeon_battle_100200.jpg', waves: 3, enemyLv: 22, zel: 180000, karma: 6500,  exp: 1400, gems: 1,  drops: [50084, 60084, 60085], enemies: [50131, 50132, 50133] },
+    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60085, 50612, 750003, 750004], enemies: [10133, 20133, 30133, 10354] }
   ]);
 
   // Iconic Brave Frontier Spheres (base + M5 Town Sphere House craftables)
@@ -313,12 +333,7 @@
     const id = Number(unitId);
     const direct = UNIT_ATLAS_MAP[id];
     if (direct && SPRITE_ATLASES[direct]) return SPRITE_ATLASES[direct];
-    const def = UNIT_MAP.get(id);
-    if (!def || def.maxLv <= 1) return null;
-    const pool = ELEMENT_ATLAS_FALLBACK[def.element];
-    if (!pool) return null;
-    const pick = pool[Math.abs(id) % pool.length];
-    return SPRITE_ATLASES[pick] || null;
+    return null;
   }
 
   // Parse a unit's Leader Skill string into structured combat modifiers
@@ -540,6 +555,10 @@
     return 'content/unit_archive/unit_ills_thum_' + unitId + '.png';
   }
 
+  function fullArtPath(unitId) {
+    return 'content/unit_full/unit_ills_full_' + unitId + '.png';
+  }
+
   function atlasPath(atlasId) {
     return 'content/sprite_atlas/unit_anime_atlas_' + atlasId + '.png';
   }
@@ -586,6 +605,7 @@
     getCombatRole,
     elementMultiplier,
     portraitPath,
+    fullArtPath,
     atlasPath
   });
 });

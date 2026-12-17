@@ -83,9 +83,9 @@ assert.throws(() => E.importSave('{bad json'), /Invalid JSON/);
 checks++;
 
 // 10. M4 Expanded Roster, 12 Battle Sprite Atlases, Omni Evolutions & New Quests
-ok(C.UNITS.length === 81, 'expanded roster has 81 units');
+ok(C.UNITS.length === 108, 'expanded roster has 108 units (81 playable/material + 27 quest enemies)');
 ok(Object.keys(C.SPRITE_ATLASES).length === 42, '42 verified sprite atlases');
-ok(C.UNITS.every(u => !!C.ELEMENTS[u.element] && u.hp > 0 && u.rarity >= 2), 'all catalog units valid');
+ok(C.UNITS.every(u => !!C.ELEMENTS[u.element] && u.hp > 0 && u.rarity >= 1), 'all catalog units valid');
 for (const starterId of [10011, 20011, 30011, 40011, 50011, 60011, 10017, 60025]) {
   const atlas = C.getAtlasInfo(starterId);
   ok(atlas && C.atlasPath(atlas.atlasId).includes(String(atlas.atlasId)), 'sprite atlas resolved for ' + starterId);
@@ -110,7 +110,7 @@ for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-00
 
 // M5: All 42 verified sprite atlases, Leader Skill & Combat Role parsing
 ok(Object.keys(C.SPRITE_ATLASES).length === 42, 'all 42 verified sprite atlases registered');
-ok(C.getAtlasInfo(50757) !== null, 'fallback animated sprite atlas resolved for 8★ Omni Krantz');
+ok(C.getAtlasInfo(50757) === null && C.fullArtPath(50757).includes('50757'), '8★ Omni Krantz does not borrow another hero atlas and resolves own full-body art');
 const krantzLs = C.parseLeaderSkill(C.getUnit(50757));
 ok(krantzLs.hp >= 0.5 && krantzLs.mitigate > 0, 'Krantz Leader Skill parses All Stats & Mitigation');
 const krantzRole = C.getCombatRole(C.getUnit(50757));
@@ -216,5 +216,24 @@ ok(maxUbb && maxUbb.mult >= 6.0 && maxUbb.critBuff >= 1.0, 'Maxwell Omni UBB End
 const krantzEs = C.getExtraSkill(C.getUnit(50757));
 ok(krantzEs && krantzEs.name === 'Sacred Vow' && krantzEs.statusImmune === true, 'Krantz has signature Sacred Vow Extra Skill with status immunity');
 ok(C.TRIAL_AI['trial-003'] && C.TRIAL_AI['trial-003'].turn4.angelIdol && C.TRIAL_AI['trial-003'].turn5 && C.TRIAL_AI['trial-003'].hp50.aoe, 'Trial 003 Maxwell AI has 4-turn Sacred Song, 5-turn Destiny Rune & 50% Endless');
+
+// M9: Unit & enemy placement integrity (no wrong-unit sprite fallbacks, region-appropriate quest enemies, clean Summon Gate)
+eq(C.getAtlasInfo(50525), null);
+eq(C.getAtlasInfo(50696), null);
+eq(C.getAtlasInfo(60435), null);
+eq(C.getAtlasInfo(30415), null);
+ok(C.getAtlasInfo(10015) && C.getAtlasInfo(10015).atlasId === 10015, 'Exact atlas unit 10015 keeps its own animated sprite sheet');
+eq(C.fullArtPath(50525), 'content/unit_full/unit_ills_full_50525.png');
+const storyRegions = new Set(['Mistral', 'Morgan', 'St. Lamia', 'Cordelica']);
+for (const q of C.QUESTS) {
+  for (const eid of q.enemies) {
+    const u = C.getUnit(eid);
+    ok(!!u, 'Quest ' + q.id + ' enemy ' + eid + ' exists in UNIT_MAP');
+    if (storyRegions.has(q.region) || q.id === 'vortex-zel' || q.id === 'vortex-evo') {
+      eq(u.role, 'enemy');
+    }
+  }
+}
+ok(C.SUMMON_POOL.every(u => u.role !== 'enemy' && u.role !== 'trial'), 'Summon Gate pool excludes quest enemies and trial bosses');
 
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

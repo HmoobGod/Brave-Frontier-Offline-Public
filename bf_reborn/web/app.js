@@ -1809,8 +1809,23 @@
       return;
     }
 
-    // Crisp portrait fallback with subtle breathing bob for non-atlas heroes/enemies
-    const bob = Math.sin((battle.frameTick + ent.slot * 12) * 0.1) * 2;
+    // M9: Full-body unit_ills_full art (when bundled) or crisp own portrait with breathing bob
+    const bob = Math.sin((battle.frameTick + ent.slot * 12) * 0.1) * 2.5;
+    const fullIm = C.fullArtPath ? cachedImg(C.fullArtPath(ent.unitId)) : null;
+    if (fullIm && fullIm.complete && fullIm.naturalWidth > 0) {
+      const fsz = Math.round((ent.isBoss ? 128 : 96) * scale);
+      ctx.save();
+      ctx.translate(cx, cy + bob);
+      if (flip) ctx.scale(-1, 1);
+      if (ent.bb >= 100) {
+        ctx.shadowColor = ent.bb >= 300 ? '#ff6b6b' : '#ffe066';
+        ctx.shadowBlur = 12;
+      }
+      ctx.drawImage(fullIm, -fsz / 2, -fsz * 0.66, fsz, fsz);
+      ctx.restore();
+      return;
+    }
+
     const im = cachedImg(C.portraitPath(ent.unitId));
     const sz = Math.round((ent.isBoss ? 68 : 54) * scale);
     ctx.save();
