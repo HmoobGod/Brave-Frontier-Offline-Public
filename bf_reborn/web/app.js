@@ -211,17 +211,18 @@
   const HOME_GATES = [
     { id: 'vortex', label: 'Vortex Gate', img: 'content/home/home_win_gate.png', nav: 'quest', region: 'Vortex' },
     { id: 'quest', label: 'Quest', img: 'content/home/home_win_quest.png', nav: 'quest', region: 'All' },
-    { id: 'arena', label: 'Arena', img: 'content/home/home_win_arena.png', nav: 'quest', region: 'Trial' },
-    { id: 'raid', label: 'Raid Battle', img: 'content/home/home_win_raid_open.png', nav: 'quest', region: 'Trial' },
+    { id: 'arena', label: 'Arena', img: 'content/home/home_win_arena.png', nav: 'arena', tab: 'arena' },
+    { id: 'raid', label: 'Frontier Hunter', img: 'content/home/home_win_raid_open.png', nav: 'arena', tab: 'fh' },
     { id: 'randall', label: 'Imperial Capital Randall (Town)', img: 'content/home/home_win_randall.png', nav: 'town' },
     { id: 'akras', label: 'Akras Summoners Hall', img: 'content/home/home_win_akras_smn_hall.png', nav: 'squad' },
   ];
   const TICKER_TEXT = {
-    home: 'Select a Menu.',
-    unit: 'Unit Box — Tap any unit to fuse or enhance.',
-    squad: 'Manage Squad — Tap a slot then choose a hero.',
+    home: 'Brave Frontier Unbound — Select a Menu.',
+    unit: 'Unit Box — Filter, Search, Stack, Fuse & Omni SP.',
+    squad: 'Manage Squad — Switch Presets or Tap a Slot to Swap.',
     quest: 'Select a Quest, Vortex Parade, or Trial.',
     town: 'Town — Harvest materials, synthesize battle items & forge Spheres.',
+    arena: 'Offline Arena & Frontier Hunter — Climb Ranks for Gem Rewards.',
     summon: 'Rare Summon Gate — Summon 6★–8★ Heroes.',
     menu: 'Settings, Audio & Offline Save Recovery.',
     battle: 'Battle — Tap or Swipe UP (BB), RIGHT (SBB), DOWN (Guard).',
@@ -229,10 +230,14 @@
   let gateIndex = 0;
   let questRegion = 'All';
   let townTab = 'harvest';
+  let arenaTab = 'arena';
+  let boxFilter = { element: 'all', rarity: 0, favOnly: false };
+  let repeatRemaining = 0; // 0 = OFF, >0 = remaining auto-repeats, -1 = infinite
 
   function setScreen(name, opts) {
     if (battle && name !== 'battle') return; // stay in battle until finished or retreated
     if (name === 'quest') questRegion = (opts && opts.region) ? opts.region : 'All';
+    if (name === 'arena' && opts && opts.tab) arenaTab = opts.tab;
     activeScreen = name;
     for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === 'screen-' + name);
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('active', b.dataset.nav === name);
@@ -254,6 +259,14 @@
     $('hud-gems').textContent = num(state.gems);
     $('hud-zel').textContent = num(state.zel);
     $('hud-karma').textContent = num(state.karma);
+    const ar = E.getArena(state);
+    const rk = C.getArenaRank(ar.abp);
+    if ($('hud-arena-rank')) $('hud-arena-rank').textContent = rk.name;
+    const orbs = $('hud-arena-orbs');
+    if (orbs) {
+      const dots = orbs.querySelectorAll('i');
+      dots.forEach((d, idx) => d.classList.toggle('empty', idx >= ar.orbs));
+    }
   }
 
   function renderGateCarousel() {
@@ -274,7 +287,7 @@
       img.alt = g.label;
       btn.append(img);
       btn.onclick = () => {
-        if (pos === 'center') setScreen(g.nav, { region: g.region });
+        if (pos === 'center') setScreen(g.nav, { region: g.region, tab: g.tab });
         else { gateIndex = idx; renderGateCarousel(); }
       };
       stage.append(btn);
@@ -328,7 +341,7 @@
   function renderUnitBox() {
     const query = $('box-search').value;
     const sort = $('box-sort').value;
-    const cards = E.buildCards(state, query, sort, individualMode);
+    const cards = E.buildCards(state, query, sort, individualMode, boxFilter);
     const PAGE = 50;
     const pages = Math.max(1, Math.ceil(cards.length / PAGE));
     boxPage = Math.min(boxPage, pages - 1);
@@ -445,6 +458,38 @@
       srow.append(sel, spBtn);
       ssec.append(srow);
       body.append(ssec);
+
+      // M6: Omni SP Enhancements (★8 units)
+      if (def.rarity >= 8) {
+        const spSec = el('section', 'sec');
+        spSec.append(el('h4', '', 'OMNI SP ENHANCEMENTS (' + (st.spSpent || 0) + ' / 100 SP)'));
+        const ownedPicks = new Set(st.spPicks || []);
+        for (const opt of C.OMNI_SP_OPTIONS) {
+          const has = ownedPicks.has(opt.id);
+          const canBuy = !has && (st.spSpent || 0) + opt.cost <= 100 && (state.zel || 0) >= opt.zel && (state.karma || 0) >= opt.karma;
+          const row = el('div', 'sp-row');
+          const info = el('div');
+          info.append(
+            el('strong', '', opt.name + ' (' + opt.cost + ' SP)'),
+            el('small', '', num(opt.zel) + ' Zel · ' + num(opt.karma) + ' Karma')
+          );
+          const btn = el('button', 'bf-btn sm ' + (has ? '' : 'gold'), has ? 'Active' : 'Unlock');
+          btn.type = 'button';
+          btn.disabled = !canBuy;
+          btn.onclick = async () => {
+            $('dlg-unit-err').textContent = '';
+            try {
+              const res = E.unlockUnitSp(state, u.id, opt.id);
+              playSfx('bb');
+              await persist(res.state, 'Unlocked Omni SP: ' + opt.name);
+              if ($('dlg-unit').open) openUnitDetail(u.id);
+            } catch (err) { $('dlg-unit-err').textContent = err.message; }
+          };
+          row.append(info, btn);
+          spSec.append(row);
+        }
+        body.append(spSec);
+      }
 
       // Unit Evolution (Six Heroes 2★ -> 6★ -> 7★)
       const evo = C.getEvolution(u.unitId);
@@ -570,6 +615,24 @@
   }
 
   function renderSquad() {
+    const pBar = $('squad-presets');
+    if (pBar) {
+      const ps = E.getPresets(state);
+      pBar.replaceChildren();
+      ps.list.forEach((p, idx) => {
+        const b = el('button', 'f-chip' + (idx === ps.active ? ' active' : ''), (idx + 1) + ': ' + p.name);
+        b.type = 'button';
+        b.dataset.preset = String(idx);
+        b.onclick = async () => {
+          try {
+            const res = E.selectPreset(state, idx);
+            playSfx('tap');
+            await persist(res.state, 'Switched to Squad ' + (idx + 1) + ' (' + res.preset.name + ')');
+          } catch (err) { toast(err.message); }
+        };
+        pBar.append(b);
+      });
+    }
     const lsBanner = $('squad-ls-banner');
     if (lsBanner) {
       const ldr = state.squad[0] ? state.units.find(x => x.id === state.squad[0]) : null;
@@ -783,6 +846,85 @@
     if ($('btn-rollback-save')) $('btn-rollback-save').disabled = !rollbackSnapshot;
   }
 
+  function renderArena() {
+    for (const b of document.querySelectorAll('[data-arena-tab]')) {
+      b.classList.toggle('active', b.dataset.arenaTab === arenaTab);
+    }
+    const sum = $('arena-summary');
+    const list = $('arena-content');
+    if (!sum || !list) return;
+    sum.replaceChildren();
+    list.replaceChildren();
+
+    if (arenaTab === 'arena') {
+      const ar = E.getArena(state);
+      const rk = C.getArenaRank(ar.abp);
+      const left = el('div');
+      left.append(
+        el('strong', '', '⚔️ Arena Rank: ' + rk.name + ' (' + num(ar.abp) + ' ABP)'),
+        el('small', '', 'Record: ' + num(ar.wins) + 'W - ' + num(ar.losses) + 'L · Orbs: ' + ar.orbs + '/3' + (rk.nextAbp ? (' · Next: ' + rk.nextName + ' at ' + num(rk.nextAbp) + ' ABP') : ' · MAX RANK'))
+      );
+      const rBtn = el('button', 'bf-btn sm gold', 'Recharge Orbs (∞)');
+      rBtn.type = 'button';
+      rBtn.id = 'btn-arena-refill';
+      rBtn.disabled = ar.orbs >= 3;
+      rBtn.onclick = async () => {
+        try {
+          const res = E.refillArenaOrbs(state);
+          playSfx('heal');
+          await persist(res.state, 'Arena Orbs recharged (3/3)!');
+        } catch (err) { toast(err.message); }
+      };
+      sum.append(left, rBtn);
+
+      for (const opp of C.ARENA_OPPONENTS) {
+        const card = el('div', 'town-card');
+        const info = el('div', 'town-card-info');
+        info.append(
+          el('strong', '', '[' + opp.tier + '] ' + opp.name + ' (Lv.' + opp.lv + ')'),
+          el('small', '', 'Win: +' + num(opp.abpWin) + ' ABP · +' + num(opp.zel) + ' Zel · +' + num(opp.karma) + ' Karma')
+        );
+        const ports = el('div', 'arena-opp-portraits');
+        for (const uid of opp.enemies) {
+          const im = document.createElement('img');
+          im.src = C.portraitPath(uid);
+          im.alt = '';
+          im.onerror = () => { im.style.display = 'none'; };
+          ports.append(im);
+        }
+        info.append(ports);
+        const fight = el('button', 'bf-btn sm gold', 'FIGHT');
+        fight.type = 'button';
+        fight.disabled = ar.orbs < 1;
+        fight.onclick = () => startArenaBattle(opp);
+        card.append(info, fight);
+        list.append(card);
+      }
+    } else {
+      const fh = E.getFh(state);
+      const left = el('div');
+      left.append(
+        el('strong', '', '🏆 Hunter Rank: HR ' + fh.hr + ' / 50'),
+        el('small', '', 'Total Esteem: ' + num(fh.totalScore) + ' · Best Run: ' + num(fh.bestScore) + ' · Runs: ' + num(fh.runs))
+      );
+      sum.append(left);
+
+      for (const stg of C.FH_STAGES) {
+        const card = el('div', 'quest-card');
+        card.style.backgroundImage = "url('content/dungeon/" + stg.bg + "')";
+        const info = el('div', 'quest-info');
+        const head = el('strong');
+        head.append(el('span', 'q-badge reg-Trial', 'FH'), document.createTextNode(stg.name));
+        info.append(head, el('small', '', stg.waves + ' Stages · Lv.' + stg.enemyLv + ' · Target: ' + num(stg.targetScore) + ' pts · +' + stg.gems + ' Gem(s)'));
+        const go = el('button', 'bf-btn bf-play-btn sm', 'RUN');
+        go.type = 'button';
+        go.onclick = () => startFhBattle(stg);
+        card.append(info, go);
+        list.append(card);
+      }
+    }
+  }
+
   function renderScreen() {
     if (!state) return;
     renderHud();
@@ -791,6 +933,7 @@
     else if (activeScreen === 'squad') renderSquad();
     else if (activeScreen === 'quest') renderQuests();
     else if (activeScreen === 'town') renderTown();
+    else if (activeScreen === 'arena') renderArena();
     else if (activeScreen === 'summon' && $('summon-pool-count')) {
       $('summon-pool-count').textContent = 'Summon ' + C.SUMMON_POOL.length + ' iconic 6★–8★ Brave Frontier heroes directly into your Unit Box.';
     }
@@ -834,15 +977,23 @@
     if (auto) owner.autoTimers.add(id);
   }
 
-  function closeBattle(owner) {
+  function closeBattle(owner, allowRepeat = false) {
     if (!owner || owner !== battle) return;
+    const mode = owner.mode || 'quest';
+    const nextQuest = (allowRepeat && mode === 'quest' && repeatRemaining !== 0) ? owner.quest : null;
+    if (!allowRepeat) repeatRemaining = 0;
     clearBattleTimers(owner);
     battle = null;
     if (battleAnimId !== null) {
       cancelAnimationFrame(battleAnimId);
       battleAnimId = null;
     }
-    setScreen('quest');
+    if (nextQuest) {
+      if (repeatRemaining > 0) repeatRemaining--;
+      startBattle(nextQuest);
+      return;
+    }
+    setScreen(mode === 'arena' || mode === 'fh' ? 'arena' : 'quest');
   }
 
   function enemyPos(e, isBoss) {
@@ -866,6 +1017,15 @@
     }
   }
 
+  function syncRepeatButton() {
+    const btn = $('btn-battle-repeat');
+    if (!btn) return;
+    if (battle && battle.mode !== 'quest') { btn.hidden = true; return; }
+    btn.hidden = false;
+    btn.textContent = repeatRemaining === -1 ? 'REP: ∞' : repeatRemaining > 0 ? ('REP: ' + repeatRemaining + '×') : 'REP: OFF';
+    btn.classList.toggle('gold', repeatRemaining !== 0);
+  }
+
   function syncActionToolbar() {
     if (!battle) return;
     const ready = battle.party.filter(m => m.hp > 0 && !m.acted);
@@ -877,8 +1037,29 @@
     if ($('btn-act-auto')) $('btn-act-auto').disabled = !!battle.over;
   }
 
-  function startBattle(quest) {
+  function startArenaBattle(opp) {
+    const ar = E.getArena(state);
+    if (ar.orbs < 1) { toast('No Arena Orbs left — tap Recharge Orbs!'); return; }
+    repeatRemaining = 0;
+    startBattle({
+      id: opp.id, region: 'Arena', name: 'Arena: ' + opp.name,
+      bg: opp.bg, waves: 1, enemyLv: opp.lv, zel: opp.zel, karma: opp.karma, gems: 0,
+      drops: [], enemies: opp.enemies
+    }, { mode: 'arena', opp });
+  }
+
+  function startFhBattle(stg) {
+    repeatRemaining = 0;
+    startBattle({
+      id: stg.id, region: 'FH', name: stg.name,
+      bg: stg.bg, waves: stg.waves, enemyLv: stg.enemyLv, zel: stg.zel, karma: stg.karma, gems: stg.gems,
+      drops: [], enemies: stg.enemies
+    }, { mode: 'fh', fhStage: stg });
+  }
+
+  function startBattle(quest, opts) {
     if (battle || saving || !state) return;
+    const mode = (opts && opts.mode) || 'quest';
     const leaderUnit = state.squad[0] ? state.units.find(x => x.id === state.squad[0]) : null;
     const leaderDef = leaderUnit ? C.getUnit(leaderUnit.unitId) : null;
     const ls = C.parseLeaderSkill(leaderDef);
@@ -898,10 +1079,10 @@
         def: Math.round(st.def * (1 + ls.def)),
         rec: Math.round(st.rec * (1 + ls.rec)),
         bb: 75, maxBb: st.sbbUnlocked ? 200 : 100, sbbUnlocked: st.sbbUnlocked,
-        bcTurn: (sp ? sp.bcTurn : 0) + Math.round(ls.bcFill * 24),
-        sparkBonus: (sp ? sp.spark : 0) + ls.spark,
-        critBonus: ls.crit,
-        statusImmune: !!(sp && sp.statusImmune),
+        bcTurn: (sp ? sp.bcTurn : 0) + (st.spBcTurn || 0) + Math.round(ls.bcFill * 24),
+        sparkBonus: (sp ? sp.spark : 0) + (st.spSpark || 0) + ls.spark,
+        critBonus: ls.crit + (st.spCrit || 0),
+        statusImmune: !!((sp && sp.statusImmune) || st.spStatusImmune),
         role,
         ailment: null,
         atlas: C.getAtlasInfo(u.unitId), animMode: 'idle', animFrame: slot % 4, animTick: slot * 2,
@@ -912,6 +1093,10 @@
 
     battle = {
       quest,
+      mode,
+      opp: opts ? opts.opp : null,
+      fhStage: opts ? opts.fhStage : null,
+      fhScore: 0,
       ls,
       leaderName: leaderDef ? leaderDef.name : 'None',
       wave: 1,
@@ -937,6 +1122,7 @@
     spawnWave();
     $('battle-title').textContent = quest.name;
     syncAutoButtons();
+    syncRepeatButton();
     $('btn-battle-speed').textContent = battle.speed + '×';
     $('btn-battle-retreat').textContent = 'Retreat';
     for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = false;
@@ -954,6 +1140,7 @@
     if (!bar || !battle) return;
     bar.replaceChildren();
     bar.append(el('span', 'b-pill ls', '★ LS: ' + battle.ls.name));
+    if (battle.mode === 'fh') bar.append(el('span', 'b-pill fh', '🏆 FH: ' + num(battle.fhScore)));
     if (battle.mitigateTurns > 0) bar.append(el('span', 'b-pill miti', '🛡️ 50% MITI (' + battle.mitigateTurns + 't)'));
     if (battle.aresTurns > 0) bar.append(el('span', 'b-pill ares', '🎵 ARES BC+ (' + battle.aresTurns + 't)'));
   }
@@ -1033,14 +1220,15 @@
 
   function spawnWave() {
     const q = battle.quest;
-    const isBoss = battle.wave === battle.totalWaves;
-    const count = isBoss ? 1 : 3;
+    const isArena = battle.mode === 'arena';
+    const isBoss = !isArena && battle.wave === battle.totalWaves;
+    const count = isArena ? Math.min(5, q.enemies.length) : isBoss ? 1 : 3;
     battle.enemies = [];
     battle.targetSlot = null;
     for (let i = 0; i < count; i++) {
-      const uid = q.enemies[(battle.wave + i) % q.enemies.length];
+      const uid = isArena ? q.enemies[i % q.enemies.length] : q.enemies[(battle.wave + i) % q.enemies.length];
       const def = C.getUnit(uid) || C.UNITS[0];
-      const hp = Math.round((isBoss ? 4800 : 1900) * (1 + q.enemyLv * 0.14));
+      const hp = Math.round((isBoss ? 4800 : isArena ? 2400 : 1900) * (1 + q.enemyLv * 0.14));
       battle.enemies.push({
         slot: i,
         unitId: def.id,
@@ -1057,9 +1245,9 @@
         flash: 0
       });
     }
-    syncBgm(isBoss || q.region === 'Trial' ? 'boss' : 'battle');
-    $('battle-wave').textContent = 'Wave ' + battle.wave + '/' + battle.totalWaves;
-    $('battle-log').textContent = 'Wave ' + battle.wave + ' begins!';
+    syncBgm(isArena || isBoss || q.region === 'Trial' || battle.mode === 'fh' ? 'boss' : 'battle');
+    $('battle-wave').textContent = isArena ? 'ARENA' : ('Wave ' + battle.wave + '/' + battle.totalWaves);
+    $('battle-log').textContent = isArena ? (q.name + ' — Battle Start!') : ('Wave ' + battle.wave + ' begins!');
   }
 
   const AILMENT_ICON = { poison: '☠️', curse: '🚫', paralysis: '⚡' };
@@ -1193,14 +1381,25 @@
     }
     const focused = battle.targetSlot !== null ? living.find(e => e.slot === battle.targetSlot) : null;
     const targets = useBb ? living : [focused || living[0]];
+    let killsThisAction = 0;
     for (const t of targets) {
+      const wasAlive = t.hp > 0;
       const critChance = Math.min(0.85, (useSbb ? 0.45 : 0.30) + (p.critBonus || 0) * 0.25);
       const crit = Math.random() < critChance;
       const elMult = C.elementMultiplier(p.element, t.element);
       const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
       const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
       const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      const overkill = wasAlive && dmg > t.hp;
       t.hp = Math.max(0, t.hp - dmg);
+      if (wasAlive && t.hp === 0) killsThisAction++;
+      if (battle.mode === 'fh') {
+        battle.fhScore += Math.round(dmg * 0.6)
+          + (isSpark ? 1200 : 0)
+          + (elMult >= 1.3 ? 800 : 0)
+          + (crit ? 600 : 0)
+          + (overkill ? 1500 : 0);
+      }
       t.flash = 1;
       const ep = enemyPos(t, t.isBoss);
       spawnParticles(ep.x, ep.y, useBb);
@@ -1211,6 +1410,9 @@
       else if (crit) tags.push('CRIT');
       const col = useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
       battle.popups.push({ x: ep.x - 16, y: ep.y - 26, text: (tags.length ? tags.join(' ') + ' ' : '') + num(dmg), color: col, life: 1 });
+    }
+    if (battle.mode === 'fh' && killsThisAction >= 2) {
+      battle.fhScore += killsThisAction * 2500;
     }
     const extraNotes = [];
     if (useBb && p.role) {
@@ -1322,17 +1524,48 @@
     owner.over = true;
     clearBattleTimers(owner);
     renderBattleDeck();
-    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed','btn-act-attack','btn-act-bb','btn-act-guard','btn-act-auto']) {
+    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-repeat','btn-battle-speed','btn-act-attack','btn-act-bb','btn-act-guard','btn-act-auto']) {
       if ($(id)) $(id).disabled = true;
     }
     const q = owner.quest;
+    if (owner.mode === 'arena' && owner.opp) {
+      try {
+        const res = E.applyArenaResult(state, owner.opp.id, victory);
+        await persist(res.state);
+        if (battle !== owner) return;
+        $('battle-log').textContent = (victory ? 'ARENA VICTORY! ' : 'ARENA DEFEAT · ')
+          + '+' + num(res.abpGain) + ' ABP'
+          + (res.rankedUp ? (' · RANK UP: ' + res.rank.name + ' (+' + res.gemBonus + ' Gems!)') : '');
+        toast(victory ? ('Arena Win! +' + num(res.abpGain) + ' ABP') : 'Arena Defeat (+25 ABP)');
+      } catch (err) { $('battle-log').textContent = 'Arena save failed: ' + err.message; }
+      battleLater(owner, () => closeBattle(owner, false), 1500);
+      return;
+    }
+    if (owner.mode === 'fh' && owner.fhStage) {
+      if (victory) {
+        try {
+          const res = E.applyFhRun(state, owner.fhStage.id, owner.fhScore);
+          await persist(res.state);
+          if (battle !== owner) return;
+          $('battle-log').textContent = 'FH CLEAR! Score: ' + num(res.score)
+            + ' · +' + num(res.zelGain) + ' Zel · +' + res.gemGain + ' Gem(s)'
+            + (res.hrUp ? (' · HR UP: HR ' + res.fh.hr + '!') : '');
+          toast('Frontier Hunter cleared! Score: ' + num(res.score));
+        } catch (err) { $('battle-log').textContent = 'FH save failed: ' + err.message; }
+      } else {
+        $('battle-log').textContent = 'FH DEFEAT — Score: ' + num(owner.fhScore);
+      }
+      battleLater(owner, () => closeBattle(owner, false), 1500);
+      return;
+    }
     if (victory) {
       owner.rewardBase = state;
       owner.reward = E.applyQuestVictory(state, q.id);
       await settleBattle(owner);
     } else {
+      repeatRemaining = 0;
       $('battle-log').textContent = 'DEFEAT — upgrade your squad in Unit Box!';
-      battleLater(owner, () => closeBattle(owner), 1500);
+      battleLater(owner, () => closeBattle(owner, false), 1500);
     }
   }
 
@@ -1359,7 +1592,7 @@
     const q = owner.quest;
     $('battle-log').textContent = 'VICTORY! +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Dropped: ' + owner.reward.dropped.map(d => d.name).join(', ');
     toast('Quest cleared! Drops added to Unit Box.');
-    battleLater(owner, () => closeBattle(owner), 1500);
+    battleLater(owner, () => closeBattle(owner, true), 1500);
   }
 
   function advanceEntityAnim(ent) {
@@ -1746,6 +1979,37 @@
     battle.speed = battle.speed === 1 ? 2 : battle.speed === 2 ? 3 : 1;
     $('btn-battle-speed').textContent = battle.speed + '×';
   };
+  if ($('btn-battle-repeat')) $('btn-battle-repeat').onclick = () => {
+    if (!battle || battle.over || battle.mode !== 'quest') return;
+    repeatRemaining = repeatRemaining === 0 ? 3 : repeatRemaining === 3 ? 5 : repeatRemaining === 5 ? -1 : 0;
+    syncRepeatButton();
+    toast(repeatRemaining === -1 ? 'Auto-Repeat: ∞ (Infinite)' : repeatRemaining > 0 ? ('Auto-Repeat: ' + repeatRemaining + ' runs') : 'Auto-Repeat: OFF');
+  };
+  if ($('arena-tabs')) $('arena-tabs').addEventListener('click', ev => {
+    const t = ev.target.closest('[data-arena-tab]');
+    if (!t) return;
+    arenaTab = t.dataset.arenaTab;
+    renderArena();
+  });
+  if ($('box-filters')) $('box-filters').addEventListener('click', ev => {
+    const chip = ev.target.closest('.f-chip');
+    if (!chip) return;
+    if (chip.dataset.el) {
+      boxFilter.element = chip.dataset.el;
+      for (const b of $('box-filters').querySelectorAll('[data-el]')) {
+        b.classList.toggle('active', b.dataset.el === boxFilter.element);
+      }
+    } else if (chip.dataset.rar) {
+      const r = Number(chip.dataset.rar);
+      boxFilter.rarity = boxFilter.rarity === r ? 0 : r;
+      chip.classList.toggle('active', boxFilter.rarity === r);
+    } else if (chip.dataset.fav) {
+      boxFilter.favOnly = !boxFilter.favOnly;
+      chip.classList.toggle('active', boxFilter.favOnly);
+    }
+    boxPage = 0;
+    renderUnitBox();
+  });
   $('btn-battle-retreat').onclick = () => {
     if (!battle) return;
     if (battle.over) {

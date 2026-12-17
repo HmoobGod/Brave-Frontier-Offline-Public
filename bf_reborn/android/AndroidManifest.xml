@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.bravefrontier.reborn"
-    android:versionCode="9"
-    android:versionName="1.4.0-m5">
+    android:versionCode="10"
+    android:versionName="1.5.0-m6">
 
     <uses-sdk
         android:minSdkVersion="26"
         android:targetSdkVersion="35" />
 
-    <!-- Intentionally zero permissions: Brave Frontier Reborn operates 100% offline. -->
+    <!-- Intentionally zero permissions: Brave Frontier Unbound operates 100% offline. -->
 
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Brave Frontier Reborn"
+        android:label="Brave Frontier Unbound"
         android:supportsRtl="true"
         android:theme="@style/Theme.BFReborn"
         android:usesCleartextTraffic="false">

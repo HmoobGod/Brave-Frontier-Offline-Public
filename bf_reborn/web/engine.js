@@ -58,6 +58,16 @@
       Oracle:   [0.95, 1.00, 0.95, 1.18]
     }[u.typing] || [1, 1, 1, 1];
     const sp = C.getSphere(u.sphereId);
+    const spPicks = Array.isArray(u.sp) ? u.sp.map(id => C.getSpOption(id)).filter(Boolean) : [];
+    const spHp  = spPicks.reduce((a, o) => a + (o.hp  || 0), 0);
+    const spAtk = spPicks.reduce((a, o) => a + (o.atk || 0), 0);
+    const spDef = spPicks.reduce((a, o) => a + (o.def || 0), 0);
+    const spRec = spPicks.reduce((a, o) => a + (o.rec || 0), 0);
+    const spSpark = spPicks.reduce((a, o) => a + (o.spark || 0), 0);
+    const spCrit  = spPicks.reduce((a, o) => a + (o.crit  || 0), 0);
+    const spBcTurn = spPicks.reduce((a, o) => a + (o.bcTurn || 0), 0);
+    const spStatusImmune = spPicks.some(o => !!o.statusImmune);
+    const spSpent = spPicks.reduce((a, o) => a + (o.cost || 0), 0);
     const baseHp  = Math.round(def.hp  * ratio * tMod[0]) + (u.impHp  || 0);
     const baseAtk = Math.round(def.atk * ratio * tMod[1]) + (u.impAtk || 0);
     const baseDef = Math.round(def.def * ratio * tMod[2]) + (u.impDef || 0);
@@ -65,14 +75,20 @@
     return {
       level: lv,
       maxLv: def.maxLv,
-      hp:  Math.round(baseHp  * (1 + (sp ? sp.hp  : 0))),
-      atk: Math.round(baseAtk * (1 + (sp ? sp.atk : 0))),
-      def: Math.round(baseDef * (1 + (sp ? sp.def : 0))),
-      rec: Math.round(baseRec * (1 + (sp ? sp.rec : 0))),
+      hp:  Math.round(baseHp  * (1 + (sp ? sp.hp  : 0) + spHp)),
+      atk: Math.round(baseAtk * (1 + (sp ? sp.atk : 0) + spAtk)),
+      def: Math.round(baseDef * (1 + (sp ? sp.def : 0) + spDef)),
+      rec: Math.round(baseRec * (1 + (sp ? sp.rec : 0) + spRec)),
       bb:  u.bb || 1,
       sbbUnlocked: (u.bb || 1) >= MAX_BB && def.rarity >= 6,
       sphereId: sp ? sp.id : null,
       sphere: sp,
+      spPicks: spPicks.map(o => o.id),
+      spSpent,
+      spSpark,
+      spCrit,
+      spBcTurn,
+      spStatusImmune,
       impHp: u.impHp || 0,
       impAtk: u.impAtk || 0,
       impDef: u.impDef || 0,
@@ -209,6 +225,22 @@
         for (const [k, v] of Object.entries(s.town.mats)) fail(natural(v), 'Invalid town mat: ' + k);
       }
     }
+    if (s.arena !== undefined) {
+      fail(s.arena && typeof s.arena === 'object' && !Array.isArray(s.arena), 'Invalid saved arena');
+      for (const k of ['abp', 'wins', 'losses']) fail(s.arena[k] === undefined || natural(s.arena[k]), 'Invalid arena ' + k);
+      fail(s.arena.orbs === undefined || (natural(s.arena.orbs) && s.arena.orbs <= 3), 'Invalid arena orbs');
+    }
+    if (s.fh !== undefined) {
+      fail(s.fh && typeof s.fh === 'object' && !Array.isArray(s.fh), 'Invalid saved fh');
+      for (const k of ['totalScore', 'bestScore', 'runs']) fail(s.fh[k] === undefined || natural(s.fh[k]), 'Invalid fh ' + k);
+      fail(s.fh.hr === undefined || (natural(s.fh.hr) && s.fh.hr >= 1 && s.fh.hr <= 50), 'Invalid fh hr');
+    }
+    if (s.activePreset !== undefined) {
+      fail(natural(s.activePreset) && s.activePreset < 5, 'Invalid activePreset');
+    }
+    if (s.presets !== undefined) {
+      fail(Array.isArray(s.presets) && s.presets.length <= 5, 'Invalid saved presets');
+    }
     const owned = new Map(), spheres = new Set();
     let highest = 0n;
     for (const u of s.units) {
@@ -224,6 +256,10 @@
         fail(!!C.getSphere(u.sphereId) && !spheres.has(u.sphereId), 'Invalid or duplicate equipped sphere');
         spheres.add(u.sphereId);
       }
+      if (u.sp !== undefined) {
+        fail(Array.isArray(u.sp), 'Invalid saved unit sp');
+        for (const optId of u.sp) fail(!!C.getSpOption(optId), 'Unknown SP option: ' + optId);
+      }
       owned.set(u.id, u);
     }
     fail(BigInt(s.lastOwnedId) >= highest, 'Saved ID counter is behind owned units');
@@ -238,13 +274,19 @@
     return ba < bb ? -1 : ba > bb ? 1 : 0;
   }
 
-  function buildCards(s, query = '', sort = 'level', individual = false) {
+  function buildCards(s, query = '', sort = 'level', individual = false, filter = null) {
     validate(s);
     const q = String(query || '').trim().toLowerCase();
+    const fEl = filter && filter.element && filter.element !== 'all' ? filter.element : null;
+    const fRar = filter && filter.rarity ? Number(filter.rarity) : 0;
+    const fFav = !!(filter && filter.favOnly);
     const map = new Map();
     for (const u of s.units) {
       const def = C.getUnit(u.unitId);
       if (q && !def.name.toLowerCase().includes(q) && !String(u.unitId).includes(q)) continue;
+      if (fEl && def.element !== fEl) continue;
+      if (fRar && def.rarity < fRar) continue;
+      if (fFav && !u.favorite) continue;
       const key = (!individual && isUntouched(s, u)) ? (u.unitId + ':' + u.typing) : ('id:' + u.id);
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(u);
@@ -660,6 +702,140 @@
     return { state: validateStored(next), item, remaining: items[item.id] };
   }
 
+  const DEFAULT_ARENA = Object.freeze({ abp: 0, wins: 0, losses: 0, orbs: 3 });
+  const DEFAULT_FH = Object.freeze({ totalScore: 0, bestScore: 0, hr: 1, runs: 0 });
+  const DEFAULT_PRESET_NAMES = Object.freeze(['Quest', 'Trial', 'Arena', 'Vortex', 'Custom']);
+
+  function getArena(s) {
+    return Object.assign({}, DEFAULT_ARENA, (s && s.arena) || {});
+  }
+
+  function refillArenaOrbs(s) {
+    const next = clone(s);
+    const a = getArena(next);
+    a.orbs = 3;
+    next.arena = a;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), arena: a };
+  }
+
+  function applyArenaResult(s, oppId, won) {
+    const opp = C.ARENA_OPPONENTS.find(o => o.id === oppId);
+    fail(!!opp, 'Unknown Arena opponent: ' + oppId);
+    const next = clone(s);
+    const a = getArena(next);
+    fail(a.orbs >= 1, 'No Arena Orbs left — tap Recharge Orbs!');
+    const prevRank = C.getArenaRank(a.abp);
+    a.orbs -= 1;
+    let abpGain = 0, zelGain = 0, karmaGain = 0, gemBonus = 0;
+    if (won) {
+      a.wins += 1;
+      abpGain = opp.abpWin;
+      a.abp += abpGain;
+      zelGain = opp.zel;
+      karmaGain = opp.karma;
+      next.zel = (next.zel || 0) + zelGain;
+      next.karma = (next.karma || 0) + karmaGain;
+    } else {
+      a.losses += 1;
+      abpGain = 25;
+      a.abp += abpGain;
+    }
+    const newRank = C.getArenaRank(a.abp);
+    if (newRank.index > prevRank.index) {
+      for (let i = prevRank.index + 1; i <= newRank.index; i++) {
+        gemBonus += C.ARENA_RANKS[i].gemReward || 0;
+      }
+      next.gems = (next.gems || 0) + gemBonus;
+    }
+    next.arena = a;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), arena: a, abpGain, zelGain, karmaGain, gemBonus, rankedUp: newRank.index > prevRank.index, rank: newRank };
+  }
+
+  function getFh(s) {
+    return Object.assign({}, DEFAULT_FH, (s && s.fh) || {});
+  }
+
+  function applyFhRun(s, stageId, rawScore) {
+    const stg = C.FH_STAGES.find(x => x.id === stageId);
+    fail(!!stg, 'Unknown Frontier Hunter stage: ' + stageId);
+    const score = Math.max(0, Math.min(5000000, Math.round(Number(rawScore) || 0)));
+    const next = clone(s);
+    const fh = getFh(next);
+    const prevHr = fh.hr;
+    fh.runs += 1;
+    fh.totalScore += score;
+    if (score > fh.bestScore) fh.bestScore = score;
+    fh.hr = Math.min(50, 1 + Math.floor(fh.totalScore / 150000));
+    const hrUp = fh.hr > prevHr;
+    const bonusMult = score >= stg.targetScore ? 1.5 : 1.0;
+    const zelGain = Math.round(stg.zel * bonusMult);
+    const karmaGain = Math.round(stg.karma * bonusMult);
+    const gemGain = stg.gems + (hrUp ? (fh.hr - prevHr) * 2 : 0);
+    next.zel = (next.zel || 0) + zelGain;
+    next.karma = (next.karma || 0) + karmaGain;
+    next.gems = (next.gems || 0) + gemGain;
+    next.fh = fh;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), fh, score, zelGain, karmaGain, gemGain, hrUp, targetHit: score >= stg.targetScore };
+  }
+
+  function getPresets(s) {
+    const active = Number.isInteger(s && s.activePreset) ? s.activePreset : 0;
+    const raw = Array.isArray(s && s.presets) ? s.presets : [];
+    const ownedSet = new Set((s && Array.isArray(s.units)) ? s.units.map(u => u.id) : []);
+    const list = [];
+    for (let i = 0; i < 5; i++) {
+      const p = raw[i];
+      const baseSquad = i === active
+        ? (s && Array.isArray(s.squad) ? [...s.squad] : [])
+        : (p && Array.isArray(p.squad) ? p.squad.filter(id => ownedSet.has(id)).slice(0, 6) : (s && Array.isArray(s.squad) ? [...s.squad] : []));
+      list.push({
+        name: (p && typeof p.name === 'string' && p.name.trim()) ? p.name.trim() : DEFAULT_PRESET_NAMES[i],
+        squad: baseSquad
+      });
+    }
+    return { active, list };
+  }
+
+  function selectPreset(s, idx) {
+    const i = Number(idx);
+    fail(Number.isInteger(i) && i >= 0 && i < 5, 'Invalid squad preset slot');
+    const next = clone(s);
+    const { active, list } = getPresets(next);
+    list[active].squad = [...next.squad];
+    next.presets = list;
+    next.activePreset = i;
+    const targetSquad = list[i].squad.filter(id => next.units.some(u => u.id === id && C.getUnit(u.unitId).maxLv > 1)).slice(0, 6);
+    if (targetSquad.length) next.squad = targetSquad;
+    else list[i].squad = [...next.squad];
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), active: i, preset: list[i] };
+  }
+
+  function unlockUnitSp(s, targetId, optId) {
+    const opt = C.getSpOption(optId);
+    fail(!!opt, 'Unknown SP option: ' + optId);
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(targetId));
+    fail(!!u, 'Unit not found');
+    const def = C.getUnit(u.unitId);
+    fail(def && def.rarity >= 8, 'SP Enhancements are for ★8 Omni units only');
+    const picks = Array.isArray(u.sp) ? [...u.sp] : [];
+    fail(!picks.includes(opt.id), opt.name + ' is already unlocked');
+    const spent = picks.reduce((a, id) => a + (C.getSpOption(id)?.cost || 0), 0);
+    fail(spent + opt.cost <= 100, 'Exceeds 100 SP limit');
+    fail((next.zel || 0) >= opt.zel, 'Need ' + opt.zel.toLocaleString() + ' Zel');
+    fail((next.karma || 0) >= opt.karma, 'Need ' + opt.karma.toLocaleString() + ' Karma');
+    next.zel -= opt.zel;
+    next.karma -= opt.karma;
+    picks.push(opt.id);
+    u.sp = picks;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), unit: u, option: opt, spent: spent + opt.cost };
+  }
+
   function exportSave(s) {
     const valid = validate(clone(s));
     return JSON.stringify({
@@ -727,6 +903,14 @@
     craftItem,
     craftSphere,
     consumeItem,
+    getArena,
+    refillArenaOrbs,
+    applyArenaResult,
+    getFh,
+    applyFhRun,
+    getPresets,
+    selectPreset,
+    unlockUnitSp,
     exportSave,
     importSave
   });

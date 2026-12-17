@@ -357,6 +357,53 @@
     return { mitigate, heal, cleanse };
   }
 
+  // M6: Offline Arena Ranks & AI Challengers
+  const ARENA_RANKS = Object.freeze([
+    { name: 'Novice',     minAbp: 0,     gemReward: 0 },
+    { name: 'Tactician',  minAbp: 1000,  gemReward: 2 },
+    { name: 'Gladiator',  minAbp: 3000,  gemReward: 3 },
+    { name: 'Archmage',   minAbp: 7000,  gemReward: 4 },
+    { name: 'Khaos',      minAbp: 15000, gemReward: 5 },
+    { name: 'Skywalker',  minAbp: 30000, gemReward: 8 },
+    { name: 'Thanatos',   minAbp: 60000, gemReward: 15 }
+  ]);
+
+  const ARENA_OPPONENTS = Object.freeze([
+    { id: 'arena-rookie',     name: 'Vanguard Squad',    tier: 'Rookie',     lv: 28, abpWin: 350, zel: 12000, karma: 3000, bg: 'dungeon_battle_arena.jpg', enemies: [10015, 20015, 30015, 40015, 50015] },
+    { id: 'arena-challenger', name: 'Imperial Guard',    tier: 'Challenger', lv: 58, abpWin: 650, zel: 26000, karma: 6500, bg: 'dungeon_battle_arena.jpg', enemies: [10025, 20025, 40025, 50025, 60025] },
+    { id: 'arena-champion',   name: 'Omni Legends',      tier: 'Champion',   lv: 92, abpWin: 1100, zel: 52000, karma: 14000, bg: 'dungeon_battle_arena.jpg', enemies: [50757, 60527, 10607, 20577, 50917] }
+  ]);
+
+  // M6: Frontier Hunter Multi-Stage Courses
+  const FH_STAGES = Object.freeze([
+    { id: 'fh-entrance', name: 'FH Entrance',  waves: 3, enemyLv: 30, bg: 'dungeon_battle_colosseum.jpg', targetScore: 80000,  zel: 25000,  karma: 8000,  gems: 2, enemies: [10015, 20015, 30015, 40015] },
+    { id: 'fh-middle',   name: 'FH Middle',    waves: 4, enemyLv: 55, bg: 'dungeon_battle_colosseum.jpg', targetScore: 180000, zel: 48000,  karma: 16000, gems: 3, enemies: [10025, 20025, 30025, 50025, 60025] },
+    { id: 'fh-end',      name: 'FH End',       waves: 4, enemyLv: 78, bg: 'dungeon_battle_colosseum.jpg', targetScore: 320000, zel: 85000,  karma: 28000, gems: 5, enemies: [30447, 50757, 60527, 60667] },
+    { id: 'fh-terminus', name: 'FH Terminus',  waves: 5, enemyLv: 100,bg: 'dungeon_battle_colosseum.jpg', targetScore: 550000, zel: 140000, karma: 48000, gems: 8, enemies: [50525, 60425, 50917, 50757, 60527] }
+  ]);
+
+  // M6: Omni (8★) SP Enhancement Options (max 100 SP per unit)
+  const OMNI_SP_OPTIONS = Object.freeze([
+    { id: 'sp_all20',  name: '+20% All Stats',              cost: 20, zel: 25000, karma: 8000,  hp: 0.20, atk: 0.20, def: 0.20, rec: 0.20, spark: 0,    crit: 0,    bcTurn: 0, statusImmune: false },
+    { id: 'sp_spark50',name: '+50% Spark Damage',           cost: 30, zel: 35000, karma: 12000, hp: 0,    atk: 0,    def: 0,    rec: 0,    spark: 0.50, crit: 0,    bcTurn: 0, statusImmune: false },
+    { id: 'sp_critbc', name: '+30% Crit & +10 BC/turn',     cost: 25, zel: 30000, karma: 10000, hp: 0,    atk: 0,    def: 0,    rec: 0,    spark: 0,    crit: 0.30, bcTurn: 10,statusImmune: false },
+    { id: 'sp_immune', name: 'Status Immunity & +15% HP',   cost: 25, zel: 30000, karma: 10000, hp: 0.15, atk: 0,    def: 0,    rec: 0,    spark: 0,    crit: 0,    bcTurn: 0, statusImmune: true }
+  ]);
+  const SP_OPT_MAP = new Map(OMNI_SP_OPTIONS.map(o => [o.id, o]));
+
+  function getSpOption(optId) {
+    return optId ? (SP_OPT_MAP.get(String(optId)) || null) : null;
+  }
+
+  function getArenaRank(abp) {
+    const val = Number(abp || 0);
+    let rank = ARENA_RANKS[0];
+    for (const r of ARENA_RANKS) { if (val >= r.minAbp) rank = r; }
+    const idx = ARENA_RANKS.indexOf(rank);
+    const next = ARENA_RANKS[idx + 1] || null;
+    return { index: idx, name: rank.name, minAbp: rank.minAbp, nextAbp: next ? next.minAbp : null, nextName: next ? next.name : 'MAX' };
+  }
+
   function portraitPath(unitId) {
     return 'content/unit_archive/unit_ills_thum_' + unitId + '.png';
   }
@@ -379,10 +426,16 @@
     TOWN_FACILITIES,
     SPHERE_RECIPES,
     BGM_TRACKS,
+    ARENA_RANKS,
+    ARENA_OPPONENTS,
+    FH_STAGES,
+    OMNI_SP_OPTIONS,
     EVOLUTIONS,
     getUnit,
     getSphere,
     getItem,
+    getSpOption,
+    getArenaRank,
     getEvolution,
     getAtlasInfo,
     parseLeaderSkill,

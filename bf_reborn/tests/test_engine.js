@@ -130,4 +130,24 @@ const sp1 = E.craftSphere(use1.state, 'sacred_jewel');
 ok(E.getUnlockedSpheres(sp1.state).some(x => x.id === 'sacred_jewel'), 'Sphere House unlocks Sacred Jewel');
 ok(E.validateStored(sp1.state) === sp1.state, 'M5 state with Town, Items & Crafted Spheres passes validateStored');
 
-console.log('PASS: ' + checks + ' Brave Frontier Reborn engine checks verified');
+// M6: Arena, Frontier Hunter, Squad Presets, Unit Box filters & Omni SP Enhancements
+const a1 = E.applyArenaResult(sp1.state, 'arena-champion', true);
+ok(a1.arena.wins === 1 && a1.arena.orbs === 2 && a1.rankedUp && a1.rank.name === 'Tactician', 'Arena win grants ABP, rank-up & decrements orb');
+const a2 = E.refillArenaOrbs(a1.state);
+ok(a2.arena.orbs === 3, 'Arena Orbs recharge to 3/3');
+const fh1 = E.applyFhRun(a2.state, 'fh-middle', 200000);
+ok(fh1.fh.runs === 1 && fh1.fh.hr >= 2 && fh1.targetHit, 'Frontier Hunter run awards HR rank-up and target bonus');
+const pr1 = E.selectPreset(fh1.state, 2);
+ok(pr1.state.activePreset === 2 && E.getPresets(pr1.state).list.length === 5, 'Squad Preset switching preserves 5 presets');
+const fireCards = E.buildCards(pr1.state, '', 'level', false, { element: 'fire' });
+ok(fireCards.length > 0 && fireCards.every(c => c.def.element === 'fire'), 'Unit Box element filter returns only Fire units');
+let spState = JSON.parse(JSON.stringify(pr1.state));
+spState.units.push(E.makeOwned('999002', 50757, 'Lord', { xp: 1000 }));
+spState.lastOwnedId = '999002';
+const beforeSp = E.statsOf(spState.units.find(u => u.id === '999002'));
+const spUnlock = E.unlockUnitSp(spState, '999002', 'sp_all20');
+const afterSp = E.statsOf(spUnlock.state.units.find(u => u.id === '999002'));
+ok(afterSp.hp > beforeSp.hp && afterSp.spSpent === 20, 'Omni SP +20% All Stats increases HP and records 20 SP');
+ok(E.validateStored(spUnlock.state) === spUnlock.state, 'Full M6 state passes validateStored');
+
+console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

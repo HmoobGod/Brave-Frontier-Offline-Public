@@ -10,7 +10,7 @@ WEB_DIR="$ROOT_DIR/web"
 
 PRIVATE_ART_APK=""
 OUT_DIR="${BF_REBORN_OUT:-/tmp/bf-reborn-build}"
-APK_NAME="BF_Reborn_M5_signed.apk"
+APK_NAME="BF_Unbound_M6_signed.apk"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -63,7 +63,7 @@ out = pathlib.Path(sys.argv[3])
 
 unit_ids = set(re.findall(r'\bid:\s*(\d+)\b', cat))
 atlas_ids = set(re.findall(r'\batlasId:\s*(\d+)\b', cat))
-dungeons = set(re.findall(r'dungeon_battle_\d+\.jpg', cat))
+dungeons = set(re.findall(r'dungeon_battle_[\w]+\.jpg', cat))
 sounds = set(re.findall(r'content/sound/([\w.-]+\.mp3)', cat))
 npc_files = {'assets/content/event/navi_chara1_0.png'}
 ui_prefixes = (
@@ -165,7 +165,7 @@ if echo "$BADGING" | grep -q "uses-permission"; then
   exit 1
 fi
 echo "Permissions: 0 (100% offline, no INTERNET)"
-echo "$BADGING" | grep -F "versionCode='9'"
+echo "$BADGING" | grep -F "versionCode='10'"
 ln "$CANDIDATE" "$APK_OUT"
 sha256sum "$APK_OUT"
 ls -lh "$APK_OUT"

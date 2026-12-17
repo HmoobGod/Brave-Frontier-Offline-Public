@@ -22,7 +22,7 @@ if bash "$root/android/build_reborn.sh" --out-dir "$tmp/output" >"$tmp/log" 2>&1
 grep -q 'Required private input unavailable' "$tmp/log"
 [[ ! -e "$tmp/output" ]]
 echo 'PASS: incomplete input cannot build or publish'
-grep -q 'android:versionCode="9"' "$root/android/AndroidManifest.xml"
+grep -q 'android:versionCode="10"' "$root/android/AndroidManifest.xml"
 ! grep -q '<uses-permission' "$root/android/AndroidManifest.xml"
 ! grep -q 'genkeypair' "$root/android/build_reborn.sh"
-echo 'PASS: v9 source manifest, zero permissions, no key generation'
+echo 'PASS: v10 source manifest, zero permissions, no key generation'

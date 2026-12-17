@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Brave Frontier Reborn</title>
+<title>Brave Frontier Unbound</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,11 +18,11 @@
     <span class="hud-exp-txt" id="hud-exp-text">0 / 3750</span>
     <span class="hud-en-txt"><b id="hud-energy" class="en-inf">∞</b></span>
     <span class="hud-refill-txt">INFINITE</span>
-    <span class="hud-rank-val">Tactician</span>
+    <span class="hud-rank-val" id="hud-arena-rank">Novice</span>
     <span class="hud-gem-val"><b id="hud-gems">150</b></span>
     <span class="hud-zel-val"><b id="hud-zel">250,000</b></span>
     <span class="hud-karma-val"><b id="hud-karma">50,000</b></span>
-    <span class="hud-arena-orbs" aria-hidden="true"><i></i><i></i><i></i></span>
+    <button type="button" class="hud-arena-orbs" id="hud-arena-orbs" data-nav="arena" aria-label="Arena Orbs"><i></i><i></i><i></i></button>
   </header>
 
   <div id="toast" class="bf-toast" role="status" aria-live="polite"></div>
@@ -106,6 +106,17 @@
           <option value="recent">Recent</option>
         </select>
       </div>
+      <div id="box-filters" class="box-filters" aria-label="Unit filters">
+        <button type="button" class="f-chip active" data-el="all">All</button>
+        <button type="button" class="f-chip" data-el="fire">🔥 Fire</button>
+        <button type="button" class="f-chip" data-el="water">💧 Water</button>
+        <button type="button" class="f-chip" data-el="earth">🌿 Earth</button>
+        <button type="button" class="f-chip" data-el="thunder">⚡ Thunder</button>
+        <button type="button" class="f-chip" data-el="light">✨ Light</button>
+        <button type="button" class="f-chip" data-el="dark">🌑 Dark</button>
+        <button type="button" class="f-chip" data-rar="8">★8 Omni</button>
+        <button type="button" class="f-chip" data-fav="1">★ Fav</button>
+      </div>
       <div id="box-grid" class="unit-grid"></div>
       <div class="box-pages">
         <button id="box-prev" type="button" class="bf-btn sm">Prev</button>
@@ -117,6 +128,7 @@
     <!-- SQUAD EDITOR -->
     <section id="screen-squad" class="screen">
       <div class="box-head"><strong>ACTIVE SQUAD (6 UNITS)</strong><span class="muted">Tap any slot to swap</span></div>
+      <div id="squad-presets" class="preset-bar" aria-label="Squad presets"></div>
       <div id="squad-ls-banner" class="ls-banner">Leader Skill: —</div>
       <div id="squad-slots" class="squad-grid"></div>
       <div class="box-head" style="margin-top:10px"><strong>AVAILABLE HEROES</strong></div>
@@ -150,6 +162,17 @@
       <div id="town-content" class="town-list"></div>
     </section>
 
+    <!-- ARENA & FRONTIER HUNTER -->
+    <section id="screen-arena" class="screen">
+      <div class="box-head"><strong>ARENA &amp; FRONTIER HUNTER</strong><button type="button" class="bf-btn sm" data-nav="home">Home</button></div>
+      <div id="arena-tabs" class="quest-regions" role="tablist" aria-label="Endgame modes">
+        <button type="button" class="q-tab active" data-arena-tab="arena">Offline Arena</button>
+        <button type="button" class="q-tab" data-arena-tab="fh">Frontier Hunter</button>
+      </div>
+      <div id="arena-summary" class="arena-hero"></div>
+      <div id="arena-content" class="town-list"></div>
+    </section>
+
     <!-- SUMMON GATE -->
     <section id="screen-summon" class="screen">
       <div class="summon-stage">
@@ -169,8 +192,8 @@
     <!-- MENU -->
     <section id="screen-menu" class="screen">
       <div class="menu-card">
-        <h3>BRAVE FRONTIER REBORN</h3>
-        <p class="muted">100% Offline · M5 Combat Depth, 42 Sprite Atlases, Town &amp; BGM · Unlimited Box · ∞ Energy</p>
+        <h3>BRAVE FRONTIER UNBOUND</h3>
+        <p class="muted">100% Offline · M6 Arena, Frontier Hunter, Presets &amp; Omni SP · Unlimited Box · ∞ Energy</p>
         <div class="menu-row">
           <span>Summoner Name</span>
           <div class="menu-inline">
@@ -207,6 +230,7 @@
         <span id="battle-wave">Wave 1/3</span>
         <div class="battle-ctrls">
           <button id="btn-battle-auto" type="button" class="bf-btn sm gold">AUTO: ON</button>
+          <button id="btn-battle-repeat" type="button" class="bf-btn sm">REP: OFF</button>
           <button id="btn-battle-speed" type="button" class="bf-btn sm">2×</button>
           <button id="btn-battle-retreat" type="button" class="bf-btn sm danger">Retreat</button>
         </div>

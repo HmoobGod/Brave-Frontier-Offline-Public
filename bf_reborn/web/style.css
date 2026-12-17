@@ -272,3 +272,20 @@ dialog::backdrop{background:#000b}
 .b-unit.poisoned{border-color:#7be06b}
 .b-ailment{margin-left:3px;font-size:10px}
 
+/* M6: Arena Orbs button, Unit Box Filters, Squad Presets, Arena/FH & Omni SP */
+button.hud-arena-orbs{background:transparent;border:0;padding:0;cursor:pointer}
+.hud-arena-orbs i.empty{opacity:.22;filter:grayscale(1)}
+.box-filters{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.f-chip{background:#122031;border:1px solid #355272;color:#cfe3f7;border-radius:999px;padding:3px 8px;font-size:10.5px;font-weight:700;cursor:pointer}
+.f-chip.active{background:linear-gradient(180deg,#f5d77a,#b8831f);color:#140d02;border-color:#fff0b3}
+.preset-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.arena-hero{background:linear-gradient(180deg,#1c2a42,#0f1826);border:1px solid var(--gold-dim);border-radius:10px;padding:9px 10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.arena-hero strong{color:#ffe89c;font-size:13.5px;display:block}
+.arena-hero small{color:var(--muted);font-size:11px}
+.arena-opp-portraits{display:flex;gap:3px;margin-top:4px}
+.arena-opp-portraits img{width:28px;height:28px;border-radius:5px;border:1px solid #486688;object-fit:cover;background:#0a111a}
+.b-pill.fh{border-color:#ffd54f;color:#fff0a6;background:#2f2209}
+.sp-row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #2c4057}
+.sp-row small{display:block;font-size:10px;color:var(--muted)}
+
+

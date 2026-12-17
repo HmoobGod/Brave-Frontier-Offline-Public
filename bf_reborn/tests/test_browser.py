@@ -83,6 +83,8 @@ with sync_playwright() as p:
         assert "LS:" in page.locator("#battle-status-bar").inner_text()
         assert page.locator("#battle-items .b-item-btn").count() == 5
         assert "AUTO: ON" in page.locator("#btn-battle-auto").inner_text()
+        page.locator("#btn-battle-repeat").click()
+        assert "REP: 3×" in page.locator("#btn-battle-repeat").inner_text()
         page.locator("#btn-act-auto").click()
         assert "AUTO: OFF" in page.locator("#btn-battle-auto").inner_text()
         page.locator("#battle-items .b-item-btn[data-item-id='ares_flute']").click()
@@ -107,7 +109,21 @@ with sync_playwright() as p:
         page.locator("#town-content button:has-text('Forge')").first.click()
         page.wait_for_function("document.querySelector('#toast').textContent.includes('Forged')")
 
-        # 6. M3/M5: Sphere Equip & Menu Summoner Name + Audio Toggles + Save Export/Import/Rollback
+        # 5c. M6: Offline Arena & Frontier Hunter + Squad Presets + Unit Box Filters
+        page.locator("#hud-arena-orbs").click()
+        page.wait_for_selector("#screen-arena.active #arena-content .town-card")
+        page.locator("#arena-tabs button[data-arena-tab='fh']").click()
+        page.wait_for_selector("#arena-content .quest-card")
+        page.locator(".nav-btn[data-nav='squad']").click()
+        page.wait_for_selector("#squad-presets .f-chip")
+        page.locator("#squad-presets button[data-preset='1']").click()
+        page.wait_for_function("document.querySelector('#toast').textContent.includes('Squad 2')")
+        page.locator(".nav-btn[data-nav='unit']").click()
+        page.locator("#box-filters button[data-el='fire']").click()
+        assert page.locator("#box-grid .u-card").count() >= 1
+        page.locator("#box-filters button[data-el='all']").click()
+
+        # 6. M3/M5/M6: Sphere Equip & Menu Summoner Name + Audio Toggles + Save Export/Import/Rollback
         page.locator(".nav-btn[data-nav='home']").click()
         page.locator("#home-squad-stage .home-slot").first.click()
         page.wait_for_selector("#dlg-unit[open] #sphere-select")
@@ -117,6 +133,7 @@ with sync_playwright() as p:
         assert page.evaluate("window.bfRebornHandleBack()") is True
 
         page.locator(".nav-btn[data-nav='menu']").click()
+        assert "UNBOUND" in page.locator("#screen-menu h3").first.inner_text()
         page.locator("#opt-bgm").click()
         page.wait_for_function("document.querySelector('#opt-bgm').textContent === 'OFF'")
         page.locator("#opt-sfx").click()
@@ -139,7 +156,7 @@ with sync_playwright() as p:
         assert page.locator("#hud-name").inner_text() == "HmoobGod"
         assert not errors, errors
         ctx.close()
-        print(f"{width}px Brave Frontier Reborn M5 E2E (HUD ∞, Box, Fusion, Town, Spheres, Summon ×10, Battle+Items, Audio, Backup/Restore, Reload) PASS")
+        print(f"{width}px Brave Frontier Unbound M6 E2E (HUD ∞, Box+Filters, Fusion, Town, Arena+FH, Presets, Spheres, Summon ×10, Battle+Items+Repeat, Audio, Backup/Restore, Reload) PASS")
 
     browser.close()
 srv.shutdown()
