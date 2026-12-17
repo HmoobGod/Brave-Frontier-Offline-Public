@@ -10,13 +10,15 @@ WEB_DIR="$ROOT_DIR/web"
 
 PRIVATE_ART_APK=""
 OUT_DIR="${BF_REBORN_OUT:-/tmp/bf-reborn-build}"
-APK_NAME="BF_Unbound_M6_signed.apk"
+APK_NAME="BF_Unbound_M7_signed.apk"
+EXTRA_ART_DIR=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --private-art-apk) PRIVATE_ART_APK="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --apk-name) APK_NAME="$2"; shift 2 ;;
+    --extra-art-dir) EXTRA_ART_DIR="$2"; shift 2 ;;
     *) echo "Unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -119,6 +121,14 @@ print(f"Merged private art: {len(copied_u)} unit portraits, {len(copied_d)} dung
 PY
 fi
 
+# 2b. Optionally merge private M7 art staged outside git (content/logincampaign, content/battle)
+if [[ -n "$EXTRA_ART_DIR" ]]; then
+  [[ -d "$EXTRA_ART_DIR/content" ]] || { echo 'Extra art dir must contain content/' >&2; exit 1; }
+  mkdir -p "$ASSETS_DIR/content"
+  cp -R "$EXTRA_ART_DIR/content/." "$ASSETS_DIR/content/"
+  echo "Merged extra private art: $(find "$EXTRA_ART_DIR/content" -type f | wc -l) files"
+fi
+
 # 3. Compile resources & link assets
 "$BT/aapt2" compile --dir "$SCRIPT_DIR/res" -o "$WORK_DIR/res.zip"
 "$BT/aapt2" link \
@@ -165,7 +175,7 @@ if echo "$BADGING" | grep -q "uses-permission"; then
   exit 1
 fi
 echo "Permissions: 0 (100% offline, no INTERNET)"
-echo "$BADGING" | grep -F "versionCode='11'"
+echo "$BADGING" | grep -F "versionCode='12'"
 ln "$CANDIDATE" "$APK_OUT"
 sha256sum "$APK_OUT"
 ls -lh "$APK_OUT"

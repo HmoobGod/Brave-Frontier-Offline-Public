@@ -235,6 +235,12 @@
       for (const k of ['totalScore', 'bestScore', 'runs']) fail(s.fh[k] === undefined || natural(s.fh[k]), 'Invalid fh ' + k);
       fail(s.fh.hr === undefined || (natural(s.fh.hr) && s.fh.hr >= 1 && s.fh.hr <= 50), 'Invalid fh hr');
     }
+    if (s.login !== undefined) {
+      fail(s.login && typeof s.login === 'object' && !Array.isArray(s.login), 'Invalid saved login');
+      fail(natural(s.login.claimed) && s.login.claimed <= C.LOGIN_DAYS, 'Invalid login progress');
+      fail(s.login.cycles === undefined || natural(s.login.cycles), 'Invalid login cycles');
+      fail(s.login.lastDay === null || s.login.lastDay === undefined || isDayKey(s.login.lastDay), 'Invalid login day');
+    }
     if (s.activePreset !== undefined) {
       fail(natural(s.activePreset) && s.activePreset < 5, 'Invalid activePreset');
     }
@@ -836,6 +842,80 @@
     return { state: validateStored(next), unit: u, option: opt, spent: spent + opt.cost };
   }
 
+  // ===== M7: Brave Burst 2022 Login Campaign (offline, local calendar day) =====
+  const DAY_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const DEFAULT_LOGIN = Object.freeze({ claimed: 0, cycles: 0, lastDay: null });
+
+  function isDayKey(k) {
+    const m = typeof k === 'string' && DAY_KEY_RE.exec(k);
+    if (!m) return false;
+    const mo = Number(m[2]), d = Number(m[3]);
+    return mo >= 1 && mo <= 12 && d >= 1 && d <= 31;
+  }
+
+  function localDayKey(date = new Date()) {
+    const p = n => String(n).padStart(2, '0');
+    return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
+  }
+
+  function getLogin(s) {
+    return Object.assign({}, DEFAULT_LOGIN, (s && s.login) || {});
+  }
+
+  // Which campaign day would be claimed next, and whether it can be claimed today.
+  // A day can be claimed once per local calendar day; moving the clock backwards never re-opens a claim.
+  function loginStatus(s, dayKey) {
+    fail(isDayKey(dayKey), 'Invalid calendar day');
+    const lg = getLogin(s);
+    const nextDay = lg.claimed >= C.LOGIN_DAYS ? 1 : lg.claimed + 1;
+    const canClaim = lg.lastDay === null || dayKey > lg.lastDay;
+    return { claimed: lg.claimed >= C.LOGIN_DAYS ? 0 : lg.claimed, cycles: lg.cycles, lastDay: lg.lastDay, nextDay, canClaim };
+  }
+
+  function claimLogin(s, dayKey, rng = Math.random) {
+    const st = loginStatus(s, dayKey);
+    fail(st.canClaim, 'Login reward already claimed today');
+    const reward = C.LOGIN_CAMPAIGN[st.nextDay - 1];
+    fail(!!reward && reward.day === st.nextDay, 'Missing login reward');
+    const next = clone(s);
+    let seq = BigInt(next.lastOwnedId);
+    const granted = [];
+    const grantUnit = (unitId, typing) => {
+      fail(!!C.getUnit(unitId), 'Unknown reward unit: ' + unitId);
+      seq += 1n;
+      const u = makeOwned(String(seq), unitId, typing || 'Lord');
+      next.units.push(u);
+      granted.push(u);
+    };
+    if (reward.gems) next.gems = (next.gems || 0) + reward.gems;
+    if (reward.karma) next.karma = (next.karma || 0) + reward.karma;
+    if (reward.zel) next.zel = (next.zel || 0) + reward.zel;
+    if (reward.items) {
+      const items = getItems(next);
+      for (const [k, v] of Object.entries(reward.items)) {
+        fail(!!C.getItem(k), 'Unknown reward item: ' + k);
+        items[k] = (items[k] || 0) + v;
+      }
+      next.items = items;
+    }
+    for (const uid of reward.units || []) grantUnit(uid, 'Lord');
+    if (reward.randomUnit) {
+      const pool = C.SUMMON_POOL.filter(d => d.rarity === reward.randomUnit);
+      fail(pool.length > 0, 'Empty reward pool');
+      const def = pool[Math.floor(rng() * pool.length) % pool.length];
+      grantUnit(def.id, C.TYPINGS[Math.floor(rng() * C.TYPINGS.length) % C.TYPINGS.length]);
+    }
+    const completesCycle = st.nextDay === C.LOGIN_DAYS;
+    next.login = {
+      claimed: st.nextDay,
+      cycles: getLogin(s).cycles + (completesCycle ? 1 : 0),
+      lastDay: dayKey
+    };
+    next.lastOwnedId = String(seq);
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validateStored(next), day: st.nextDay, reward, granted };
+  }
+
   function exportSave(s) {
     const valid = validate(clone(s));
     return JSON.stringify({
@@ -896,6 +976,11 @@
     applyEvolution,
     setSummonerName,
     getItems,
+    getLogin,
+    loginStatus,
+    claimLogin,
+    localDayKey,
+    isDayKey,
     getTown,
     getUnlockedSpheres,
     harvestTown,

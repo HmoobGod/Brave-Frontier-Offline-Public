@@ -37,6 +37,7 @@
         <img class="home-char-frame" src="content/home/character_frame.png" alt="">
         <div id="home-orbs-layer" class="home-orbs-layer" aria-hidden="true"></div>
         <span class="home-leader-tag">LEADER</span>
+        <button type="button" id="btn-home-login" class="home-login-btn" aria-label="Login Campaign">🎁 <span id="home-login-text">LOGIN</span></button>
       </div>
 
       <!-- Authentic Golden-Sepia Gear Parchment Lower Stage -->
@@ -274,6 +275,18 @@
   <div class="dlg-head"><h3 id="dlg-unit-title">Unit</h3><button type="button" class="bf-btn sm" data-close="dlg-unit">✕</button></div>
   <div id="dlg-unit-err" class="dlg-err"></div>
   <div id="dlg-unit-body"></div>
+</dialog>
+
+<!-- M7 Brave Burst 2022 Login Campaign (25-day calendar) -->
+<dialog id="dlg-login">
+  <div class="dlg-head"><h3>Login Campaign</h3><button type="button" class="bf-btn sm" data-close="dlg-login">✕</button></div>
+  <img id="login-banner" class="login-banner" src="content/logincampaign/Feb2022_login_banner.png" alt="Brave Burst 2022 Login Campaign">
+  <div id="login-status" class="muted"></div>
+  <div id="login-grid" class="login-grid"></div>
+  <div class="dlg-actions">
+    <button type="button" class="bf-btn" data-close="dlg-login">Close</button>
+    <button id="btn-login-claim" type="button" class="bf-btn gold">Claim</button>
+  </div>
 </dialog>
 
 <!-- Fusion / Enhance Confirmation Dialog -->

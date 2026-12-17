@@ -1,7 +1,7 @@
 name: Reborn M4 source regression
 on:
   push:
-    branches: [bf-reborn-m4, bf-reborn-m5, bf-reborn-m6]
+    branches: [bf-reborn-m4, bf-reborn-m5, bf-reborn-m6, bf-unbound-m7]
     paths: ['bf_reborn/**', '.github/workflows/reborn-m4-maintenance.yml']
 permissions:
   contents: read
@@ -141,3 +141,93 @@ jobs:
           console.log(E.exportSave(s));
           JS
           M3_FIXTURE="$LEGACY/m3.json" python bf_reborn/tests/test_journal_diagnostics.py
+      - name: M7 Login Campaign, Extra Skills and UBB (real Chromium)
+        if: always()
+        run: python bf_reborn/tests/test_m7_features.py
+
+  m7-signer-crosscheck:
+    # Cross-checks the pure-Python repack/zipalign/v2+v3 signer against the official
+    # Android build-tools, using only public source and a throwaway CI-only test key.
+    # The persistent release keystore and private art are never used here.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Official SDK tools, public base APK, repack, align and sign
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install cryptography==44.0.2
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not found}}"
+          BT="$SDK/build-tools/35.0.0"
+          JAR="$SDK/platforms/android-35/android.jar"
+          if [[ ! -x "$BT/aapt2" || ! -f "$JAR" ]]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          fi
+          W="$(mktemp -d)"
+          A=bf_reborn/android
+          # 1. Public base APK that mimics M6.1: versionCode 11 / 1.5.1-m6, M6.1-era web files.
+          sed -e 's/android:versionCode="12"/android:versionCode="11"/' -e 's/1.6.0-m7/1.5.1-m6/' "$A/AndroidManifest.xml" > "$W/AndroidManifest.xml"
+          mkdir -p "$W/assets/reborn" "$W/classes" "$W/dex"
+          git fetch --no-tags --depth=1 origin c4f4e5d384b5b55adf7cd299af59df5c4878352e
+          for f in index.html style.css catalog.js engine.js store.js app.js; do git show "FETCH_HEAD:bf_reborn/web/$f" > "$W/assets/reborn/$f"; done
+          "$BT/aapt2" compile --dir "$A/res" -o "$W/res.zip"
+          "$BT/aapt2" link -I "$JAR" --manifest "$W/AndroidManifest.xml" -A "$W/assets" -o "$W/base_unsigned.apk" "$W/res.zip"
+          javac --release 8 -cp "$JAR" -d "$W/classes" "$A/src/org/bravefrontier/reborn/RebornActivity.java"
+          "$BT/d8" --min-api 26 --lib "$JAR" --output "$W/dex" $(find "$W/classes" -name '*.class' | sort)
+          python - "$W/base_unsigned.apk" "$W/dex/classes.dex" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1], 'a', compression=zipfile.ZIP_DEFLATED) as z:
+              z.write(sys.argv[2], 'classes.dex')
+          PY
+          "$BT/zipalign" -f -p 4 "$W/base_unsigned.apk" "$W/base_aligned.apk"
+          # Throwaway CI-only RSA key (NOT the persistent release signer)
+          keytool -genkeypair -keystore "$W/ci-test.p12" -storetype PKCS12 -storepass citest -keypass citest \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI Throwaway" > /dev/null 2>&1
+          "$BT/apksigner" sign --ks "$W/ci-test.p12" --ks-pass pass:citest --ks-key-alias androiddebugkey --out "$W/base_signed.apk" "$W/base_aligned.apk"
+          # 2. Private-art stand-in (public generated PNGs, same paths as M7 private art)
+          mkdir -p "$W/art/content/logincampaign" "$W/art/content/battle"
+          python - "$W/art/content" <<'PY'
+          import struct, sys, zlib
+          def png(w, h):
+              raw = b''.join(b'\0' + b'\xff\x80\x20' * w for _ in range(h))
+              ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+              return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
+          d = sys.argv[1]
+          open(d + '/logincampaign/Feb2022_login_banner.png', 'wb').write(png(59, 19))
+          open(d + '/battle/buff_ubb_icon.png', 'wb').write(png(38, 21))
+          for i in range(1, 26):
+              open(d + '/logincampaign/Feb2022_login_icon_day%d.png' % i, 'wb').write(png(10 + i, 10 + i))
+          PY
+          # 3. Exactly the release path: repack signed base -> align -> Python v2+v3 sign
+          python "$A/apk_repack.py" "$W/base_signed.apk" "$W/m7_unsigned.apk" --web-dir bf_reborn/web \
+            --extra-art-dir "$W/art" --old-version-name 1.5.1-m6 --version-code 12 --version-name 1.6.0-m7
+          "$BT/zipalign" -c -p 4 "$W/m7_unsigned.apk"
+          CI_P12_PASS=citest python "$A/apk_sign.py" sign "$W/m7_unsigned.apk" "$W/m7_signed.apk" --p12 "$W/ci-test.p12" --pass-env CI_P12_PASS --min-sdk 26
+          # 4. Official verification
+          "$BT/zipalign" -c -p 4 "$W/m7_signed.apk"
+          "$BT/apksigner" verify --verbose --print-certs "$W/m7_signed.apk" | tee "$W/verify.txt"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$W/verify.txt"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$W/verify.txt"
+          [[ "$(grep -F 'Signer #1 certificate SHA-256' "$W/verify.txt" | awk '{print $NF}')" == "$(keytool -list -v -keystore "$W/ci-test.p12" -storepass citest | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')" ]]
+          BADGING="$("$BT/aapt2" dump badging "$W/m7_signed.apk")"
+          echo "$BADGING" | head -3
+          echo "$BADGING" | grep -F "package: name='org.bravefrontier.reborn' versionCode='12' versionName='1.6.0-m7'"
+          if echo "$BADGING" | grep -q "uses-permission"; then echo 'Unexpected permission'; exit 1; fi
+          python - "$W/m7_signed.apk" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None
+          n = set(z.namelist())
+          assert 'assets/reborn/content/logincampaign/Feb2022_login_icon_day25.png' in n
+          assert 'assets/reborn/content/battle/buff_ubb_icon.png' in n
+          assert b'LOGIN_CAMPAIGN' in z.read('assets/reborn/catalog.js')
+          assert not any(x.startswith('META-INF/') for x in n)
+          print('PASS: repacked M7 APK contents, CRC, private-art paths and M7 web code')
+          PY
+          # 5. Same tool on an official-zipaligned APK must also verify (no repack)
+          CI_P12_PASS=citest python "$A/apk_sign.py" sign "$W/base_aligned.apk" "$W/base_py.apk" --p12 "$W/ci-test.p12" --pass-env CI_P12_PASS --min-sdk 26
+          "$BT/apksigner" verify "$W/base_py.apk"
+          echo 'PASS: Python repack/zipalign/v2+v3 signer accepted by official zipalign and apksigner'

@@ -404,6 +404,75 @@
     return { index: idx, name: rank.name, minAbp: rank.minAbp, nextAbp: next ? next.minAbp : null, nextName: next ? next.name : 'MAX' };
   }
 
+  // M7: Ultimate Brave Burst — third BB gauge tier for 7★ and Omni (8★) units
+  const UBB_MIN_RARITY = 7;
+  const UBB_GAUGE = 300;
+
+  function hasUbb(def) {
+    return !!def && def.maxLv > 1 && def.rarity >= UBB_MIN_RARITY;
+  }
+
+  // M7: Extra Skills — passive skills carried by 7★ and Omni units.
+  // Effects are offline approximations keyed by element; not datamined per-unit values.
+  const EXTRA_SKILLS = Object.freeze({
+    fire:    { name: 'Blazing Resolve',   atk: 0.25, hp: 0.10, def: 0,    rec: 0,    crit: 0.10, spark: 0,    bcTurn: 0, desc: '+25% ATK, +10% HP, +10% Crit' },
+    water:   { name: 'Glacial Bastion',   atk: 0,    hp: 0.15, def: 0.20, rec: 0.10, crit: 0,    spark: 0,    bcTurn: 4, desc: '+15% HP, +20% DEF, +10% REC, +4 BC/turn' },
+    earth:   { name: 'Verdant Fortitude', atk: 0,    hp: 0.25, def: 0.15, rec: 0,    crit: 0,    spark: 0,    bcTurn: 0, desc: '+25% HP, +15% DEF' },
+    thunder: { name: 'Storm Momentum',    atk: 0.15, hp: 0,    def: 0,    rec: 0,    crit: 0.15, spark: 0.20, bcTurn: 0, desc: '+15% ATK, +15% Crit, +20% Spark' },
+    light:   { name: 'Radiant Grace',     atk: 0.10, hp: 0.10, def: 0.10, rec: 0.20, crit: 0,    spark: 0,    bcTurn: 2, desc: '+10% ATK/HP/DEF, +20% REC, +2 BC/turn' },
+    dark:    { name: 'Abyssal Hunger',    atk: 0.30, hp: 0,    def: 0,    rec: 0,    crit: 0,    spark: 0.15, bcTurn: 0, desc: '+30% ATK, +15% Spark' }
+  });
+
+  function getExtraSkill(def) {
+    if (!hasUbb(def)) return null;
+    const base = EXTRA_SKILLS[def.element];
+    if (!base) return null;
+    // Omni (8★) units carry an empowered Extra Skill (+50% potency)
+    const k = def.rarity >= 8 ? 1.5 : 1;
+    const r = v => Math.round(v * k * 100) / 100;
+    return Object.freeze({
+      name: (def.rarity >= 8 ? 'Omni ' : '') + base.name,
+      atk: r(base.atk), hp: r(base.hp), def: r(base.def), rec: r(base.rec),
+      crit: r(base.crit), spark: r(base.spark), bcTurn: Math.round(base.bcTurn * k),
+      desc: def.rarity >= 8 ? base.desc + ' (Omni ×1.5)' : base.desc
+    });
+  }
+
+  // M7: Brave Burst 2022 Login Campaign (25 days; original Feb 2022 Global calendar art).
+  // Rewards are this offline build's equivalents of the icons shown.
+  const LOGIN_DAYS = 25;
+  const LOGIN_CAMPAIGN = Object.freeze([
+    { day: 1,  label: '1 Gem + 200 Karma',       gems: 1, karma: 200 },
+    { day: 2,  label: 'Mystery Rainbow Unit',    randomUnit: 7 },
+    { day: 3,  label: '1 Gem + 200 Karma',       gems: 1, karma: 200 },
+    { day: 4,  label: 'Fujin ×1 + Ares\' Flute ×2', items: { fujin: 1, ares_flute: 2 } },
+    { day: 5,  label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 6,  label: 'Summon Ticket (5 Gems)',  gems: 5 },
+    { day: 7,  label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 8,  label: 'Imp Trio',                units: [40432, 10452, 20442] },
+    { day: 9,  label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 10, label: '200,000 Zel',             zel: 200000 },
+    { day: 11, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 12, label: 'Summon Ticket (5 Gems)',  gems: 5 },
+    { day: 13, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 14, label: 'Burst Queen',             units: [750004] },
+    { day: 15, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 16, label: 'Almighty Imp ×3',         units: [50612, 50612, 50612] },
+    { day: 17, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 18, label: 'Metal Crystal ×5 + High Cure ×5', units: [60085, 60085, 60085, 60085, 60085], items: { high_cure: 5 } },
+    { day: 19, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 20, label: 'Summon Ticket (5 Gems)',  gems: 5 },
+    { day: 21, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
+    { day: 22, label: 'Omni Frog',               units: [750003] },
+    { day: 23, label: '1 Gem + 500 Karma',       gems: 1, karma: 500 },
+    { day: 24, label: 'Hero Selector (Omni Unit)', randomUnit: 8 },
+    { day: 25, label: '1 Gem + 500 Karma',       gems: 1, karma: 500 }
+  ]);
+
+  function loginIconPath(day) {
+    return 'content/logincampaign/Feb2022_login_icon_day' + day + '.png';
+  }
+
   function portraitPath(unitId) {
     return 'content/unit_archive/unit_ills_thum_' + unitId + '.png';
   }
@@ -431,6 +500,14 @@
     FH_STAGES,
     OMNI_SP_OPTIONS,
     EVOLUTIONS,
+    UBB_MIN_RARITY,
+    UBB_GAUGE,
+    EXTRA_SKILLS,
+    LOGIN_DAYS,
+    LOGIN_CAMPAIGN,
+    hasUbb,
+    getExtraSkill,
+    loginIconPath,
     getUnit,
     getSphere,
     getItem,

@@ -289,3 +289,24 @@ button.hud-arena-orbs{background:transparent;border:0;padding:0;cursor:pointer}
 .sp-row small{display:block;font-size:10px;color:var(--muted)}
 
 
+
+/* ===== M7: Login Campaign, UBB gauge & Extra Skill ===== */
+.home-login-btn{position:absolute;top:2.5%;right:2%;z-index:5;padding:4px 8px;border-radius:12px;border:2px solid #b8862b;background:linear-gradient(#5a3a12,#2b1a06);color:#ffe78a;font:800 clamp(10px,3vw,13px)/1 Georgia,serif;text-shadow:0 1px 2px #000;box-shadow:0 2px 6px #000a}
+.home-login-btn.ready{border-color:#ffe36e;animation:loginPulse 1.4s ease-in-out infinite}
+@keyframes loginPulse{50%{box-shadow:0 0 14px #ffe36eee}}
+#dlg-login{max-width:min(96vw,620px)}
+.login-banner{display:block;width:100%;height:auto;border-radius:8px;margin:4px 0}
+.login-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0;max-height:52vh;overflow:auto}
+.login-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border:1px solid #5b4a2a;border-radius:6px;background:#1b140b}
+.login-cell img{width:100%;max-width:64px;aspect-ratio:1;object-fit:contain}
+.login-cell small{font-size:8.5px;line-height:1.1;text-align:center;color:#e8d9b0}
+.login-cell.done{opacity:.55}
+.login-cell.today{border-color:#ffe36e;box-shadow:0 0 9px #ffe36eaa}
+.login-stamp{position:absolute;top:2px;right:4px;font-style:normal;font-weight:900;color:#7dffb3;text-shadow:0 0 3px #000}
+.login-day-fb{display:grid;place-items:center;width:48px;height:48px;font:900 20px Georgia,serif;color:#ffe78a}
+.b-unit.ubb-ready{border-color:#ff6bf2;box-shadow:0 0 13px #ff6bf2cc,inset 0 0 9px #9ff3ff66}
+.b-bb.ubb div{background:linear-gradient(90deg,#ff3fd0,#8a7bff,#6ff7ff,#fff7a8)}
+.b-pill.ubb{display:inline-flex;align-items:center;gap:3px;border-color:#ff6bf2;color:#ffd8fb}
+.b-pill.ubb img{height:12px;width:auto}
+.es-line{color:#ffd88a}
+.ubb-line{color:#f4b6ff}

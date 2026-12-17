@@ -337,6 +337,64 @@
       if (orbs) orbs.append(orbCell);
     }
     renderGateCarousel();
+    renderHomeLogin();
+  }
+
+  // ===== M7 BRAVE BURST 2022 LOGIN CAMPAIGN =====
+  function loginStatusToday() {
+    try { return E.loginStatus(state, E.localDayKey()); } catch (_) { return null; }
+  }
+
+  function renderHomeLogin() {
+    const btn = $('btn-home-login');
+    if (!btn || !state) return;
+    const st = loginStatusToday();
+    btn.classList.toggle('ready', !!(st && st.canClaim));
+    $('home-login-text').textContent = st && st.canClaim ? ('DAY ' + st.nextDay + '!') : 'LOGIN';
+  }
+
+  function renderLoginCampaign() {
+    const st = loginStatusToday();
+    const grid = $('login-grid');
+    grid.replaceChildren();
+    if (!st) { $('login-status').textContent = 'Device date unavailable.'; $('btn-login-claim').disabled = true; return; }
+    for (const r of C.LOGIN_CAMPAIGN) {
+      const done = r.day <= st.claimed;
+      const today = st.canClaim && r.day === st.nextDay;
+      const cell = el('div', 'login-cell' + (done ? ' done' : '') + (today ? ' today' : ''));
+      cell.dataset.day = String(r.day);
+      cell.title = 'Day ' + r.day + ': ' + r.label;
+      const img = document.createElement('img');
+      img.src = C.loginIconPath(r.day);
+      img.alt = 'Day ' + r.day;
+      img.onerror = () => { img.remove(); cell.prepend(el('b', 'login-day-fb', String(r.day))); };
+      cell.append(img, el('small', '', r.label));
+      if (done) cell.append(el('i', 'login-stamp', '✔'));
+      grid.append(cell);
+    }
+    $('login-status').textContent = st.canClaim
+      ? ('Day ' + st.nextDay + ' reward is ready: ' + C.LOGIN_CAMPAIGN[st.nextDay - 1].label)
+      : ('Claimed ' + st.claimed + '/' + C.LOGIN_DAYS + ' today. Come back tomorrow for Day ' + st.nextDay + '.')
+        + (st.cycles ? ' · Campaigns completed: ' + st.cycles : '');
+    $('btn-login-claim').disabled = !st.canClaim || saving;
+  }
+
+  function openLoginCampaign() {
+    if (!state) return;
+    renderLoginCampaign();
+    if (!$('dlg-login').open) $('dlg-login').showModal();
+  }
+
+  async function claimLoginReward() {
+    if (!state || saving) return;
+    let res;
+    try { res = E.claimLogin(state, E.localDayKey()); } catch (err) { toast(err.message); renderLoginCampaign(); return; }
+    try {
+      await persist(res.state, 'Day ' + res.day + ' claimed: ' + res.reward.label
+        + (res.granted.length && res.reward.randomUnit ? ' → ' + C.getUnit(res.granted[0].unitId).name : ''));
+    } catch (_) { /* persist already reported the failure; nothing granted */ }
+    if ($('dlg-login').open) renderLoginCampaign();
+    renderHomeLogin();
   }
 
   function renderUnitBox() {
@@ -408,6 +466,13 @@
       el('div', 'muted', 'BB: ' + def.bbName + ' (Lv.' + st.bb + '/' + E.MAX_BB + ')' + (hasAtlas ? ' · ✦ Animated Sprite' : '')),
       el('div', 'muted', 'LS: ' + def.ls + (st.sbbUnlocked ? ' · ★ SBB UNLOCKED' : ''))
     );
+    const es = C.getExtraSkill(def);
+    if (es) {
+      info.append(
+        el('div', 'muted es-line', 'ES: ' + es.name + ' — ' + es.desc),
+        el('div', 'muted ubb-line', 'UBB: Ultimate ' + def.bbName + (st.sbbUnlocked ? ' · ★ UBB READY (3rd gauge)' : ' · unlocks with SBB'))
+      );
+    }
     header.append(port, info);
     body.append(header);
 
@@ -1075,17 +1140,20 @@
       const st = E.statsOf(u);
       const sp = st.sphere;
       const role = C.getCombatRole(def);
-      const maxHp = Math.round(st.hp * (1 + ls.hp));
+      const es = C.getExtraSkill(def) || { hp: 0, atk: 0, def: 0, rec: 0, crit: 0, spark: 0, bcTurn: 0, name: null };
+      const ubbUnlocked = !!st.sbbUnlocked && C.hasUbb(def);
+      const maxHp = Math.round(st.hp * (1 + ls.hp + es.hp));
       return {
         slot, id: u.id, unitId: u.unitId, name: def.name, element: def.element, bbName: def.bbName,
         maxHp, hp: maxHp,
-        atk: Math.round(st.atk * (1 + ls.atk)),
-        def: Math.round(st.def * (1 + ls.def)),
-        rec: Math.round(st.rec * (1 + ls.rec)),
-        bb: 75, maxBb: st.sbbUnlocked ? 200 : 100, sbbUnlocked: st.sbbUnlocked,
-        bcTurn: (sp ? sp.bcTurn : 0) + (st.spBcTurn || 0) + Math.round(ls.bcFill * 24),
-        sparkBonus: (sp ? sp.spark : 0) + (st.spSpark || 0) + ls.spark,
-        critBonus: ls.crit + (st.spCrit || 0),
+        atk: Math.round(st.atk * (1 + ls.atk + es.atk)),
+        def: Math.round(st.def * (1 + ls.def + es.def)),
+        rec: Math.round(st.rec * (1 + ls.rec + es.rec)),
+        bb: 75, maxBb: ubbUnlocked ? C.UBB_GAUGE : st.sbbUnlocked ? 200 : 100, sbbUnlocked: st.sbbUnlocked, ubbUnlocked,
+        esName: es.name,
+        bcTurn: (sp ? sp.bcTurn : 0) + (st.spBcTurn || 0) + Math.round(ls.bcFill * 24) + es.bcTurn,
+        sparkBonus: (sp ? sp.spark : 0) + (st.spSpark || 0) + ls.spark + es.spark,
+        critBonus: ls.crit + (st.spCrit || 0) + es.crit,
         statusImmune: !!((sp && sp.statusImmune) || st.spStatusImmune),
         role,
         ailment: null,
@@ -1109,6 +1177,7 @@
       speed: state.battleSpeed || 2,
       mitigateTurns: 0,
       aresTurns: 0,
+      ubbTurns: 0,
       party,
       enemies: [],
       popups: [],
@@ -1149,6 +1218,15 @@
     if (battle.mode === 'fh') bar.append(el('span', 'b-pill fh', '🏆 FH: ' + num(battle.fhScore)));
     if (battle.mitigateTurns > 0) bar.append(el('span', 'b-pill miti', '🛡️ 50% MITI (' + battle.mitigateTurns + 't)'));
     if (battle.aresTurns > 0) bar.append(el('span', 'b-pill ares', '🎵 ARES BC+ (' + battle.aresTurns + 't)'));
+    if (battle.ubbTurns > 0) {
+      const pill = el('span', 'b-pill ubb');
+      const ico = document.createElement('img');
+      ico.src = 'content/battle/buff_ubb_icon.png';
+      ico.alt = '';
+      ico.onerror = () => ico.remove();
+      pill.append(ico, document.createTextNode(' UBB: 75% MITI · +100% ATK (' + battle.ubbTurns + 't)'));
+      bar.append(pill);
+    }
   }
 
   function renderBattleItems() {
@@ -1264,10 +1342,11 @@
     deck.replaceChildren();
     for (const p of battle.party) {
       const em = C.ELEMENTS[p.element] || C.ELEMENTS.fire;
+      const isUbb = p.ubbUnlocked && p.bb >= C.UBB_GAUGE && p.ailment !== 'curse';
       const isSbb = p.sbbUnlocked && p.bb >= 200 && p.ailment !== 'curse';
       const isBb = p.bb >= 100 && p.ailment !== 'curse';
       const ailCls = p.ailment ? (' ' + (p.ailment === 'curse' ? 'cursed' : p.ailment === 'paralysis' ? 'paralyzed' : 'poisoned')) : '';
-      const b = el('button', 'b-unit' + ailCls + (p.hp <= 0 ? ' dead' : p.guarding ? ' guarding acted' : p.acted ? ' acted' : isSbb ? ' sbb-ready' : isBb ? ' bb-ready' : ''));
+      const b = el('button', 'b-unit' + ailCls + (p.hp <= 0 ? ' dead' : p.guarding ? ' guarding acted' : p.acted ? ' acted' : isUbb ? ' ubb-ready' : isSbb ? ' sbb-ready' : isBb ? ' bb-ready' : ''));
       b.style.setProperty('--el-col', em.color);
       b.disabled = p.hp <= 0 || p.acted || battle.busy || battle.over;
       const img = document.createElement('img');
@@ -1275,10 +1354,11 @@
       img.onerror = () => { img.style.display = 'none'; };
       const info = el('div', 'b-info');
       const ailTag = p.ailment ? (' ' + (AILMENT_ICON[p.ailment] || '')) : '';
-      info.append(el('strong', '', p.name + (p.guarding ? ' GUARD' : isSbb ? ' ★SBB' : isBb ? ' ★BB' : '') + ailTag));
+      info.append(el('strong', '', p.name + (p.guarding ? ' GUARD' : isUbb ? ' ★UBB' : isSbb ? ' ★SBB' : isBb ? ' ★BB' : '') + ailTag));
       const hpBar = el('div', 'b-bar b-hp'); hpBar.append(Object.assign(el('div'), { style: 'width:' + Math.max(0, Math.round(100 * p.hp / p.maxHp)) + '%' }));
-      const bbPct = p.bb > 100 ? Math.min(100, Math.round(p.bb - 100)) : Math.min(100, Math.round(p.bb));
-      const bbBar = el('div', 'b-bar b-bb' + (p.bb > 100 ? ' sbb' : ''));
+      const tier = p.bb > 200 ? 2 : p.bb > 100 ? 1 : 0;
+      const bbPct = Math.min(100, Math.round(p.bb - tier * 100));
+      const bbBar = el('div', 'b-bar b-bb' + (tier === 2 ? ' ubb' : tier === 1 ? ' sbb' : ''));
       bbBar.append(Object.assign(el('div'), { style: 'width:' + bbPct + '%' }));
       info.append(hpBar, bbBar);
       b.append(img, info);
@@ -1292,7 +1372,7 @@
         if (Math.hypot(dx, dy) < 26) return;
         swiped = true;
         if (dy > 26 && Math.abs(dy) >= Math.abs(dx)) { playerGuard(p); return; }
-        if (dx > 26 && Math.abs(dx) > Math.abs(dy) && isSbb) { playerAttack(p, 'bb'); return; }
+        if (dx > 26 && Math.abs(dx) > Math.abs(dy) && (isUbb || isSbb)) { playerAttack(p, 'bb'); return; }
         if (dy < -26 && Math.abs(dy) >= Math.abs(dx) && isBb) { playerAttack(p, 'bb'); return; }
         playerAttack(p);
       });
@@ -1374,12 +1454,14 @@
     const isSpark = battle.lastHitAt > 0 && (now - battle.lastHitAt) <= 450;
     battle.lastHitAt = now;
     const allowBb = mode !== 'normal' && p.ailment !== 'curse';
-    const useSbb = allowBb && p.sbbUnlocked && p.bb >= 200;
-    const useBb = allowBb && (useSbb || p.bb >= 100);
+    const useUbb = allowBb && p.ubbUnlocked && p.bb >= C.UBB_GAUGE;
+    const useSbb = allowBb && !useUbb && p.sbbUnlocked && p.bb >= 200;
+    const useBb = allowBb && (useUbb || useSbb || p.bb >= 100);
+    const atkBuff = battle.ubbTurns > 0 ? 2.0 : 1.0;
     const bcMult = battle.aresTurns > 0 ? 1.6 : 1.0;
     if (useBb) {
       p.bb = 0;
-      battle.cutIn = { unitId: p.unitId, name: p.name, skill: (useSbb ? 'SBB: SUPER ' : 'BB: ') + p.bbName, isSbb: useSbb, element: p.element, life: 1 };
+      battle.cutIn = { unitId: p.unitId, name: p.name, skill: (useUbb ? 'UBB: ULTIMATE ' : useSbb ? 'SBB: SUPER ' : 'BB: ') + p.bbName, isSbb: useSbb || useUbb, isUbb: useUbb, element: p.element, life: 1 };
       playSfx('bb');
     } else {
       p.bb = Math.min(p.maxBb, p.bb + Math.round((38 + (isSpark ? 14 : 0)) * bcMult));
@@ -1390,12 +1472,12 @@
     let killsThisAction = 0;
     for (const t of targets) {
       const wasAlive = t.hp > 0;
-      const critChance = Math.min(0.85, (useSbb ? 0.45 : 0.30) + (p.critBonus || 0) * 0.25);
+      const critChance = Math.min(0.85, (useUbb ? 0.60 : useSbb ? 0.45 : 0.30) + (p.critBonus || 0) * 0.25);
       const crit = Math.random() < critChance;
       const elMult = C.elementMultiplier(p.element, t.element);
       const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
-      const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
-      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      const baseMult = useUbb ? 5.0 : useSbb ? 3.2 : useBb ? 2.4 : 1.15;
+      const dmg = Math.round(p.atk * atkBuff * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
       const overkill = wasAlive && dmg > t.hp;
       t.hp = Math.max(0, t.hp - dmg);
       if (wasAlive && t.hp === 0) killsThisAction++;
@@ -1410,11 +1492,12 @@
       const ep = enemyPos(t, t.isBoss);
       spawnParticles(ep.x, ep.y, useBb);
       const tags = [];
-      if (useSbb) tags.push('SBB');
+      if (useUbb) tags.push('UBB');
+      else if (useSbb) tags.push('SBB');
       if (isSpark) tags.push('SPARK');
       if (elMult >= 1.3) tags.push('WEAK');
       else if (crit) tags.push('CRIT');
-      const col = useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
+      const col = useUbb ? '#ff6bf2' : useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
       battle.popups.push({ x: ep.x - 16, y: ep.y - 26, text: (tags.length ? tags.join(' ') + ' ' : '') + num(dmg), color: col, life: 1 });
     }
     if (battle.mode === 'fh' && killsThisAction >= 2) {
@@ -1440,7 +1523,16 @@
     if (useSbb) {
       for (const m of battle.party) { if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.18)); }
     }
-    $('battle-log').textContent = p.name + (useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '') + (extraNotes.length ? ' [' + extraNotes.join(' · ') + ']' : '');
+    if (useUbb) {
+      // Ultimate Brave Burst: party heal 50% + cleanse, 75% mitigation & +100% ATK for 2 turns
+      for (const m of battle.party) {
+        if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.5));
+        m.ailment = null;
+      }
+      battle.ubbTurns = Math.max(battle.ubbTurns, 2);
+      extraNotes.push('🌈 75% Mitigation · +100% ATK (2t)');
+    }
+    $('battle-log').textContent = p.name + (useUbb ? (' unleashes ULTIMATE ' + p.bbName + '!') : useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '') + (extraNotes.length ? ' [' + extraNotes.join(' · ') + ']' : '');
     advanceBattleTurnOrWave();
   }
 
@@ -1463,7 +1555,7 @@
     renderBattleDeck();
     battleLater(owner, () => {
       if (battle.over) return;
-      const mitiMult = (battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0));
+      const mitiMult = (battle.ubbTurns > 0 ? 0.25 : battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0));
       for (const e of battle.enemies) {
         if (e.hp <= 0) continue;
         e.animMode = 'attack';
@@ -1477,7 +1569,7 @@
         const dmg = Math.max(20, Math.round((e.atk - t.def * 0.22) * elMult * guardMult * mitiMult));
         t.hp = Math.max(0, t.hp - dmg);
         const pos = partyPos(t);
-        const tag = battle.mitigateTurns > 0 ? 'MITI ' : t.guarding ? 'GUARD ' : '';
+        const tag = (battle.mitigateTurns > 0 || battle.ubbTurns > 0) ? 'MITI ' : t.guarding ? 'GUARD ' : '';
         battle.popups.push({ x: pos.x - 16, y: pos.y - 24, text: tag + '-' + num(dmg), color: tag ? '#78d8ff' : '#ff8a80', life: 1 });
         // Boss / high-region status ailment infliction (blocked by Drevas / Occult Treasure / Guard)
         if (t.hp > 0 && battle.quest.ailment && !t.statusImmune && !t.guarding && !t.ailment && Math.random() < (e.isBoss ? 0.28 : 0.14)) {
@@ -1496,6 +1588,7 @@
       }
       if (battle.mitigateTurns > 0) battle.mitigateTurns--;
       if (battle.aresTurns > 0) battle.aresTurns--;
+      if (battle.ubbTurns > 0) battle.ubbTurns--;
       if (battle.party.every(m => m.hp <= 0)) {
         finishBattle(false);
         return;
@@ -1765,7 +1858,7 @@
       grad.addColorStop(1, '#070b14eb');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 16, cv.width, 46);
-      ctx.strokeStyle = ci.isSbb ? '#ffae42' : '#ffe878';
+      ctx.strokeStyle = ci.isUbb ? '#ff6bf2' : ci.isSbb ? '#ffae42' : '#ffe878';
       ctx.lineWidth = 2;
       ctx.strokeRect(0, 16, cv.width, 46);
       const ciImg = cachedImg(C.portraitPath(ci.unitId));
@@ -1797,6 +1890,8 @@
     const cls = ev.target.closest('[data-close]');
     if (cls) $(cls.dataset.close).close();
   });
+  $('btn-home-login').onclick = openLoginCampaign;
+  $('btn-login-claim').onclick = claimLoginReward;
   $('gate-prev').onclick = () => { gateIndex = (gateIndex - 1 + HOME_GATES.length) % HOME_GATES.length; renderGateCarousel(); };
   $('gate-next').onclick = () => { gateIndex = (gateIndex + 1) % HOME_GATES.length; renderGateCarousel(); };
   let swipeX = null;

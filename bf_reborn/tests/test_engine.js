@@ -150,4 +150,60 @@ const afterSp = E.statsOf(spUnlock.state.units.find(u => u.id === '999002'));
 ok(afterSp.hp > beforeSp.hp && afterSp.spSpent === 20, 'Omni SP +20% All Stats increases HP and records 20 SP');
 ok(E.validateStored(spUnlock.state) === spUnlock.state, 'Full M6 state passes validateStored');
 
+// ===== M7: UBB, Extra Skills, Brave Burst 2022 Login Campaign =====
+ok(C.hasUbb(C.getUnit(10017)) && C.hasUbb(C.getUnit(51147)), '7★ and Omni units have a UBB gauge');
+ok(!C.hasUbb(C.getUnit(10016)) && !C.hasUbb(C.getUnit(60085)), '6★ units and materials have no UBB');
+eq(C.UBB_GAUGE, 300);
+const es7 = C.getExtraSkill(C.getUnit(10017));
+const es8 = C.getExtraSkill(C.getUnit(10607));
+ok(es7 && es7.atk === 0.25 && es8 && es8.atk === 0.38 && es8.name.startsWith('Omni '), 'Omni Extra Skill is 1.5× the 7★ skill');
+ok(C.getExtraSkill(C.getUnit(10016)) === null, 'no Extra Skill below 7★');
+eq(C.LOGIN_CAMPAIGN.length, C.LOGIN_DAYS);
+ok(C.LOGIN_CAMPAIGN.every((r, i) => r.day === i + 1), 'login days are numbered 1..25');
+ok(C.LOGIN_CAMPAIGN.every(r => (r.units || []).every(id => C.getUnit(id)) && Object.keys(r.items || {}).every(id => C.getItem(id))), 'all login reward units/items exist');
+
+// Old M6.1 saves (no login field) load and start at Day 1
+const m61 = JSON.parse(JSON.stringify(pr1.state));
+delete m61.login;
+ok(E.validateStored(m61) === m61, 'M6.1 save without login field remains valid');
+const ls0 = E.loginStatus(m61, '2026-12-17');
+ok(ls0.canClaim && ls0.nextDay === 1 && ls0.claimed === 0, 'fresh login campaign offers Day 1');
+const fixedRng = () => 0.42;
+const d1 = E.claimLogin(m61, '2026-12-17', fixedRng);
+eq(d1.day, 1);
+eq(d1.state.gems, m61.gems + 1);
+eq(d1.state.karma, m61.karma + 200);
+eq(d1.state.login, { claimed: 1, cycles: 0, lastDay: '2026-12-17' });
+assert.throws(() => E.claimLogin(d1.state, '2026-12-17'), /already claimed/); checks++;
+assert.throws(() => E.claimLogin(d1.state, '2026-12-16'), /already claimed/); checks++;
+assert.throws(() => E.loginStatus(d1.state, '2026-13-40'), /Invalid calendar day/); checks++;
+const d2 = E.claimLogin(d1.state, '2026-12-18', fixedRng);
+eq(d2.day, 2);
+ok(d2.granted.length === 1 && C.getUnit(d2.granted[0].unitId).rarity === 7, 'Day 2 grants a rainbow (7★) unit');
+eq(d2.state.lastOwnedId, d2.granted[0].id);
+ok(E.validateStored(d2.state) === d2.state, 'login-granted unit passes validateStored');
+
+// Run a full 25-day campaign and confirm it cycles
+let lgState = d2.state;
+let lgItems = E.getItems(lgState).high_cure;
+for (let d = 3; d <= 25; d++) {
+  const key = '2027-01-' + String(d).padStart(2, '0');
+  const r = E.claimLogin(lgState, key, fixedRng);
+  eq(r.day, d);
+  lgState = r.state;
+}
+eq(E.getItems(lgState).high_cure, lgItems + 5);
+eq(lgState.login.claimed, 25);
+eq(lgState.login.cycles, 1);
+const next = E.loginStatus(lgState, '2027-02-01');
+ok(next.canClaim && next.nextDay === 1 && next.claimed === 0, 'campaign restarts at Day 1 after completing 25 days');
+ok(lgState.units.some(u => C.getUnit(u.unitId).rarity === 8 && u.id > d2.state.lastOwnedId), 'Day 24 Hero Selector grants an Omni unit');
+
+// Corrupt login records are rejected at the persistence boundary
+for (const bad of [{ claimed: 26 }, { claimed: -1 }, { claimed: 1, lastDay: 'yesterday' }, { claimed: 1, cycles: 1.5 }, []]) {
+  const t = JSON.parse(JSON.stringify(m61));
+  t.login = bad;
+  assert.throws(() => E.validateStored(t)); checks++;
+}
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');
