@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BFReborn" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#0a1018</item>
+        <item name="android:statusBarColor">#1f334a</item>
+        <item name="android:navigationBarColor">#131f2e</item>
+    </style>
+</resources>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Brave Frontier Reborn</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="bf-shell">
+  <!-- Authentic Brave Frontier Metallic Top HUD -->
+  <header class="bf-hud">
+    <div class="hud-left">
+      <div class="hud-row"><span class="hud-name" id="hud-name">Summoner</span><span class="hud-lv">Lv <b id="hud-lv">15</b></span></div>
+      <div class="hud-bar"><span class="bar-tag exp">EXP</span><div class="bar-track"><div id="hud-exp-fill" class="bar-fill exp"></div><span id="hud-exp-text">0 / 3750</span></div></div>
+      <div class="hud-bar"><span class="bar-tag en">Energy</span><div class="bar-track"><div class="bar-fill en" style="width:100%"></div><span id="hud-energy" class="en-inf">∞</span></div></div>
+    </div>
+    <div class="hud-crest" aria-label="Brave Frontier Reborn">
+      <span class="crest-top">BRAVE</span>
+      <span class="crest-bot">FRONTIER</span>
+    </div>
+    <div class="hud-right">
+      <div class="res-row"><span class="res-ic gem">◆</span><b id="hud-gems">150</b></div>
+      <div class="res-row"><span class="res-ic zel">●</span><b id="hud-zel">250,000</b></div>
+      <div class="res-row"><span class="res-ic karma">✦</span><b id="hud-karma">50,000</b></div>
+    </div>
+  </header>
+
+  <div id="toast" class="bf-toast" role="status" aria-live="polite"></div>
+
+  <!-- Main Screen Viewport -->
+  <main id="stage" class="bf-stage">
+    <!-- HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="home-banner">
+        <div class="home-ls"><small>LEADER SKILL</small><strong id="home-ls-text">—</strong></div>
+        <div id="home-squad-stage" class="home-squad-stage"></div>
+        <div class="home-quick">
+          <button type="button" class="bf-btn gold" data-nav="quest">⚔ QUESTS &amp; VORTEX</button>
+          <button type="button" class="bf-btn" data-nav="unit">🛡 UNIT BOX</button>
+          <button type="button" class="bf-btn purple" data-nav="summon">✦ SUMMON GATE</button>
+          <button type="button" class="bf-btn" data-nav="squad">★ SQUAD</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- UNIT BOX (5-col authentic portrait grid + stacking + search + Restack + unlimited fusion) -->
+    <section id="screen-unit" class="screen">
+      <div class="box-head">
+        <div><strong>UNIT BOX</strong> <span id="box-count" class="muted">0 owned</span></div>
+        <div class="box-toggles">
+          <button id="btn-restack" type="button" class="bf-btn sm gold">Restack</button>
+          <button id="btn-individual" type="button" class="bf-btn sm" aria-pressed="false">Individual</button>
+        </div>
+      </div>
+      <div class="box-toolbar">
+        <input id="box-search" type="search" placeholder="Search unit name…" aria-label="Search units by name">
+        <select id="box-sort" aria-label="Sort units">
+          <option value="level">Level</option>
+          <option value="quantity">Quantity</option>
+          <option value="rarity">Rarity</option>
+          <option value="name">Name</option>
+          <option value="element">Element</option>
+          <option value="recent">Recent</option>
+        </select>
+      </div>
+      <div id="box-grid" class="unit-grid"></div>
+      <div class="box-pages">
+        <button id="box-prev" type="button" class="bf-btn sm">Prev</button>
+        <span id="box-page">1 / 1</span>
+        <button id="box-next" type="button" class="bf-btn sm">Next</button>
+      </div>
+    </section>
+
+    <!-- SQUAD EDITOR -->
+    <section id="screen-squad" class="screen">
+      <div class="box-head"><strong>ACTIVE SQUAD (6 UNITS)</strong><span class="muted">Tap any slot to swap</span></div>
+      <div id="squad-slots" class="squad-grid"></div>
+      <div class="box-head" style="margin-top:10px"><strong>AVAILABLE HEROES</strong></div>
+      <div id="squad-picker" class="unit-grid"></div>
+    </section>
+
+    <!-- QUEST & VORTEX SELECT -->
+    <section id="screen-quest" class="screen">
+      <div class="box-head"><strong>QUESTS &amp; VORTEX</strong><span class="muted">Energy: ∞</span></div>
+      <div id="quest-list" class="quest-list"></div>
+    </section>
+
+    <!-- SUMMON GATE -->
+    <section id="screen-summon" class="screen">
+      <div class="summon-stage">
+        <div class="gate-frame">
+          <div class="gate-glow"></div>
+          <h2>RARE SUMMON GATE</h2>
+          <p>Summon iconic 6★ &amp; 7★ Brave Frontier heroes directly into your Unit Box.</p>
+          <div class="summon-btns">
+            <button id="btn-summon-1" type="button" class="bf-btn gold">SUMMON ×1 (5 Gems)</button>
+            <button id="btn-summon-10" type="button" class="bf-btn purple">MULTI ×10 (50 Gems)</button>
+          </div>
+        </div>
+        <div id="summon-results" class="summon-results"></div>
+      </div>
+    </section>
+
+    <!-- MENU -->
+    <section id="screen-menu" class="screen">
+      <div class="menu-card">
+        <h3>BRAVE FRONTIER REBORN</h3>
+        <p class="muted">100% Offline · Custom Ground-Up Engine · Unlimited Box · ∞ Energy</p>
+        <div class="menu-row"><span>Auto Battle on Start</span><button id="opt-auto" type="button" class="bf-btn sm gold">ON</button></div>
+        <div class="menu-row"><span>Battle Speed</span><button id="opt-speed" type="button" class="bf-btn sm">2×</button></div>
+        <div class="menu-row"><span>Quests Cleared</span><b id="menu-clears">0</b></div>
+        <div class="menu-row"><span>Owned Units</span><b id="menu-units">0</b></div>
+      </div>
+    </section>
+
+    <!-- LIVE BATTLE CANVAS SCREEN -->
+    <section id="screen-battle" class="screen">
+      <div class="battle-top">
+        <span id="battle-title">Quest</span>
+        <span id="battle-wave">Wave 1/3</span>
+        <div class="battle-ctrls">
+          <button id="btn-battle-auto" type="button" class="bf-btn sm gold">AUTO: ON</button>
+          <button id="btn-battle-speed" type="button" class="bf-btn sm">2×</button>
+          <button id="btn-battle-retreat" type="button" class="bf-btn sm danger">Retreat</button>
+        </div>
+      </div>
+      <canvas id="battle-canvas" width="480" height="320"></canvas>
+      <div id="battle-log" class="battle-log">Battle started!</div>
+      <div id="battle-deck" class="battle-deck"></div>
+    </section>
+  </main>
+
+  <!-- Authentic Brave Frontier 6-Tab Bottom Navigation -->
+  <nav class="bf-nav" aria-label="Main navigation">
+    <button type="button" class="nav-btn active" data-nav="home"><span class="nav-ic">🏰</span><span>Home</span></button>
+    <button type="button" class="nav-btn" data-nav="unit"><span class="nav-ic">🛡</span><span>Unit</span></button>
+    <button type="button" class="nav-btn" data-nav="squad"><span class="nav-ic">⚔</span><span>Squad</span></button>
+    <button type="button" class="nav-btn" data-nav="quest"><span class="nav-ic">🗺</span><span>Quest</span></button>
+    <button type="button" class="nav-btn" data-nav="summon"><span class="nav-ic">✦</span><span>Summon</span></button>
+    <button type="button" class="nav-btn" data-nav="menu"><span class="nav-ic">☰</span><span>Menu</span></button>
+  </nav>
+</div>
+
+<!-- Unit Detail & Fusion / Auto-Enhance Dialog -->
+<dialog id="dlg-unit">
+  <div class="dlg-head"><h3 id="dlg-unit-title">Unit</h3><button type="button" class="bf-btn sm" data-close="dlg-unit">✕</button></div>
+  <div id="dlg-unit-err" class="dlg-err"></div>
+  <div id="dlg-unit-body"></div>
+</dialog>
+
+<!-- Fusion / Enhance Confirmation Dialog -->
+<dialog id="dlg-confirm">
+  <div class="dlg-head"><h3 id="dlg-confirm-title">Confirm</h3><button type="button" class="bf-btn sm" data-close="dlg-confirm">✕</button></div>
+  <div id="dlg-confirm-err" class="dlg-err"></div>
+  <div id="dlg-confirm-body"></div>
+  <div class="dlg-actions">
+    <button type="button" class="bf-btn" data-close="dlg-confirm">Cancel</button>
+    <button id="dlg-confirm-ok" type="button" class="bf-btn gold">Confirm</button>
+  </div>
+</dialog>
+
+<script src="catalog.js"></script>
+<script src="engine.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

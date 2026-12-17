@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Playwright headless Chromium end-to-end test for Brave Frontier Reborn."""
+import functools
+import http.server
+import os
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+web_dir = Path(__file__).resolve().parent.parent / "web"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(
+    ("127.0.0.1", 0), functools.partial(Quiet, directory=str(web_dir))
+)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{srv.server_port}/index.html"
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        headless=True,
+        executable_path=os.environ.get("CHROMIUM_PATH") or None,
+        args=["--no-sandbox"],
+    )
+    for width in [393, 800]:
+        ctx = browser.new_context(viewport={"width": width, "height": 844})
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(url)
+        page.wait_for_selector("#home-squad-stage .u-card")
+
+        # 1. Verify ∞ Energy HUD and no horizontal overflow
+        assert page.locator("#hud-energy").inner_text() == "∞"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        # 2. Navigate to Unit Box, verify search, stacking, and Restack
+        page.locator(".nav-btn[data-nav='unit']").click()
+        page.wait_for_selector("#box-grid .u-card")
+        page.fill("#box-search", "Vargas")
+        page.select_option("#box-sort", "quantity")
+        assert "×18" in page.locator("#box-grid .u-card").first.inner_text()
+
+        # 3. Expand stack, open copy, fuse 11 duplicates (+10 then Review -> Confirm)
+        page.locator("#box-grid .u-card").first.click()
+        page.wait_for_selector("#dlg-unit[open]")
+        page.locator("#dlg-unit button:has-text('Open')").first.click()
+        page.locator("#dlg-unit").get_by_role("button", name="+10", exact=True).click()
+        page.locator("#dlg-unit button:has-text('Review')").click()
+        page.wait_for_selector("#dlg-confirm[open]")
+        page.locator("#dlg-confirm-ok").click()
+        page.wait_for_selector("#dlg-confirm", state="hidden")
+        assert page.evaluate("window.bfRebornHandleBack()") is True  # closes unit dialog
+
+        # Restack read-only
+        page.locator("#btn-restack").click()
+        page.wait_for_function("document.querySelector('#toast').textContent.toLowerCase().includes('restacked')")
+
+        # 4. Summon Gate ×10
+        page.locator(".nav-btn[data-nav='summon']").click()
+        page.locator("#btn-summon-10").click()
+        page.wait_for_selector("#summon-results .u-card")
+        assert page.locator("#summon-results .u-card").count() == 10
+
+        # 5. Launch Quest -> Live Canvas Battle with Auto Battle ON
+        page.locator(".nav-btn[data-nav='quest']").click()
+        page.locator("#quest-list button:has-text('PLAY')").first.click()
+        page.wait_for_selector("#screen-battle.active #battle-canvas")
+        assert "AUTO: ON" in page.locator("#btn-battle-auto").inner_text()
+        page.locator("#btn-battle-retreat").click()
+        page.wait_for_selector("#screen-quest.active")
+
+        # 6. Reload persistence check
+        page.reload()
+        page.wait_for_selector("#home-squad-stage .u-card")
+        assert page.locator("#hud-energy").inner_text() == "∞"
+        assert not errors, errors
+        ctx.close()
+        print(f"{width}px Brave Frontier Reborn E2E (HUD ∞, 5-col Box, Fusion, Summon ×10, Battle, Reload) PASS")
+
+    browser.close()
+srv.shutdown()

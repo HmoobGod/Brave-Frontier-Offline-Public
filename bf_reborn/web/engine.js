@@ -1,0 +1,429 @@
+(function (root, factory) {
+  'use strict';
+  const C = typeof module === 'object' && module.exports ? require('./catalog.js') : root.BFRebornCatalog;
+  const api = factory(C);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.BFRebornEngine = api;
+})(typeof globalThis === 'object' ? globalThis : this, function (C) {
+  'use strict';
+
+  const VERSION = 1;
+  const MAX_BB = 10;
+  const IMP_CAP_HP = 1500;
+  const IMP_CAP_STAT = 600;
+  const DUP_EXP = 400;
+  const DUP_ZEL = 100;
+  const ENH_ZEL = 100;
+  const SUMMON_COST = 5;
+
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const fail = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+  function makeOwned(id, unitId, typing = 'Lord', extra = {}) {
+    const def = C.getUnit(unitId);
+    fail(!!def, 'Unknown unitId: ' + unitId);
+    fail(C.TYPINGS.includes(typing), 'Invalid typing: ' + typing);
+    return {
+      id: String(id),
+      unitId: def.id,
+      typing,
+      xp: extra.xp || 0,
+      impHp: extra.impHp || 0,
+      impAtk: extra.impAtk || 0,
+      impDef: extra.impDef || 0,
+      impRec: extra.impRec || 0,
+      bb: Math.max(1, Math.min(MAX_BB, extra.bb || 1)),
+      favorite: !!extra.favorite,
+      locked: !!extra.locked
+    };
+  }
+
+  function levelOf(u) {
+    const def = C.getUnit(u.unitId);
+    const maxLv = def ? def.maxLv : 100;
+    if (maxLv <= 1) return 1;
+    return Math.min(maxLv, 1 + Math.floor(Math.max(0, u.xp || 0) / 100));
+  }
+
+  function statsOf(u) {
+    const def = C.getUnit(u.unitId);
+    const lv = levelOf(u);
+    const ratio = def.maxLv <= 1 ? 1 : (0.35 + 0.65 * ((lv - 1) / Math.max(1, def.maxLv - 1)));
+    const tMod = {
+      Lord:     [1.00, 1.00, 1.00, 1.00],
+      Anima:    [1.15, 1.00, 1.00, 0.90],
+      Breaker:  [1.00, 1.12, 0.92, 1.00],
+      Guardian: [1.00, 0.92, 1.12, 1.00],
+      Oracle:   [0.95, 1.00, 0.95, 1.18]
+    }[u.typing] || [1, 1, 1, 1];
+    return {
+      level: lv,
+      maxLv: def.maxLv,
+      hp:  Math.round(def.hp  * ratio * tMod[0]) + (u.impHp  || 0),
+      atk: Math.round(def.atk * ratio * tMod[1]) + (u.impAtk || 0),
+      def: Math.round(def.def * ratio * tMod[2]) + (u.impDef || 0),
+      rec: Math.round(def.rec * ratio * tMod[3]) + (u.impRec || 0),
+      bb:  u.bb || 1,
+      impHp: u.impHp || 0,
+      impAtk: u.impAtk || 0,
+      impDef: u.impDef || 0,
+      impRec: u.impRec || 0
+    };
+  }
+
+  function isInSquad(s, id) {
+    return Array.isArray(s.squad) && s.squad.includes(String(id));
+  }
+
+  function isProtected(s, u) {
+    return !!(u.favorite || u.locked || isInSquad(s, u.id));
+  }
+
+  function isInvested(u) {
+    return (u.xp || 0) > 0 || (u.impHp || 0) > 0 || (u.impAtk || 0) > 0
+      || (u.impDef || 0) > 0 || (u.impRec || 0) > 0 || (u.bb || 1) > 1;
+  }
+
+  function isUntouched(s, u) {
+    return !isProtected(s, u) && !isInvested(u);
+  }
+
+  function protectionLabel(s, u) {
+    const out = [];
+    if (isInSquad(s, u.id)) out.push('PARTY');
+    if (u.favorite) out.push('★');
+    if (u.locked) out.push('LOCK');
+    if (isInvested(u)) out.push('INV');
+    return out.join(' ');
+  }
+
+  function seed() {
+    let seq = 1000n;
+    const nextId = () => { seq += 1n; return String(seq); };
+    const units = [];
+
+    // Starter 6-unit iconic squad (leveled slightly so you can jump straight into quests!)
+    const starters = [
+      [10017, 'Anima',    { xp: 2400, bb: 4, favorite: true }],
+      [20017, 'Anima',    { xp: 2200, bb: 3, favorite: true }],
+      [30017, 'Guardian', { xp: 2000, bb: 3 }],
+      [40017, 'Breaker',  { xp: 2300, bb: 4 }],
+      [50017, 'Lord',     { xp: 2100, bb: 3 }],
+      [60017, 'Anima',    { xp: 2200, bb: 3 }]
+    ];
+    const squad = [];
+    for (const [uid, typ, extra] of starters) {
+      const u = makeOwned(nextId(), uid, typ, extra);
+      units.push(u);
+      squad.push(u.id);
+    }
+
+    // Reserve units + untouched duplicates to immediately showcase stacking & unlimited fusion
+    for (let i = 0; i < 18; i++) units.push(makeOwned(nextId(), 10011, 'Anima'));
+    for (let i = 0; i < 12; i++) units.push(makeOwned(nextId(), 20011, 'Breaker'));
+    for (let i = 0; i < 8; i++)  units.push(makeOwned(nextId(), 60435, 'Anima'));
+    units.push(makeOwned(nextId(), 30415, 'Anima', { xp: 1500, bb: 5, favorite: true }));
+    units.push(makeOwned(nextId(), 50696, 'Lord',  { xp: 3000, bb: 7, locked: true }));
+
+    // Starter enhancement materials (Crystals, Imps, Omni/Burst Frogs)
+    for (let i = 0; i < 6; i++) units.push(makeOwned(nextId(), 60085, 'Lord'));
+    for (let i = 0; i < 4; i++) units.push(makeOwned(nextId(), 50612, 'Lord'));
+    for (let i = 0; i < 5; i++) units.push(makeOwned(nextId(), 750003, 'Lord'));
+    for (let i = 0; i < 2; i++) units.push(makeOwned(nextId(), 750004, 'Lord'));
+
+    return {
+      version: VERSION,
+      revision: '1',
+      summonerName: 'Summoner',
+      summonerLv: 15,
+      summonerExp: 0,
+      energy: '99999', // Numeric reserve preserved; displayed as ∞
+      zel: 250000,
+      karma: 50000,
+      gems: 150,
+      autoBattle: true,
+      battleSpeed: 2,
+      clears: 0,
+      lastOwnedId: String(seq),
+      squad,
+      units
+    };
+  }
+
+  function validate(s) {
+    fail(s && typeof s === 'object' && s.version === VERSION, 'Invalid save state');
+    fail(Array.isArray(s.units) && Array.isArray(s.squad), 'Corrupt unit/squad lists');
+    const seen = new Set();
+    for (const u of s.units) {
+      fail(u && typeof u.id === 'string' && !seen.has(u.id), 'Duplicate or invalid unit ID');
+      fail(!!C.getUnit(u.unitId), 'Unknown unit ID in save: ' + u.unitId);
+      seen.add(u.id);
+    }
+    return s;
+  }
+
+  function compareId(a, b) {
+    const ba = BigInt(a), bb = BigInt(b);
+    return ba < bb ? -1 : ba > bb ? 1 : 0;
+  }
+
+  function buildCards(s, query = '', sort = 'level', individual = false) {
+    validate(s);
+    const q = String(query || '').trim().toLowerCase();
+    const map = new Map();
+    for (const u of s.units) {
+      const def = C.getUnit(u.unitId);
+      if (q && !def.name.toLowerCase().includes(q) && !String(u.unitId).includes(q)) continue;
+      const key = (!individual && isUntouched(s, u)) ? (u.unitId + ':' + u.typing) : ('id:' + u.id);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(u);
+    }
+    const cards = [...map.entries()].map(([key, units]) => {
+      units.sort((a, b) => compareId(a.id, b.id));
+      return { key, units, def: C.getUnit(units[0].unitId) };
+    });
+    const elemOrder = { fire: 0, water: 1, earth: 2, thunder: 3, light: 4, dark: 5 };
+    cards.sort((a, b) => {
+      const ua = a.units[0], ub = b.units[0];
+      let c = 0;
+      if (sort === 'quantity') c = b.units.length - a.units.length;
+      else if (sort === 'rarity') c = b.def.rarity - a.def.rarity;
+      else if (sort === 'name') c = a.def.name.localeCompare(b.def.name);
+      else if (sort === 'recent') c = compareId(b.units[b.units.length - 1].id, a.units[a.units.length - 1].id);
+      else if (sort === 'element') c = (elemOrder[a.def.element] ?? 9) - (elemOrder[b.def.element] ?? 9);
+      else c = (isInSquad(s, ub.id) ? 1 : 0) - (isInSquad(s, ua.id) ? 1 : 0) || (levelOf(ub) - levelOf(ua));
+      return c || b.def.rarity - a.def.rarity || a.def.name.localeCompare(b.def.name) || compareId(ua.id, ub.id);
+    });
+    return cards;
+  }
+
+  function eligibleDuplicates(s, targetId) {
+    const target = s.units.find(u => u.id === String(targetId));
+    fail(!!target, 'Target unit not found');
+    return s.units
+      .filter(u => u.id !== target.id && u.unitId === target.unitId && isUntouched(s, u))
+      .sort((a, b) => levelOf(a) - levelOf(b) || compareId(a.id, b.id));
+  }
+
+  function previewDuplicateFusion(s, targetId, quantity) {
+    validate(s);
+    const target = s.units.find(u => u.id === String(targetId));
+    fail(!!target, 'Target unit not found');
+    const def = C.getUnit(target.unitId);
+    fail(def.maxLv > 1, 'Material units cannot be fused as targets');
+    const elig = eligibleDuplicates(s, target.id);
+    const maxQty = Math.min(elig.length, Math.floor((s.zel || 0) / DUP_ZEL));
+    fail(maxQty > 0, 'No eligible untouched duplicates or insufficient Zel');
+    fail(Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= maxQty, 'Quantity must be between 1 and ' + maxQty);
+
+    const ids = elig.slice(0, quantity).map(u => u.id);
+    const before = statsOf(target);
+    const nextTarget = {
+      ...target,
+      xp: target.xp + quantity * DUP_EXP,
+      bb: Math.min(MAX_BB, target.bb + quantity)
+    };
+    return {
+      targetId: target.id,
+      quantity,
+      maxQty,
+      ids,
+      cost: quantity * DUP_ZEL,
+      before,
+      after: statsOf(nextTarget)
+    };
+  }
+
+  function applyDuplicateFusion(s, targetId, quantity, expectedIds) {
+    const plan = previewDuplicateFusion(s, targetId, quantity);
+    fail(Array.isArray(expectedIds) && expectedIds.length === plan.ids.length
+      && expectedIds.every((id, i) => String(id) === plan.ids[i]), 'Reviewed material IDs changed');
+    const next = clone(s);
+    const removeSet = new Set(plan.ids);
+    next.units = next.units.filter(u => !removeSet.has(u.id));
+    const t = next.units.find(u => u.id === plan.targetId);
+    t.xp += plan.quantity * DUP_EXP;
+    t.bb = Math.min(MAX_BB, t.bb + plan.quantity);
+    next.zel -= plan.cost;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validate(next), plan };
+  }
+
+  function previewAutoEnhance(s, targetId, mode) {
+    validate(s);
+    fail(['exp', 'imp', 'bb', 'all'].includes(mode), 'Invalid enhance mode');
+    const target = s.units.find(u => u.id === String(targetId));
+    fail(!!target, 'Target unit not found');
+    const def = C.getUnit(target.unitId);
+    fail(def.maxLv > 1, 'Material units cannot be enhanced');
+
+    const after = { ...target };
+    const ids = [];
+    let expUsed = 0, impUsed = 0, bbUsed = 0, zelLeft = s.zel || 0;
+    const sorted = [...s.units].sort((a, b) => compareId(a.id, b.id));
+
+    for (const u of sorted) {
+      if (u.id === target.id || !isUntouched(s, u)) continue;
+      if (zelLeft < ENH_ZEL) break;
+      const mDef = C.getUnit(u.unitId);
+      if ((mode === 'exp' || mode === 'all') && mDef.role === 'exp' && levelOf(after) < def.maxLv) {
+        after.xp += mDef.expGain || 2500;
+        ids.push(u.id); expUsed++; zelLeft -= ENH_ZEL; continue;
+      }
+      if ((mode === 'imp' || mode === 'all') && mDef.role === 'imp' && mDef.imp) {
+        const useful = (mDef.imp.hp > 0 && after.impHp < IMP_CAP_HP)
+          || (mDef.imp.atk > 0 && after.impAtk < IMP_CAP_STAT)
+          || (mDef.imp.def > 0 && after.impDef < IMP_CAP_STAT)
+          || (mDef.imp.rec > 0 && after.impRec < IMP_CAP_STAT);
+        if (useful) {
+          after.impHp = Math.min(IMP_CAP_HP, after.impHp + mDef.imp.hp);
+          after.impAtk = Math.min(IMP_CAP_STAT, after.impAtk + mDef.imp.atk);
+          after.impDef = Math.min(IMP_CAP_STAT, after.impDef + mDef.imp.def);
+          after.impRec = Math.min(IMP_CAP_STAT, after.impRec + mDef.imp.rec);
+          ids.push(u.id); impUsed++; zelLeft -= ENH_ZEL; continue;
+        }
+      }
+      if ((mode === 'bb' || mode === 'all') && mDef.role === 'bb' && after.bb < MAX_BB) {
+        after.bb = Math.min(MAX_BB, after.bb + (mDef.bbGain || 1));
+        ids.push(u.id); bbUsed++; zelLeft -= ENH_ZEL;
+      }
+    }
+    fail(ids.length > 0, 'No useful untouched enhancement materials in box (farm Vortex Parade!)');
+    return {
+      targetId: target.id,
+      mode,
+      ids,
+      expUsed,
+      impUsed,
+      bbUsed,
+      cost: ids.length * ENH_ZEL,
+      before: statsOf(target),
+      after: statsOf(after),
+      updated: after
+    };
+  }
+
+  function applyAutoEnhance(s, targetId, mode, expectedIds) {
+    const plan = previewAutoEnhance(s, targetId, mode);
+    fail(Array.isArray(expectedIds) && expectedIds.length === plan.ids.length
+      && expectedIds.every((id, i) => String(id) === plan.ids[i]), 'Reviewed fodder IDs changed');
+    const next = clone(s);
+    const removeSet = new Set(plan.ids);
+    next.units = next.units.filter(u => !removeSet.has(u.id));
+    const idx = next.units.findIndex(u => u.id === plan.targetId);
+    next.units[idx] = plan.updated;
+    next.zel -= plan.cost;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validate(next), plan };
+  }
+
+  function toggleFlag(s, targetId, flag) {
+    fail(flag === 'favorite' || flag === 'locked', 'Invalid flag');
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(targetId));
+    fail(!!u, 'Unit not found');
+    u[flag] = !u[flag];
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validate(next);
+  }
+
+  function setSquadSlot(s, slotIndex, ownedId) {
+    fail(slotIndex >= 0 && slotIndex < 6, 'Invalid squad slot');
+    const next = clone(s);
+    const id = String(ownedId);
+    const u = next.units.find(x => x.id === id);
+    fail(!!u && C.getUnit(u.unitId).maxLv > 1, 'Select a playable hero unit');
+    const existing = next.squad.indexOf(id);
+    if (existing >= 0) next.squad.splice(existing, 1);
+    while (next.squad.length <= slotIndex) next.squad.push(id);
+    next.squad[slotIndex] = id;
+    next.squad = [...new Set(next.squad)].slice(0, 6);
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validate(next);
+  }
+
+  function summon(s, count, rng = Math.random) {
+    fail(count === 1 || count === 10, 'Summon count must be 1 or 10');
+    const cost = count * SUMMON_COST;
+    fail((s.gems || 0) >= cost, 'Need ' + cost + ' Gems (earn Gems from Quests!)');
+    const next = clone(s);
+    let seq = BigInt(next.lastOwnedId);
+    const pulled = [];
+    for (let i = 0; i < count; i++) {
+      const def = C.SUMMON_POOL[Math.floor(rng() * C.SUMMON_POOL.length)];
+      const typ = C.TYPINGS[Math.floor(rng() * C.TYPINGS.length)];
+      seq += 1n;
+      const u = makeOwned(String(seq), def.id, typ);
+      next.units.push(u);
+      pulled.push({ owned: u, def, door: def.rarity >= 7 ? 'Rainbow' : 'Red' });
+    }
+    next.lastOwnedId = String(seq);
+    next.gems -= cost;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validate(next), pulled };
+  }
+
+  function applyQuestVictory(s, questId, rng = Math.random) {
+    const q = C.QUESTS.find(x => x.id === questId);
+    fail(!!q, 'Unknown quest');
+    const next = clone(s);
+    next.zel += q.zel;
+    next.karma += q.karma;
+    next.gems += q.gems;
+    next.clears = (next.clears || 0) + 1;
+    next.summonerExp = (next.summonerExp || 0) + q.exp;
+    while (next.summonerExp >= next.summonerLv * 250) {
+      next.summonerExp -= next.summonerLv * 250;
+      next.summonerLv += 1;
+    }
+    // Squad units gain EXP
+    for (const id of next.squad) {
+      const u = next.units.find(x => x.id === id);
+      if (u && C.getUnit(u.unitId).maxLv > 1) u.xp += Math.round(q.exp / 2);
+    }
+    // Award 2–3 real material drops into box
+    let seq = BigInt(next.lastOwnedId);
+    const dropped = [];
+    const dropCount = q.region === 'Vortex' ? 4 : 2;
+    for (let i = 0; i < dropCount; i++) {
+      const dropId = q.drops[Math.floor(rng() * q.drops.length)];
+      seq += 1n;
+      const u = makeOwned(String(seq), dropId, 'Lord');
+      next.units.push(u);
+      dropped.push(C.getUnit(dropId));
+    }
+    next.lastOwnedId = String(seq);
+    next.energy = '99999'; // Infinite energy reserve preserved
+    next.revision = String(BigInt(next.revision) + 1n);
+    return { state: validate(next), quest: q, dropped };
+  }
+
+  return Object.freeze({
+    VERSION,
+    MAX_BB,
+    DUP_EXP,
+    DUP_ZEL,
+    ENH_ZEL,
+    SUMMON_COST,
+    seed,
+    validate,
+    makeOwned,
+    levelOf,
+    statsOf,
+    isInSquad,
+    isProtected,
+    isInvested,
+    isUntouched,
+    protectionLabel,
+    buildCards,
+    eligibleDuplicates,
+    previewDuplicateFusion,
+    applyDuplicateFusion,
+    previewAutoEnhance,
+    applyAutoEnhance,
+    toggleFlag,
+    setSquadSlot,
+    summon,
+    applyQuestVictory
+  });
+});
