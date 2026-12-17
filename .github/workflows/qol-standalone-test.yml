@@ -26,6 +26,7 @@ jobs:
         run: |
           node test_qol_model.js
           node test_practice_store.js
+          node test_capacity.js
       - name: Prepare isolated headless Chromium
         run: |
           python -m pip install playwright==1.51.0
@@ -36,3 +37,6 @@ jobs:
       - name: Actual practice persistence, rollback and large inventory
         working-directory: tools/qol_components
         run: python test_practice_browser.py
+      - name: No ownership capacity acquisition and legacy recovery
+        working-directory: tools/qol_components
+        run: python test_capacity_browser.py

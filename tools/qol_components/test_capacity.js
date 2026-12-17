@@ -1,0 +1,14 @@
+'use strict';
+const Q=require('./qol_model.js'), P=require('./practice_store.js'), assert=require('node:assert/strict');let n=0;
+const eq=(a,b)=>{n++;assert.deepEqual(a,b)},no=f=>{n++;assert.throws(f)},ok=b=>{n++;assert.ok(b)};
+const unit=(id,extra={})=>({id:String(id),form:'1',name:'Existing',type:'Swift',typeKey:'Swift',level:1,protectionKnown:true,locked:false,favorite:false,assigned:false,equipped:false,progressed:false,eligible:true,...extra});
+const grant=(revision,quantity,requestId='grant')=>({revision,quantity,requestId});
+let s=P.initial(Array.from({length:5001},(_,i)=>unit(i+1,i===0?{locked:true,progressed:true}:{})));const before=JSON.stringify(s.units);let a;
+for(let i=0;i<10;i++){a=P.proposeAcquisition(s,grant(s.revision,1000,'batch-'+i));eq(a.state.units.length,s.units.length+1000);eq(a.receipt.acquired.length,1000);s=a.state;}
+eq(s.units.length,15001);eq(s.lastOwnedId,'15001');eq(s.revision,'11');eq(s.credits,100);eq(s.energy,'99999');eq(JSON.stringify(s.units.slice(0,5001)),before);eq(new Set(s.units.map(u=>u.id)).size,15001);
+const snap=Q.snapshot({revision:s.revision,target:'1',units:s.units});eq(Q.groups(snap).find(g=>g.units[0].name==='Practice unit').units.length,10000);eq(Q.groups(snap,'',false).length,15001);
+const f=P.propose(s,{requestId:'fusion',revision:s.revision,target:'2',picks:[{id:'15001',explicit:false}],investedApproved:false});eq(f.state.units.length,15000);eq(f.state.lastOwnedId,'15001');eq(f.state.units[0],s.units[0]);const next=P.proposeAcquisition(f.state,grant(f.state.revision,1));eq(next.receipt.acquired,['15002']);eq(next.state.units.length,15001);eq(next.state.lastOwnedId,'15002');eq(next.state.credits,99);
+no(()=>P.proposeAcquisition(s,grant('1',1)));no(()=>P.proposeAcquisition(s,grant(s.revision,0)));no(()=>P.proposeAcquisition(s,grant(s.revision,1001)));no(()=>P.proposeAcquisition(s,grant(s.revision,1.1)));no(()=>P.proposeAcquisition(s,{...grant(s.revision,1),requestId:'bad id'}));
+const max=P.initial([unit('18446744073709551614')]);eq(P.proposeAcquisition(max,grant('1',1)).receipt.acquired,['18446744073709551615']);no(()=>P.proposeAcquisition(max,grant('1',2)));eq(max.units[0].id,'18446744073709551614');no(()=>P.proposeAcquisition({...max,lastOwnedId:'1'},grant('1',1)));no(()=>P.proposeAcquisition({...max,revision:'18446744073709551615'},grant('18446744073709551615',1)));
+const legacy={...P.initial([unit(1),unit(5)])};delete legacy.lastOwnedId;const upgraded=P.migrateLegacy(legacy,[{receipt:{target:'1',consumed:['99','100']}}]);eq(upgraded.lastOwnedId,'100');eq(upgraded.units,legacy.units);eq(upgraded.credits,legacy.credits);eq(upgraded.revision,legacy.revision);eq(P.proposeAcquisition(upgraded,grant('1',1)).receipt.acquired,['101']);no(()=>P.migrateLegacy(legacy,[{}]));ok(!Object.hasOwn(legacy,'lastOwnedId'));
+console.log(`${n} no-capacity acquisition checks PASS`);
