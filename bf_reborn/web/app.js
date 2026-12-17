@@ -847,58 +847,6 @@
     if ($('opt-sfx')) $('opt-sfx').textContent = isSfxOn() ? 'ON' : 'OFF';
     $('menu-clears').textContent = num(state.clears);
     $('menu-units').textContent = num(state.units.length);
-    const milestones = $('milestone-list');
-    if (milestones) {
-      milestones.replaceChildren();
-      for (const m of E.getMilestones(state)) {
-        const line = el('div', 'menu-row');
-        const info = el('div', '');
-        const label = { pathfinder: 'Quest clears', wayfarer: 'Quest clears', trailblazer: 'Quest clears',
-          'steady-hand': 'Arena wins', 'high-water': 'Best score', caretaker: 'Combined facility levels' }[m.id];
-        info.append(el('strong', '', m.name), el('div', 'muted', label + ': ' + num(Math.min(m.progress, m.goal)) + '/' + num(m.goal) + ' · ' + m.reward + ' Gems'));
-        const btn = el('button', 'bf-btn sm gold', m.claimed ? 'Claimed' : 'Claim');
-        btn.type = 'button';
-        btn.disabled = m.claimed || m.progress < m.goal;
-        btn.onclick = async () => {
-          if (saving) return;
-          try { await persist(E.claimMilestone(state, m.id).state, 'Milestone claimed: ' + m.name); }
-          catch (err) { toast(err.message); }
-        };
-        line.append(info, btn); milestones.append(line);
-      }
-    }
-    const crafts = $('battlecraft-list');
-    if (crafts) {
-      const c = E.getBattlecraft(state);
-      crafts.replaceChildren();
-      for (const d of c.disciplines) {
-        const line = el('div', 'menu-row');
-        line.dataset.craft = d.id;
-        const info = el('div', 'craft-info');
-        info.append(el('strong', '', d.name + ' · Rank ' + d.rank + '/3'),
-          el('div', 'muted', d.description + (d.rank ? ': ' + d.power + '%' : '')));
-        if (d.nextCost !== null)
-          info.append(el('div', 'muted', 'Next: ' + d.nextPower + '% · ' + d.nextGoal + ' clears · ' + num(d.nextCost) + ' Karma'));
-        const controls = el('div', 'craft-controls');
-        const train = el('button', 'bf-btn sm gold', d.rank === 3 ? 'Max rank' : 'Train');
-        train.type = 'button'; train.dataset.craftAction = 'train';
-        train.disabled = !d.canTrain;
-        train.onclick = async () => {
-          if (saving || battle) return;
-          try { await persist(E.trainBattlecraft(state, d.id), 'Trained ' + d.name); }
-          catch (err) { toast(err.message); }
-        };
-        const equip = el('button', 'bf-btn sm', c.active === d.id ? 'Unequip' : 'Equip');
-        equip.type = 'button'; equip.dataset.craftAction = 'equip';
-        equip.disabled = !d.rank;
-        equip.onclick = async () => {
-          if (saving || battle) return;
-          try { await persist(E.equipBattlecraft(state, c.active === d.id ? null : d.id), 'Battlecraft loadout saved'); }
-          catch (err) { toast(err.message); }
-        };
-        controls.append(train, equip); line.append(info, controls); crafts.append(line);
-      }
-    }
     if ($('btn-rollback-save')) $('btn-rollback-save').disabled = !rollbackSnapshot;
   }
 
@@ -1153,7 +1101,6 @@
       opp: opts ? opts.opp : null,
       fhStage: opts ? opts.fhStage : null,
       fhScore: 0,
-      tactic: E.newBattlecraft(state),
       ls,
       leaderName: leaderDef ? leaderDef.name : 'None',
       wave: 1,
@@ -1202,27 +1149,6 @@
     if (battle.mode === 'fh') bar.append(el('span', 'b-pill fh', '🏆 FH: ' + num(battle.fhScore)));
     if (battle.mitigateTurns > 0) bar.append(el('span', 'b-pill miti', '🛡️ 50% MITI (' + battle.mitigateTurns + 't)'));
     if (battle.aresTurns > 0) bar.append(el('span', 'b-pill ares', '🎵 ARES BC+ (' + battle.aresTurns + 't)'));
-    if (battle.tactic) {
-      const t = battle.tactic;
-      const owner = battle;
-      const button = el('button', 'bf-btn sm craft-pulse',
-        t.name + ' R' + t.rank + ' · ' + (t.armed ? 'Armed' : t.charge + '/' + E.CRAFT_CAP));
-      button.id = 'btn-battlecraft';
-      button.type = 'button';
-      button.disabled = battle.busy || battle.over || t.armed || t.charge !== E.CRAFT_CAP ||
-        (t.id === 'renewal' && !battle.party.some(m => m.hp > 0 && m.hp < m.maxHp));
-      button.onclick = () => {
-        if (battle !== owner || battle.busy || battle.over || battle.tactic !== t || button.disabled) return;
-        const result = E.activateBattlecraft(battle.tactic);
-        battle.tactic = result.tactic;
-        if (result.percent) {
-          for (const m of battle.party) m.hp = E.battlecraftHeal(m.hp, m.maxHp, result.percent);
-          $('battle-log').textContent = 'Renewal: restored ' + result.percent + '% max HP to living allies.';
-        } else $('battle-log').textContent = t.name + ' armed (' + t.power + '%).';
-        renderBattleDeck();
-      };
-      bar.append(button);
-    }
   }
 
   function renderBattleItems() {
@@ -1461,8 +1387,6 @@
     }
     const focused = battle.targetSlot !== null ? living.find(e => e.slot === battle.targetSlot) : null;
     const targets = useBb ? living : [focused || living[0]];
-    const surge = E.consumeBattlecraft(battle.tactic, 'attack');
-    battle.tactic = E.chargeBattlecraft(surge.tactic, 'attack');
     let killsThisAction = 0;
     for (const t of targets) {
       const wasAlive = t.hp > 0;
@@ -1471,7 +1395,7 @@
       const elMult = C.elementMultiplier(p.element, t.element);
       const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
       const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
-      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16) * (1 + surge.percent / 100));
+      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
       const overkill = wasAlive && dmg > t.hp;
       t.hp = Math.max(0, t.hp - dmg);
       if (wasAlive && t.hp === 0) killsThisAction++;
@@ -1497,7 +1421,6 @@
       battle.fhScore += killsThisAction * 2500;
     }
     const extraNotes = [];
-    if (surge.percent) extraNotes.push('Surge +' + surge.percent + '% damage');
     if (useBb && p.role) {
       if (p.role.mitigate) {
         battle.mitigateTurns = Math.max(battle.mitigateTurns, 1);
@@ -1526,7 +1449,6 @@
     p.acted = true;
     p.guarding = true;
     p.bb = Math.min(p.maxBb, p.bb + 25);
-    battle.tactic = E.chargeBattlecraft(battle.tactic, 'guard');
     playSfx('guard');
     const pos = partyPos(p);
     battle.popups.push({ x: pos.x - 24, y: pos.y - 28, text: 'GUARD', color: '#78d8ff', life: 1 });
@@ -1541,9 +1463,7 @@
     renderBattleDeck();
     battleLater(owner, () => {
       if (battle.over) return;
-      const ward = E.consumeBattlecraft(battle.tactic, 'enemy-phase');
-      battle.tactic = ward.tactic;
-      const mitiMult = (battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0)) * (1 - ward.percent / 100);
+      const mitiMult = (battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0));
       for (const e of battle.enemies) {
         if (e.hp <= 0) continue;
         e.animMode = 'attack';
@@ -1557,7 +1477,7 @@
         const dmg = Math.max(20, Math.round((e.atk - t.def * 0.22) * elMult * guardMult * mitiMult));
         t.hp = Math.max(0, t.hp - dmg);
         const pos = partyPos(t);
-        const tag = ward.percent ? 'WARD ' : battle.mitigateTurns > 0 ? 'MITI ' : t.guarding ? 'GUARD ' : '';
+        const tag = battle.mitigateTurns > 0 ? 'MITI ' : t.guarding ? 'GUARD ' : '';
         battle.popups.push({ x: pos.x - 16, y: pos.y - 24, text: tag + '-' + num(dmg), color: tag ? '#78d8ff' : '#ff8a80', life: 1 });
         // Boss / high-region status ailment infliction (blocked by Drevas / Occult Treasure / Guard)
         if (t.hp > 0 && battle.quest.ailment && !t.statusImmune && !t.guarding && !t.ailment && Math.random() < (e.isBoss ? 0.28 : 0.14)) {
@@ -1587,7 +1507,6 @@
         if (m.hp > 0 && m.bcTurn > 0) m.bb = Math.min(m.maxBb, m.bb + m.bcTurn);
       }
       battle.busy = false;
-      if (ward.percent) $('battle-log').textContent = 'Ward reduced direct enemy damage by ' + ward.percent + '% this phase.';
       renderBattleDeck();
       if (battle.auto) scheduleAutoTurn();
     }, 550 / battle.speed);
@@ -1616,22 +1535,33 @@
     }
     const q = owner.quest;
     if (owner.mode === 'arena' && owner.opp) {
-      owner.rewardBase = state;
-      owner.reward = E.applyArenaResult(state, owner.opp.id, victory);
-      owner.rewardOutcome = { kind: 'arena', id: owner.opp.id, won: victory };
-      await settleBattle(owner);
+      try {
+        const res = E.applyArenaResult(state, owner.opp.id, victory);
+        await persist(res.state);
+        if (battle !== owner) return;
+        $('battle-log').textContent = (victory ? 'ARENA VICTORY! ' : 'ARENA DEFEAT · ')
+          + '+' + num(res.abpGain) + ' ABP'
+          + (res.rankedUp ? (' · RANK UP: ' + res.rank.name + ' (+' + res.gemBonus + ' Gems!)') : '');
+        toast(victory ? ('Arena Win! +' + num(res.abpGain) + ' ABP') : 'Arena Defeat (+25 ABP)');
+      } catch (err) { $('battle-log').textContent = 'Arena save failed: ' + err.message; }
+      battleLater(owner, () => closeBattle(owner, false), 1500);
       return;
     }
     if (owner.mode === 'fh' && owner.fhStage) {
       if (victory) {
-        owner.rewardBase = state;
-        owner.reward = E.applyFhRun(state, owner.fhStage.id, owner.fhScore);
-        owner.rewardOutcome = { kind: 'fh', id: owner.fhStage.id, score: owner.reward.score };
-        await settleBattle(owner);
+        try {
+          const res = E.applyFhRun(state, owner.fhStage.id, owner.fhScore);
+          await persist(res.state);
+          if (battle !== owner) return;
+          $('battle-log').textContent = 'FH CLEAR! Score: ' + num(res.score)
+            + ' · +' + num(res.zelGain) + ' Zel · +' + res.gemGain + ' Gem(s)'
+            + (res.hrUp ? (' · HR UP: HR ' + res.fh.hr + '!') : '');
+          toast('Frontier Hunter cleared! Score: ' + num(res.score));
+        } catch (err) { $('battle-log').textContent = 'FH save failed: ' + err.message; }
       } else {
         $('battle-log').textContent = 'FH DEFEAT — Score: ' + num(owner.fhScore);
-        battleLater(owner, () => closeBattle(owner, false), 1500);
       }
+      battleLater(owner, () => closeBattle(owner, false), 1500);
       return;
     }
     if (victory) {
@@ -1652,7 +1582,7 @@
     retry.disabled = true;
     $('battle-log').textContent = 'Saving quest rewards…';
     try {
-      state = await Store.settleVictory(owner.rewardBase, owner.reward.state, undefined, owner.rewardOutcome);
+      state = await Store.settleVictory(owner.rewardBase, owner.reward.state);
     } catch (err) {
       // The same immutable reward candidate is retained; no new RNG roll,
       // repeat reward, or false success on either staging or commit failure.
@@ -1665,18 +1595,6 @@
     if (battle !== owner) return;
     owner.rewardCommitted = true;
     renderAll();
-    const res = owner.reward;
-    if (owner.rewardOutcome?.kind === 'arena') {
-      $('battle-log').textContent = (owner.rewardOutcome.won ? 'VICTORY! ' : 'DEFEAT · ') + '+' + num(res.abpGain) + ' ABP' +
-        (res.rankedUp ? ' · Rank up: ' + res.rank.name : '');
-      battleLater(owner, () => closeBattle(owner, false), 1500);
-      return;
-    }
-    if (owner.rewardOutcome?.kind === 'fh') {
-      $('battle-log').textContent = 'CLEAR! Score: ' + num(res.score) + ' · +' + num(res.zelGain) + ' Zel · +' + res.gemGain + ' Gem(s)';
-      battleLater(owner, () => closeBattle(owner, false), 1500);
-      return;
-    }
     const q = owner.quest;
     $('battle-log').textContent = 'VICTORY! +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Dropped: ' + owner.reward.dropped.map(d => d.name).join(', ');
     toast('Quest cleared! Drops added to Unit Box.');
@@ -2180,4 +2098,3 @@
     }
   })();
 })();
-
