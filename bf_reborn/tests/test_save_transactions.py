@@ -212,6 +212,69 @@ try:
             assert claim.is_disabled() and claim.inner_text() == "Claimed"
             assert raw(page)["current"] == after_claim
             print(f"{width}px PASS: tagged win/loss/score commit abort, restart, replay, forged state and milestone UI rollback/retry")
+            # M6.3 Battlecraft: actual menu purchase commit-abort/retry,
+            # saved loadout, and three manual in-battle activation paths.
+            # Disable Auto through the menu so player actions are deterministic.
+            if page.locator("#opt-auto").inner_text() == "ON":
+                page.locator("#opt-auto").click()
+                page.wait_for_function("document.querySelector('#opt-auto').textContent === 'OFF'")
+            for craft, activation in (("surge", "Surge"), ("ward", "Ward"), ("renewal", "Renewal")):
+                page.locator(".nav-btn[data-nav=menu]").click()
+                row = page.locator(f"#battlecraft-list [data-craft='{craft}']")
+                train = row.locator("[data-craft-action=train]")
+                equip = row.locator("[data-craft-action=equip]")
+                base_craft = raw(page)["current"]
+                if craft == "surge":
+                    page.evaluate("window.failPut='current'")
+                    train.click()
+                    page.wait_for_function("document.querySelector('#toast').textContent.includes('aborted') || document.querySelector('#toast').textContent.includes('failed')")
+                    assert raw(page)["current"] == base_craft
+                train.click()
+                page.wait_for_function("id=>document.querySelector('[data-craft='+id+'] strong').textContent.includes('Rank 1/3')", arg=craft)
+                trained = raw(page)["current"]
+                assert trained["karma"] == base_craft["karma"] - 2000
+                assert trained["battlecraft"]["ranks"][craft] == 1
+                assert trained["units"] == base_craft["units"]
+                equip.click()
+                page.wait_for_function("id=>document.querySelector('[data-craft='+id+'] [data-craft-action=equip]').textContent==='Unequip'", arg=craft)
+                equipped = raw(page)["current"]
+                assert equipped["battlecraft"]["active"] == craft and equipped["karma"] == trained["karma"]
+                page.reload(); ready(page)
+                assert raw(page)["current"] == equipped
+                go(page)
+                pulse = page.locator("#btn-battlecraft")
+                assert pulse.is_disabled() and "0/6" in pulse.inner_text()
+                for _ in range(3):
+                    page.locator("#btn-act-guard").click()
+                assert "6/6" in pulse.inner_text()
+                if craft == "renewal":
+                    # No activation without an injured living ally.
+                    assert pulse.is_disabled()
+                    for _ in range(3):
+                        page.locator("#btn-act-guard").click()
+                    page.wait_for_function("!document.querySelector('#btn-battlecraft').disabled")
+                    pulse.click()
+                    assert "0/6" in pulse.inner_text() and "Renewal: restored 12%" in page.locator("#battle-log").inner_text()
+                else:
+                    assert not pulse.is_disabled()
+                    pulse.click()
+                    assert "Armed" in pulse.inner_text() and pulse.is_disabled()
+                    if craft == "surge":
+                        page.locator("#btn-act-attack").click()
+                        assert "1/6" in pulse.inner_text() and "Surge +20% damage" in page.locator("#battle-log").inner_text()
+                    else:
+                        for _ in range(3):
+                            page.locator("#btn-act-guard").click()
+                        page.wait_for_function("document.querySelector('#battle-log').textContent.includes('Ward reduced direct enemy damage by 15%')")
+                        assert "0/6" in pulse.inner_text()
+                page.locator("#btn-battle-retreat").click()
+                page.wait_for_selector("#screen-quest.active")
+                assert raw(page)["current"] == equipped, "temporary combat charge or retreat altered persistent save"
+                go(page)
+                assert "0/6" in pulse.inner_text() and pulse.is_disabled()
+                page.locator("#btn-battle-retreat").click()
+                page.wait_for_selector("#screen-quest.active")
+            print(f"{width}px PASS: Battlecraft menu abort/retry, rank and loadout persistence, manual Surge/Ward/Renewal, retreat reset")
             assert not errors, errors
             assert not remote, remote
             print(f"{width}px PASS: abort after put, false-success prevented, stale save rejected, double click, stage abort/retry, commit abort/restart, exact reward once, reload, offline")

@@ -239,6 +239,7 @@
       fail(Array.isArray(s.milestoneClaims) && new Set(s.milestoneClaims).size === s.milestoneClaims.length &&
         s.milestoneClaims.every(id => MILESTONES.some(m => m.id === id)), 'Invalid saved milestone claims');
     }
+    if (s.battlecraft !== undefined) validateBattlecraft(s.battlecraft);
     if (s.activePreset !== undefined) {
       fail(natural(s.activePreset) && s.activePreset < 5, 'Invalid activePreset');
     }
@@ -815,6 +816,97 @@
     return { state: validateStored(next), milestone: m };
   }
 
+  // Original tactical progression. Rank purchases and loadout are saved;
+  // charge and armed effects exist only within the current battle.
+  const CRAFTS = Object.freeze([
+    Object.freeze({ id: 'surge', name: 'Surge', trigger: 'attack',
+      description: 'Next successful attack gains damage', power: Object.freeze([20, 35, 50]) }),
+    Object.freeze({ id: 'ward', name: 'Ward', trigger: 'enemy-phase',
+      description: 'Next enemy phase reduces direct damage', power: Object.freeze([15, 25, 35]) }),
+    Object.freeze({ id: 'renewal', name: 'Renewal', trigger: 'activate',
+      description: 'Restore living allies’ max HP', power: Object.freeze([12, 18, 24]) })
+  ]);
+  const CRAFT_COSTS = Object.freeze([2000, 5000, 10000]);
+  const CRAFT_GOALS = Object.freeze([5, 20, 50]);
+  const CRAFT_CAP = 6;
+
+  function validateBattlecraft(c) {
+    fail(c && typeof c === 'object' && !Array.isArray(c) &&
+      Object.keys(c).length === 2 && Object.prototype.hasOwnProperty.call(c, 'ranks') && Object.prototype.hasOwnProperty.call(c, 'active'),
+      'Invalid battlecraft record');
+    fail(c.ranks && typeof c.ranks === 'object' && !Array.isArray(c.ranks), 'Invalid battlecraft ranks');
+    for (const [id, rank] of Object.entries(c.ranks))
+      fail(CRAFTS.some(x => x.id === id) && Number.isInteger(rank) && rank >= 1 && rank <= 3, 'Invalid battlecraft rank');
+    fail(c.active === null || (CRAFTS.some(x => x.id === c.active) &&
+      Object.prototype.hasOwnProperty.call(c.ranks, c.active)), 'Invalid active battlecraft discipline');
+  }
+
+  function getBattlecraft(s) {
+    const c = s.battlecraft === undefined ? { ranks: {}, active: null } : s.battlecraft;
+    validateBattlecraft(c);
+    return { active: c.active, disciplines: CRAFTS.map(d => {
+      const rank = c.ranks[d.id] || 0;
+      return { id: d.id, name: d.name, description: d.description, rank,
+        power: rank ? d.power[rank - 1] : 0,
+        nextPower: rank < 3 ? d.power[rank] : null,
+        nextCost: rank < 3 ? CRAFT_COSTS[rank] : null,
+        nextGoal: rank < 3 ? CRAFT_GOALS[rank] : null,
+        canTrain: rank < 3 && (s.clears || 0) >= CRAFT_GOALS[rank] && s.karma >= CRAFT_COSTS[rank] };
+    }) };
+  }
+
+  function trainBattlecraft(s, id) {
+    validateStored(s);
+    const d = getBattlecraft(s).disciplines.find(x => x.id === id);
+    fail(d && d.canTrain, 'Battlecraft training requirements not met');
+    const next = clone(s);
+    if (!next.battlecraft) next.battlecraft = { ranks: {}, active: null };
+    next.battlecraft.ranks[id] = d.rank + 1;
+    next.karma -= d.nextCost;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
+  function equipBattlecraft(s, id) {
+    validateStored(s);
+    const c = getBattlecraft(s);
+    fail(id === null || c.disciplines.some(d => d.id === id && d.rank > 0), 'Train discipline first');
+    if (id === c.active) return s;
+    const next = clone(s);
+    next.battlecraft.active = id;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
+  function newBattlecraft(s) {
+    const c = getBattlecraft(s);
+    if (c.active === null) return null;
+    const d = c.disciplines.find(x => x.id === c.active);
+    return { id: d.id, name: d.name, rank: d.rank, power: d.power, charge: 0, armed: false };
+  }
+
+  function chargeBattlecraft(t, action) {
+    if (!t || t.armed) return t;
+    const gain = action === 'guard' ? 2 : action === 'attack' ? 1 : 0;
+    return { ...t, charge: Math.min(CRAFT_CAP, t.charge + gain) };
+  }
+
+  function activateBattlecraft(t) {
+    fail(t && !t.armed && t.charge === CRAFT_CAP, 'Battlecraft is not ready');
+    const immediate = t.id === 'renewal';
+    return { tactic: { ...t, charge: 0, armed: !immediate }, percent: immediate ? t.power : 0 };
+  }
+
+  function consumeBattlecraft(t, trigger) {
+    const d = t && CRAFTS.find(x => x.id === t.id);
+    if (!d || !t.armed || d.trigger !== trigger) return { tactic: t, percent: 0 };
+    return { tactic: { ...t, armed: false }, percent: t.power };
+  }
+
+  function battlecraftHeal(hp, maxHp, percent) {
+    return hp > 0 ? Math.min(maxHp, hp + Math.round(maxHp * percent / 100)) : hp;
+  }
+
   // Tagged result journals use deterministic replay, not arbitrary state
   // replacement. Untagged legacy quest journals retain their existing gate.
   function validateBattleOutcome(base, next, outcome) {
@@ -929,6 +1021,15 @@
     validateVictory,
     validateBattleOutcome,
     getMilestones,
+    getBattlecraft,
+    trainBattlecraft,
+    equipBattlecraft,
+    newBattlecraft,
+    chargeBattlecraft,
+    activateBattlecraft,
+    consumeBattlecraft,
+    battlecraftHeal,
+    CRAFT_CAP,
     claimMilestone,
     makeOwned,
     levelOf,

@@ -867,6 +867,38 @@
         line.append(info, btn); milestones.append(line);
       }
     }
+    const crafts = $('battlecraft-list');
+    if (crafts) {
+      const c = E.getBattlecraft(state);
+      crafts.replaceChildren();
+      for (const d of c.disciplines) {
+        const line = el('div', 'menu-row');
+        line.dataset.craft = d.id;
+        const info = el('div', 'craft-info');
+        info.append(el('strong', '', d.name + ' · Rank ' + d.rank + '/3'),
+          el('div', 'muted', d.description + (d.rank ? ': ' + d.power + '%' : '')));
+        if (d.nextCost !== null)
+          info.append(el('div', 'muted', 'Next: ' + d.nextPower + '% · ' + d.nextGoal + ' clears · ' + num(d.nextCost) + ' Karma'));
+        const controls = el('div', 'craft-controls');
+        const train = el('button', 'bf-btn sm gold', d.rank === 3 ? 'Max rank' : 'Train');
+        train.type = 'button'; train.dataset.craftAction = 'train';
+        train.disabled = !d.canTrain;
+        train.onclick = async () => {
+          if (saving || battle) return;
+          try { await persist(E.trainBattlecraft(state, d.id), 'Trained ' + d.name); }
+          catch (err) { toast(err.message); }
+        };
+        const equip = el('button', 'bf-btn sm', c.active === d.id ? 'Unequip' : 'Equip');
+        equip.type = 'button'; equip.dataset.craftAction = 'equip';
+        equip.disabled = !d.rank;
+        equip.onclick = async () => {
+          if (saving || battle) return;
+          try { await persist(E.equipBattlecraft(state, c.active === d.id ? null : d.id), 'Battlecraft loadout saved'); }
+          catch (err) { toast(err.message); }
+        };
+        controls.append(train, equip); line.append(info, controls); crafts.append(line);
+      }
+    }
     if ($('btn-rollback-save')) $('btn-rollback-save').disabled = !rollbackSnapshot;
   }
 
@@ -1121,6 +1153,7 @@
       opp: opts ? opts.opp : null,
       fhStage: opts ? opts.fhStage : null,
       fhScore: 0,
+      tactic: E.newBattlecraft(state),
       ls,
       leaderName: leaderDef ? leaderDef.name : 'None',
       wave: 1,
@@ -1169,6 +1202,27 @@
     if (battle.mode === 'fh') bar.append(el('span', 'b-pill fh', '🏆 FH: ' + num(battle.fhScore)));
     if (battle.mitigateTurns > 0) bar.append(el('span', 'b-pill miti', '🛡️ 50% MITI (' + battle.mitigateTurns + 't)'));
     if (battle.aresTurns > 0) bar.append(el('span', 'b-pill ares', '🎵 ARES BC+ (' + battle.aresTurns + 't)'));
+    if (battle.tactic) {
+      const t = battle.tactic;
+      const owner = battle;
+      const button = el('button', 'bf-btn sm craft-pulse',
+        t.name + ' R' + t.rank + ' · ' + (t.armed ? 'Armed' : t.charge + '/' + E.CRAFT_CAP));
+      button.id = 'btn-battlecraft';
+      button.type = 'button';
+      button.disabled = battle.busy || battle.over || t.armed || t.charge !== E.CRAFT_CAP ||
+        (t.id === 'renewal' && !battle.party.some(m => m.hp > 0 && m.hp < m.maxHp));
+      button.onclick = () => {
+        if (battle !== owner || battle.busy || battle.over || battle.tactic !== t || button.disabled) return;
+        const result = E.activateBattlecraft(battle.tactic);
+        battle.tactic = result.tactic;
+        if (result.percent) {
+          for (const m of battle.party) m.hp = E.battlecraftHeal(m.hp, m.maxHp, result.percent);
+          $('battle-log').textContent = 'Renewal: restored ' + result.percent + '% max HP to living allies.';
+        } else $('battle-log').textContent = t.name + ' armed (' + t.power + '%).';
+        renderBattleDeck();
+      };
+      bar.append(button);
+    }
   }
 
   function renderBattleItems() {
@@ -1407,6 +1461,8 @@
     }
     const focused = battle.targetSlot !== null ? living.find(e => e.slot === battle.targetSlot) : null;
     const targets = useBb ? living : [focused || living[0]];
+    const surge = E.consumeBattlecraft(battle.tactic, 'attack');
+    battle.tactic = E.chargeBattlecraft(surge.tactic, 'attack');
     let killsThisAction = 0;
     for (const t of targets) {
       const wasAlive = t.hp > 0;
@@ -1415,7 +1471,7 @@
       const elMult = C.elementMultiplier(p.element, t.element);
       const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
       const baseMult = useSbb ? 3.2 : useBb ? 2.4 : 1.15;
-      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
+      const dmg = Math.round(p.atk * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16) * (1 + surge.percent / 100));
       const overkill = wasAlive && dmg > t.hp;
       t.hp = Math.max(0, t.hp - dmg);
       if (wasAlive && t.hp === 0) killsThisAction++;
@@ -1441,6 +1497,7 @@
       battle.fhScore += killsThisAction * 2500;
     }
     const extraNotes = [];
+    if (surge.percent) extraNotes.push('Surge +' + surge.percent + '% damage');
     if (useBb && p.role) {
       if (p.role.mitigate) {
         battle.mitigateTurns = Math.max(battle.mitigateTurns, 1);
@@ -1469,6 +1526,7 @@
     p.acted = true;
     p.guarding = true;
     p.bb = Math.min(p.maxBb, p.bb + 25);
+    battle.tactic = E.chargeBattlecraft(battle.tactic, 'guard');
     playSfx('guard');
     const pos = partyPos(p);
     battle.popups.push({ x: pos.x - 24, y: pos.y - 28, text: 'GUARD', color: '#78d8ff', life: 1 });
@@ -1483,7 +1541,9 @@
     renderBattleDeck();
     battleLater(owner, () => {
       if (battle.over) return;
-      const mitiMult = (battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0));
+      const ward = E.consumeBattlecraft(battle.tactic, 'enemy-phase');
+      battle.tactic = ward.tactic;
+      const mitiMult = (battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0)) * (1 - ward.percent / 100);
       for (const e of battle.enemies) {
         if (e.hp <= 0) continue;
         e.animMode = 'attack';
@@ -1497,7 +1557,7 @@
         const dmg = Math.max(20, Math.round((e.atk - t.def * 0.22) * elMult * guardMult * mitiMult));
         t.hp = Math.max(0, t.hp - dmg);
         const pos = partyPos(t);
-        const tag = battle.mitigateTurns > 0 ? 'MITI ' : t.guarding ? 'GUARD ' : '';
+        const tag = ward.percent ? 'WARD ' : battle.mitigateTurns > 0 ? 'MITI ' : t.guarding ? 'GUARD ' : '';
         battle.popups.push({ x: pos.x - 16, y: pos.y - 24, text: tag + '-' + num(dmg), color: tag ? '#78d8ff' : '#ff8a80', life: 1 });
         // Boss / high-region status ailment infliction (blocked by Drevas / Occult Treasure / Guard)
         if (t.hp > 0 && battle.quest.ailment && !t.statusImmune && !t.guarding && !t.ailment && Math.random() < (e.isBoss ? 0.28 : 0.14)) {
@@ -1527,6 +1587,7 @@
         if (m.hp > 0 && m.bcTurn > 0) m.bb = Math.min(m.maxBb, m.bb + m.bcTurn);
       }
       battle.busy = false;
+      if (ward.percent) $('battle-log').textContent = 'Ward reduced direct enemy damage by ' + ward.percent + '% this phase.';
       renderBattleDeck();
       if (battle.auto) scheduleAutoTurn();
     }, 550 / battle.speed);

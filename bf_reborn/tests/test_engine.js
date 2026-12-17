@@ -189,5 +189,70 @@ for (const m of E.getMilestones(fullProgress)) {
 }
 ok(E.getMilestones(progressed).every(m => m.claimed), 'all six claims retained');
 eq(fullProgress.gems, legacyMilestoneState.gems);
+// M6.3 original Battlecraft: explicit purchase, choice, ranks and ephemeral charge.
+const craftBase = E.seed();
+eq(E.getBattlecraft(craftBase).active, null);
+eq(E.newBattlecraft(craftBase), null);
+eq(E.equipBattlecraft(craftBase, null), craftBase);
+assert.throws(() => E.trainBattlecraft(craftBase, 'surge'), /requirements/); checks++;
+assert.throws(() => E.equipBattlecraft(craftBase, 'surge'), /Train/); checks++;
+const craftReady = { ...craftBase, clears: 50, karma: 60000 };
+let craftSave = craftReady;
+for (const id of ['surge', 'ward', 'renewal']) {
+  for (const [i, cost] of [2000, 5000, 10000].entries()) {
+    const before = craftSave;
+    craftSave = E.trainBattlecraft(before, id);
+    eq(craftSave.karma, before.karma - cost);
+    eq(craftSave.battlecraft.ranks[id], i + 1);
+    eq(craftSave.revision, String(BigInt(before.revision) + 1n));
+  }
+  assert.throws(() => E.trainBattlecraft(craftSave, id), /requirements/); checks++;
+}
+eq(craftSave.karma, 9000);
+ok(craftReady.battlecraft === undefined, 'training never mutates legacy state');
+eq(craftSave.units, craftReady.units);
+eq(craftSave.gems, craftReady.gems);
+assert.throws(() => E.trainBattlecraft({ ...craftBase, clears: 50, karma: 1999 }, 'surge'), /requirements/); checks++;
+const rank1 = E.trainBattlecraft({ ...craftBase, clears: 5, karma: 10000 }, 'surge');
+assert.throws(() => E.trainBattlecraft(rank1, 'surge'), /requirements/); checks++;
+assert.throws(() => E.trainBattlecraft(craftReady, 'invented'), /requirements/); checks++;
+for (const bad of [null, [], {ranks:{surge:4},active:null}, {ranks:{bogus:1},active:null},
+    {ranks:{},active:'surge'}, {ranks:{surge:1.5},active:null}, {ranks:{surge:1},active:null,extra:1}]) {
+  assert.throws(() => E.validateStored({...craftReady, battlecraft:bad}), /battlecraft/); checks++;
+}
+for (const [id, trigger, power] of [['surge','attack',50],['ward','enemy-phase',35],['renewal','activate',24]]) {
+  const equipped = E.equipBattlecraft(craftSave,id);
+  eq(equipped.karma, craftSave.karma);
+  eq(E.importSave(E.exportSave(equipped)),equipped);
+  let t = E.newBattlecraft(equipped);
+  eq(t.charge, 0);
+  assert.throws(() => E.activateBattlecraft(t), /not ready/); checks++;
+  t = E.chargeBattlecraft(t,'attack'); eq(t.charge,1);
+  t = E.chargeBattlecraft(t,'guard'); eq(t.charge,3);
+  t = E.chargeBattlecraft(t,'guard'); eq(t.charge,5);
+  t = E.chargeBattlecraft(t,'invalid'); eq(t.charge,5);
+  t = E.chargeBattlecraft(t,'guard'); eq(t.charge,6);
+  t = E.chargeBattlecraft(t,'guard'); eq(t.charge,6);
+  const result = E.activateBattlecraft(t);
+  eq(result.tactic.charge,0);
+  if (id === 'renewal') {
+    eq(result.percent,power); eq(result.tactic.armed,false);
+  } else {
+    eq(result.percent,0); eq(result.tactic.armed,true);
+    eq(E.chargeBattlecraft(result.tactic,'guard'),result.tactic);
+    eq(E.consumeBattlecraft(result.tactic,'invalid').percent,0);
+    const consumed = E.consumeBattlecraft(result.tactic,trigger);
+    eq(consumed.percent,power); eq(consumed.tactic.armed,false);
+    eq(E.consumeBattlecraft(consumed.tactic,trigger).percent,0);
+  }
+  eq(E.newBattlecraft(equipped).charge,0);
+  eq(E.equipBattlecraft(equipped,null).battlecraft.active,null);
+  const victory = E.applyQuestVictory(equipped,C.QUESTS[0].id,()=>0.1).state;
+  eq(victory.battlecraft,equipped.battlecraft);
+  eq(E.validateVictory(equipped,victory),victory);
+}
+eq(E.battlecraftHeal(50,100,24),74);
+eq(E.battlecraftHeal(90,100,24),100);
+eq(E.battlecraftHeal(0,100,24),0);
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');
 
