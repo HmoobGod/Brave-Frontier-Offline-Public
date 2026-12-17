@@ -1,0 +1,12 @@
+'use strict';
+const Q=require('./qol_model.js'), P=require('./practice_store.js'), assert=require('node:assert/strict');let checks=0;
+const eq=(a,b)=>{checks++;assert.deepEqual(a,b)};const no=f=>{checks++;assert.throws(f)};
+const unit=(id,over={})=>({id:String(id),form:'10',name:'Test unit',type:'Swift',typeKey:'swift',level:1,protectionKnown:true,locked:false,favorite:false,assigned:false,equipped:false,progressed:false,eligible:true,...over});
+const s=P.initial([unit(1),unit(2),unit(3,{level:4}),unit(4,{locked:true}),unit(5,{progressed:true}),unit(6,{favorite:true}),unit(7,{equipped:true}),unit(8,{assigned:true}),unit(9,{eligible:false}),unit(10,{protectionKnown:false})]);
+const cmd={requestId:'first',revision:'1',target:'1',picks:[{id:'2',explicit:false},{id:'3',explicit:false}],investedApproved:false};
+const before=JSON.stringify(s),r=P.propose(s,cmd);eq(r.receipt.consumed,['2','3']);eq(r.state.revision,'2');eq(r.state.credits,98);eq(r.state.units.length,8);eq(r.state.energy,s.energy);eq(r.state.units[0].xp,50);eq(r.state.units[0].progressed,true);eq(JSON.stringify(s),before);eq(r.state.units.slice(1),s.units.slice(3));
+no(()=>P.propose(r.state,cmd));no(()=>P.propose(s,{...cmd,picks:[cmd.picks[0],cmd.picks[0]]}));no(()=>P.propose(s,{...cmd,picks:[]}));no(()=>P.propose(s,{...cmd,picks:Array(6).fill(cmd.picks[0])}));no(()=>P.propose(s,{...cmd,picks:[{id:'99',explicit:false}]}));
+for(const id of ['1','4','6','7','8','9','10'])no(()=>P.propose(s,{...cmd,picks:[{id,explicit:true}]}));
+no(()=>P.propose(s,{...cmd,picks:[{id:'5',explicit:false}],investedApproved:true}));no(()=>P.propose(s,{...cmd,picks:[{id:'5',explicit:true}]}));eq(P.propose(s,{...cmd,picks:[{id:'5',explicit:true}],investedApproved:true}).receipt.consumed,['5']);
+no(()=>P.propose({...s,credits:1},cmd));no(()=>P.propose({...s,revision:'18446744073709551615'},{...cmd,revision:'18446744073709551615'}));no(()=>P.propose(s,{...cmd,revision:'01'}));no(()=>P.propose(s,{...cmd,target:'99'}));no(()=>P.propose(s,{...cmd,target:'10'}));no(()=>P.propose(s,{...cmd,picks:[{id:2,explicit:false}]}));no(()=>P.propose(s,{...cmd,investedApproved:'yes'}));eq(P.fingerprint(cmd),P.fingerprint({...cmd,untrustedCredit:0}));no(()=>P.propose({...s,units:s.units.map(u=>u.id==='1'?{...u,xp:Number.MAX_SAFE_INTEGER}:u)},cmd));
+console.log(`${checks} practice transaction model checks PASS`);

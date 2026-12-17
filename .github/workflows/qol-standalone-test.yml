@@ -23,7 +23,9 @@ jobs:
           "$RUNNER_TEMP/qol-tests"
       - name: Browser model safety checks
         working-directory: tools/qol_components
-        run: node test_qol_model.js
+        run: |
+          node test_qol_model.js
+          node test_practice_store.js
       - name: Prepare isolated headless Chromium
         run: |
           python -m pip install playwright==1.51.0
@@ -31,3 +33,6 @@ jobs:
       - name: Responsive UI interactions
         working-directory: tools/qol_components
         run: python test_preview.py
+      - name: Actual practice persistence, rollback and large inventory
+        working-directory: tools/qol_components
+        run: python test_practice_browser.py
