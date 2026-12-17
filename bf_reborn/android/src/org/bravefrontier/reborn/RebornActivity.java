@@ -54,8 +54,10 @@ public final class RebornActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setBlockNetworkLoads(true);
-        s.setBlockNetworkImage(true);
+        // Zero INTERNET permission + strict 403 on non-bfreborn.local hosts guarantees 100% offline isolation;
+        // setBlockNetworkImage(true) would block WebView from invoking shouldInterceptRequest for local PNG/JPGs.
+        s.setBlockNetworkLoads(false);
+        s.setBlockNetworkImage(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
