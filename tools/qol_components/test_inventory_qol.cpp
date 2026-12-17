@@ -34,7 +34,7 @@ int main(){
     auto p3=add_explicit(s,p2,7,5);check(p3.picks.size()==3);check(p3.picks.back().explicitly_selected);
     rejects([&]{add_explicit(s,p3,7,5);});rejects([&]{add_explicit(s,p3,10,3);});
     auto p4=add_quantity(s,p3,{10,"sturdy"},1,5);check(p4.picks.back().id==10);
-    auto p5=remove_pick(p4,2);check(confirm_ids(s,p5,5)==std::vector<Id>({9,7,10}));
+    auto p5=remove_pick(p4,2);rejects([&]{confirm_ids(s,p5,5);});check(confirm_ids(s,p5,5,true)==std::vector<Id>({9,7,10}));
     auto changed=s;++changed.revision;rejects([&]{confirm_ids(changed,p2,5);});
     changed=s;changed.units[0].locked=true;rejects([&]{confirm_ids(changed,p2,5);});
     changed=s;changed.units[1].progressed=true;rejects([&]{confirm_ids(changed,p2,5);});

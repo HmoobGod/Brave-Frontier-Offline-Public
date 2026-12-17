@@ -165,11 +165,16 @@ inline Plan remove_pick(Plan current,Id id) {
 // Submit these exact IDs only after explicit user confirmation and validate()
 // inside the application's existing authoritative transaction. This component
 // does not execute fusion, charge costs, grant rewards, or write to saves.
-inline std::vector<Id> confirm_ids(const Snapshot& fresh,const Plan& plan,std::size_t limit) {
+inline std::vector<Id> confirm_ids(const Snapshot& fresh,const Plan& plan,std::size_t limit, bool invested_approved=false) {
     validate(fresh,plan,limit);
     if(plan.picks.empty()) throw std::invalid_argument("Select at least one material");
     std::vector<Id> out;
-    for (const auto& p:plan.picks) out.push_back(p.id);
+    const auto owned=index(fresh);
+    for (const auto& p:plan.picks) {
+        if (owned.at(p.id)->progressed && !invested_approved)
+            throw std::invalid_argument("Explicit investment confirmation required");
+        out.push_back(p.id);
+    }
     return out;
 }
 } // namespace inventory_qol

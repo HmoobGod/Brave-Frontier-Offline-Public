@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'), Q=require('./qol_model.js');let n=0;
+const ok=x=>{n++;assert.ok(x)};const eq=(a,b)=>{n++;assert.deepEqual(a,b)};const no=f=>{n++;assert.throws(f)};
+const unit=(id,over={})=>({id:String(id),form:'10',name:'Test unit',typeKey:'swift',type:'Swift',level:1,protectionKnown:true,locked:false,favorite:false,assigned:false,equipped:false,progressed:false,eligible:true,...over});
+const raw={revision:'12',target:'1',units:[unit(9),unit(2),unit(1),unit(3,{locked:true}),unit(4,{favorite:true}),unit(5,{assigned:true}),unit(6,{equipped:true}),unit(7,{progressed:true,level:70}),unit(8,{protectionKnown:false}),unit(10,{typeKey:'sturdy',type:'Sturdy'}),unit(11,{form:'11'}),unit(12,{eligible:false})]};
+const s=Q.snapshot(raw), k=Q.key(s.units[0]);
+eq(Q.energyText('99999',true,true),'∞');eq(Q.energyText('99991',true,true),'∞');eq(Q.energyText('99999',false,true),'99999');eq(Q.energyText('99999',true,false),'Unlimited');no(()=>Q.energyText(99999,true,true));
+eq(Q.groups(s).length,3);eq(Q.groups(s,'SWIFT').length,2);eq(Q.groups(s,'sturdy').length,1);eq(Q.groups(s,'',false).length,12);eq(Q.groups(s,'none').length,0);
+let p=Q.selection(s,5);eq(Q.available(s,p,k).map(x=>x.id),['2','9']);const p2=Q.addQuantity(s,p,k,2);eq(p.picks.length,0);eq(Q.confirm(s,p2),['2','9']);
+for(const a of ['1','3','4','5','6','8','12','100'])no(()=>Q.addExplicit(s,p,a));
+no(()=>Q.addQuantity(s,p,k,3));no(()=>Q.addQuantity(s,p,k,0));no(()=>Q.addQuantity(s,p2,k,1));no(()=>Q.addQuantity(s,p,k,1.5));no(()=>Q.addQuantity(s,Q.selection(s,1),k,2));no(()=>Q.addExplicit(s,p2,'2'));
+const invested=Q.addExplicit(s,p2,'7');eq(Q.review(s,invested).invested,['7']);no(()=>Q.confirm(s,invested));eq(Q.confirm(s,invested,true),['2','9','7']);eq(Q.confirm(s,Q.remove(s,invested,'2'),true),['9','7']);
+no(()=>Q.confirm(Q.snapshot({...raw,revision:'13'}),p2));no(()=>Q.confirm(Q.snapshot({...raw,target:'10'}),p2));no(()=>Q.confirm(Q.snapshot({...raw,units:raw.units.map(u=>u.id==='2'?{...u,locked:true}:u)}),p2));
+no(()=>Q.confirm(s,p));no(()=>Q.snapshot({...raw,units:[...raw.units,unit(1)]}));no(()=>Q.snapshot({...raw,units:[unit('18446744073709551616')]}));no(()=>Q.snapshot({...raw,units:[unit(1,{id:1})]}));
+const missing=Q.snapshot({...raw,units:[...raw.units,unit(13,{assigned:undefined})]});ok(!Q.manual(missing.units.at(-1),missing));
+const high=Q.snapshot({revision:'1',target:'1',units:[unit(1),unit('9007199254740992'),unit('9007199254740993'),unit('18446744073709551615')]});eq(Q.confirm(high,Q.addQuantity(high,Q.selection(high,3),Q.key(high.units[0]),3)),['9007199254740992','9007199254740993','18446744073709551615']);
+const big=Q.snapshot({revision:'20',target:'1',units:Array.from({length:5001},(_,i)=>unit(i+1))});eq(Q.groups(big)[0].units.length,5001);eq(Q.groups(big,'',false).length,5001);eq(Q.available(big,Q.selection(big,5),Q.key(big.units[0])).length,5000);eq(s.units.length,12);ok(Object.isFrozen(s.units));ok(Object.isFrozen(p2.picks));
+console.log(`${n} JS model checks PASS`);
