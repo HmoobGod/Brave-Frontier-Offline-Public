@@ -40,7 +40,7 @@ E:\BraveFrontierDevelopment\
 2. Place your private signing files (from your private Google Drive CV106 handoff) into:
    - `E:\BraveFrontierDevelopment\private\signing\BF_native_signing.p12`
    - `E:\BraveFrontierDevelopment\private\signing\BF_native_signing_recovery.txt`
-3. (Optional) Place your verified private `CV107-R1` asset supplement (`recovered.tsv` and `recovered.zip`) into:
+3. (Required) Place your verified private `CV107-R1` asset supplement (`recovered.tsv` and `recovered.zip`) into:
    - `E:\BraveFrontierDevelopment\private\assets\recovered.tsv`
    - `E:\BraveFrontierDevelopment\private\assets\recovered.zip`
    (If omitted, the script can also extract the existing supplement from a prior signed APK placed in `private\assets\prev_signed.apk`, or build a source-only aligned APK.)
@@ -50,10 +50,10 @@ E:\BraveFrontierDevelopment\
 Double-click `E:\BraveFrontierDevelopment\Build-BF-APK.bat` (or run from PowerShell/cmd):
 
 ```cmd
-E:\BraveFrontierDevelopment\Build-BF-APK.bat 113002 CV113.2
+E:\BraveFrontierDevelopment\Build-BF-APK.bat 115001 CV115
 ```
 
-- Compiles and runs all 17 C (ASan/UBSan) + 6 Java + Python permission host regression suites.
+- Compiles and runs inherited host suites plus CV114 progression/Auto Battle and CV115 energy tests.
 - Compiles the ARM64 native engine (`arm64-v8a`) and DEX via `build.sh`.
 - Attaches the verified private `CV107-R1` supplement (`ZIP_STORED`), aligns with `zipalign -f -p 4`, and signs (APK Signature Scheme v3) with your permanent owner key.
 - Verifies `zipalign -c -p 4`, `apksigner verify --verbose --print-certs`, `aapt2` manifest/permissions (no `INTERNET` permission), and ZIP/payload integrity.

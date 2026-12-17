@@ -12,9 +12,9 @@ PRIVATE_DIR="${PRIVATE_DIR:-$WORKSPACE/private}"
 BUILD_DIR="${BUILD_DIR:-$WORKSPACE/build/run}"
 OUT_DIR="${OUT_DIR:-$WORKSPACE/out}"
 
-PREPARE_SCRIPT="${PREPARE_SCRIPT:-tools/native_conversion/cv113/prepare.py}"
-VERSION_CODE="${VERSION_CODE:-113002}"
-VERSION_NAME="${VERSION_NAME:-CV113.2}"
+PREPARE_SCRIPT="${PREPARE_SCRIPT:-tools/native_conversion/cv115/prepare.py}"
+VERSION_CODE="${VERSION_CODE:-115001}"
+VERSION_NAME="${VERSION_NAME:-CV115}"
 EXPECTED_CERT_SHA256="${EXPECTED_CERT_SHA256:-c0898456a3343f86a34a2999ffab8e94696d3226428bb939dfc067428a143725}"
 SIGN_KEY_ALIAS="${SIGN_KEY_ALIAS:-bf-native-offline}"
 
@@ -41,6 +41,9 @@ done
 
 mkdir -p "$PRIVATE_DIR/retained" "$PRIVATE_DIR/assets" "$PRIVATE_DIR/signing" "$OUT_DIR"
 
+# Protect the accepted resource baseline before compilation or signing.
+python3 "$SCRIPT_DIR/test_check_supplement.py"
+python3 "$SCRIPT_DIR/check_supplement.py" "$PRIVATE_DIR/assets/recovered.tsv" "$PRIVATE_DIR/assets/recovered.zip"
 # 1. Ensure public retained bridge artifact cv14.zip is present and SHA-256 verified
 CV14_ZIP="$PRIVATE_DIR/retained/cv14.zip"
 CV14_SHA="3f22eab603f54e21a81c0cbd97b4f2fdbab5c580d3720bb6b8beec451a374d1b"
@@ -60,7 +63,7 @@ echo "=== [1/5] Generating native conversion source via $PREPARE_SCRIPT ==="
 (cd "$REPO_DIR" && python3 "$PREPARE_SCRIPT" "$SRC_DIR")
 
 # 3. Run all C (ASan/UBSan), Java, and Python host regression suites
-echo "=== [2/5] Running all 17 C (ASan/UBSan) + 6 Java + Python regression suites ==="
+echo "=== [2/5] Running inherited and CV114/CV115 C, Java + Python regression suites ==="
 run_c() {
   local name="$1"; shift
   clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
@@ -115,6 +118,8 @@ run_c() {
   run_c cv112-policy tools/native_conversion/cv112/test_policy.c
   run_c cv113-policy tools/native_conversion/cv113/test_policy.c
   python3 tools/native_conversion/cv113/test_permissions.py "$SRC_DIR"
+  run_c cv114-progression tools/native_conversion/cv114/test_progression_autobattle.c "$SRC_DIR/init_route.c" "$SRC_DIR/guest_route.c"
+  run_c cv115-energy tools/native_conversion/cv115/test_energy.c
 )
 
 # 4. Apply requested versionCode / versionName and compile ARM64 native engine + DEX + aligned shell
@@ -124,6 +129,9 @@ import pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
 vc, vn = sys.argv[2], sys.argv[3]
 s = p.read_text()
+generated = re.search(r'android:versionCode="([0-9]+)"', s)
+assert generated and int(generated.group(1)) >= 115001, "stale generated source"
+assert int(vc) >= int(generated.group(1)), "requested version would downgrade source"
 s2 = re.sub(r'android:versionCode="[0-9]+"', f'android:versionCode="{vc}"', s, count=1)
 s2 = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{vn}"', s2, count=1)
 assert s2 != s or (f'versionCode="{vc}"' in s and f'versionName="{vn}"' in s)
@@ -134,7 +142,7 @@ bash "$SRC_DIR/build.sh" "$BUILD_DIR/cv85-build" "$BUILD_DIR/retained"
 SHELL_APK="$(find "$BUILD_DIR/cv85-build/delivery" -maxdepth 1 -name '*_source_only_aligned.apk' | head -n 1)"
 test -f "$SHELL_APK"
 
-# 5. Attach private CV107-R1 supplement (if present), align with zipalign -f -p 4, and sign (v3)
+# 5. Attach mandatory pinned CV107-R1 supplement, align with zipalign -f -p 4, and sign (v3)
 echo "=== [4/5] Assembling, aligning, and signing lightweight APK ==="
 UNSIGNED_RAW="$BUILD_DIR/unsigned_raw.apk"
 UNSIGNED_ALIGNED="$BUILD_DIR/unsigned_aligned.apk"
@@ -145,6 +153,7 @@ SUPP_ZIP="$PRIVATE_DIR/assets/recovered.zip"
 HAS_SUPP="false"
 if [ -f "$SUPP_TSV" ] && [ -f "$SUPP_ZIP" ]; then
   HAS_SUPP="true"
+  python3 "$SCRIPT_DIR/check_supplement.py" "$SUPP_TSV" "$SUPP_ZIP"
   python3 - "$UNSIGNED_RAW" "$SUPP_TSV" "$SUPP_ZIP" <<'EOF'
 import pathlib, sys, zipfile
 apk, tsv, pack = map(pathlib.Path, sys.argv[1:4])
@@ -155,7 +164,8 @@ with zipfile.ZipFile(apk, "a") as z:
         z.writestr(zi, src.read_bytes())
 EOF
 else
-  echo "NOTE: No private recovered.tsv/recovered.zip found in $PRIVATE_DIR/assets; building shell-only APK."
+  echo "ERROR: Required accepted resource supplement missing; refusing signed delivery." >&2
+  exit 1
 fi
 
 "$BT/zipalign" -f -p 4 "$UNSIGNED_RAW" "$UNSIGNED_ALIGNED"
@@ -193,7 +203,8 @@ echo "=== [5/5] Verifying alignment, v3 signature, manifest, and payloads ==="
 VERIFY_OUT="$("$BT/apksigner" verify --verbose --print-certs "$FINAL_APK")"
 echo "$VERIFY_OUT"
 echo "$VERIFY_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
-echo "$VERIFY_OUT" | grep -q "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT_SHA256"
+echo "$VERIFY_OUT" | grep -Fxq "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT_SHA256"
+echo "$VERIFY_OUT" | grep -Fxq "Number of signers: 1"
 
 "$BT/aapt2" dump permissions "$FINAL_APK"
 python3 "$SCRIPT_DIR/verify_apk.py" \
