@@ -9,31 +9,21 @@
 html,body{margin:0;height:100%;background:#0a1018;color:var(--text);overflow:hidden}
 .bf-shell{display:flex;flex-direction:column;height:100dvh;max-width:540px;margin:0 auto;background:radial-gradient(circle at 50% 25%,#1a2738,#0c131d 80%);border-left:1px solid #2b3e54;border-right:1px solid #2b3e54}
 
-/* Authentic Brave Frontier Metallic Top HUD */
-.bf-hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:6px 8px;background:linear-gradient(180deg,#395572 0%,#1f334a 52%,#132131 100%);border-bottom:2px solid var(--gold-dim);box-shadow:0 3px 10px #0009;flex-shrink:0}
-.hud-left,.hud-right{display:flex;flex-direction:column;gap:3px;min-width:0}
-.hud-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
-.hud-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
-.hud-lv{color:var(--gold);white-space:nowrap;margin-left:4px}
-.hud-bar{display:flex;align-items:center;gap:4px}
-.bar-tag{font-size:9px;font-weight:800;width:32px;text-align:center;border-radius:3px;padding:1px 0;text-transform:uppercase}
-.bar-tag.exp{background:#8c4a12;color:#ffd8a6;border:1px solid #d9822b}
-.bar-tag.en{background:#185c34;color:#b8ffcf;border:1px solid #48c97b}
-.bar-track{position:relative;flex:1;height:14px;background:#0a121b;border:1px solid #597491;border-radius:7px;overflow:hidden;display:grid;place-items:center}
+/* Authentic Brave Frontier Original Header (header_ui3.png, 644x206) */
+.bf-hud{position:relative;width:100%;aspect-ratio:644/206;background:#101b2c url('content/header/header_ui3.png') center/100% 100% no-repeat;box-shadow:0 3px 10px #000b;flex-shrink:0}
+.hud-name-val{position:absolute;top:11%;left:3%;font:800 clamp(9px,2.5vw,12px) Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;max-width:25%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud-lv-val{position:absolute;top:25%;left:20%;font:900 clamp(9px,2.5vw,12px) Arial,sans-serif;color:#ffe694;text-shadow:0 1px 3px #000}
+.hud-exp-bar{position:absolute;top:41%;left:9%;width:20%;height:13%;background:#0a121be6;border:1px solid #6b88a6;border-radius:6px;overflow:hidden;display:grid;place-items:center}
+.hud-en-bar{position:absolute;top:58%;left:9%;width:20%;height:14%;background:#0a121be6;border:1px solid #48c97b;border-radius:6px;overflow:hidden;display:grid;place-items:center}
 .bar-fill{position:absolute;left:0;top:0;bottom:0}
 .bar-fill.exp{background:linear-gradient(90deg,#c96c18,#f5a638)}
 .bar-fill.en{background:linear-gradient(90deg,#1f8c4d,#53e089)}
-.bar-track span{position:relative;z-index:1;font-size:10px;font-weight:800;text-shadow:0 1px 2px #000;color:#fff}
-.en-inf{font-size:15px!important;line-height:1;color:#fff9d6!important}
-
-.hud-crest{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border:2px solid var(--gold);border-radius:10px;background:radial-gradient(circle at 50% 35%,#314b69,#121e2e 80%);box-shadow:inset 0 0 8px #f0c76666,0 2px 6px #000a}
-.crest-top{font:900 11px/1 Georgia,serif;letter-spacing:1.2px;color:#fff7d6;text-shadow:0 1px 3px #000}
-.crest-bot{font:900 10px/1.1 Georgia,serif;letter-spacing:.8px;color:var(--gold);text-shadow:0 1px 3px #000}
-
-.res-row{display:flex;align-items:center;justify-content:flex-end;gap:5px;background:#0b131dcc;border:1px solid #47617d;border-radius:6px;padding:1px 6px;font-size:11px}
-.res-ic{font-size:11px;font-weight:900}
-.res-ic.gem{color:#6ee2ff}.res-ic.zel{color:#f5c542}.res-ic.karma{color:#7cb7ff}
-.res-row b{font-variant-numeric:tabular-nums;color:#fff}
+.hud-exp-bar span,.hud-en-bar span{position:relative;z-index:1;font:900 clamp(8px,2.1vw,10px) Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+.en-inf{font-size:clamp(13px,3.6vw,17px)!important;line-height:1;color:#fff9d6!important}
+.hud-gem-val,.hud-zel-val,.hud-karma-val{position:absolute;right:5%;font:900 clamp(9px,2.5vw,12px) Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;font-variant-numeric:tabular-nums}
+.hud-gem-val{top:19%;color:#9ef0ff}
+.hud-zel-val{top:36%;color:#ffe89e}
+.hud-karma-val{top:52%;color:#b8d9ff}
 
 .bf-toast{padding:6px 10px;background:#163829;border-bottom:1px solid #48c97b;color:#d6ffea;font-size:12px;font-weight:600;text-align:center;flex-shrink:0}
 .bf-toast:empty{display:none}
@@ -44,7 +34,7 @@ html,body{margin:0;height:100%;background:#0a1018;color:var(--text);overflow:hid
 .screen.active{display:block}
 
 /* Buttons & Inputs */
-.bf-btn{min-height:38px;padding:7px 11px;border-radius:8px;border:1px solid #6b88a6;background:linear-gradient(180deg,#344e6b,#1d2e42);color:#fff;font:700 12px system-ui,sans-serif;cursor:pointer;text-shadow:0 1px 2px #000}
+.bf-btn{min-height:38px;padding:7px 11px;border-radius:8px;border:1px solid #8a7346;background:linear-gradient(180deg,#344e6b,#1d2e42);color:#fff;font:700 12px system-ui,sans-serif;cursor:pointer;text-shadow:0 1px 2px #000}
 .bf-btn:active{transform:scale(.98)}
 .bf-btn:disabled{opacity:.42;cursor:not-allowed}
 .bf-btn.sm{min-height:34px;padding:5px 9px;font-size:11px}
@@ -52,19 +42,25 @@ html,body{margin:0;height:100%;background:#0a1018;color:var(--text);overflow:hid
 .bf-btn.purple{border-color:#c492ff;background:linear-gradient(180deg,#6c3ba8,#3b1d63)}
 .bf-btn.danger{border-color:#f28b82;background:linear-gradient(180deg,#9c2f2a,#5c1916)}
 .bf-btn[aria-pressed=true]{border-color:var(--accent);background:linear-gradient(180deg,#25634a,#143a2b)}
-input,select{min-height:38px;border:1px solid #597491;border-radius:8px;background:#101a26;color:#fff;padding:6px 9px;font:inherit}
+input,select{min-height:38px;border:1px solid #7a663d;border-radius:8px;background:#101a26;color:#fff;padding:6px 9px;font:inherit}
 .muted{color:var(--muted);font-size:11px}
 
-/* Home Screen */
-.home-banner{min-height:calc(100dvh - 138px);display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:10px;border-radius:10px;border:1px solid var(--gold-dim);background:linear-gradient(180deg,#0f1a29aa,#0b111be6),url('content/dungeon/dungeon_battle_10100.jpg') center/cover no-repeat}
-.home-ls{background:#0b131de0;border:1px solid var(--gold-dim);border-radius:8px;padding:6px 10px}
+/* Home Screen with Real Original BF World Map & Portal Artwork */
+.home-banner{min-height:calc(100dvh - 180px);display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:8px;border-radius:10px;border:2px solid var(--gold-dim);background:linear-gradient(180deg,#0f1a2988,#0b111bd9),url('content/area/area_0001.jpg') center/cover no-repeat}
+.home-ls{background:#0b131de0;border:1px solid var(--gold-dim);border-radius:8px;padding:5px 9px}
 .home-ls small{display:block;font-size:9px;color:var(--gold);letter-spacing:1px;font-weight:800}
 .home-ls strong{font-size:12px;color:#fff}
-.home-squad-stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:auto 0}
-.home-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.home-squad-stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;border-radius:8px;border:1px solid #8a7346;background:linear-gradient(180deg,#16120cbb,#120e09d9),url('content/party_edit/unit_table.png') center/cover no-repeat}
+.home-portals{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.portal-btn{position:relative;padding:3px;border:2px solid var(--gold-dim);border-radius:8px;background:#101b2c;cursor:pointer;overflow:hidden;text-align:center}
+.portal-btn img{display:block;width:100%;height:auto;border-radius:5px}
+.portal-btn span{display:block;padding:3px 0 1px;font:900 11px Georgia,serif;color:#ffe6a3;text-shadow:0 1px 2px #000}
+.home-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tool-img-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;border:2px solid #7d6639;border-radius:8px;background:linear-gradient(180deg,#2e4259,#162333);cursor:pointer;color:#fff3c4;font:900 12px Georgia,serif;text-shadow:0 1px 2px #000}
+.tool-img-btn img{height:34px;width:auto;display:block}
 
-/* Authentic Unit Box (Parchment-Gold Dark Theme + 5-Col Portrait Grid) */
-#screen-unit{background:radial-gradient(circle at 50% 0%,#3a3022,#1a1611 75%)}
+/* Authentic Unit Box (Original BF Stone/Parchment Texture + 5-Col Portrait Grid) */
+#screen-unit{background:linear-gradient(180deg,#241d14dd,#14100be6),url('content/party_edit/unit_table.png') center/cover fixed}
 .box-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;padding:6px 8px;border-radius:8px;background:linear-gradient(180deg,#2d435a,#172433);border:1px solid var(--gold-dim)}
 .box-head strong{font-size:13px;letter-spacing:.5px;color:#fff5d6}
 .box-toggles{display:flex;gap:5px}
@@ -88,14 +84,16 @@ input,select{min-height:38px;border:1px solid #597491;border-radius:8px;backgrou
 .box-pages{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px;font-size:12px;color:#e6d9be}
 
 /* Squad */
+#screen-squad{background:linear-gradient(180deg,#1a1610dd,#100d0ae6),url('content/party_edit/unit_table.png') center/cover fixed}
 .squad-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.squad-slot{position:relative;border:2px solid var(--gold-dim);border-radius:8px;background:#162231;padding:5px;text-align:center;cursor:pointer}
+.squad-slot{position:relative;border:2px solid var(--gold-dim);border-radius:8px;background:#162231e0;padding:5px;text-align:center;cursor:pointer}
 .squad-slot.selected{border-color:#78f0b5;box-shadow:0 0 0 2px #78f0b555}
 .squad-slot .slot-tag{font-size:9px;font-weight:900;color:var(--gold);margin-bottom:3px;display:block}
 
 /* Quests */
+#screen-quest{background:linear-gradient(180deg,#0c1522cc,#090f18e6),url('content/area/area_0001.jpg') center/cover fixed}
 .quest-list{display:flex;flex-direction:column;gap:8px}
-.quest-card{position:relative;border:1px solid var(--gold-dim);border-radius:10px;overflow:hidden;padding:10px;background-size:cover;background-position:center;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.quest-card{position:relative;border:2px solid var(--gold-dim);border-radius:10px;overflow:hidden;padding:10px;background-size:cover;background-position:center;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .quest-card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#09111ce8,#09111c99)}
 .quest-card>*{position:relative;z-index:1}
 .quest-info strong{display:block;font-size:14px;color:#fff7d6}
@@ -104,8 +102,8 @@ input,select{min-height:38px;border:1px solid #597491;border-radius:8px;backgrou
 
 /* Summon Gate */
 .summon-stage{display:flex;flex-direction:column;gap:10px}
-.gate-frame{position:relative;text-align:center;padding:18px 12px;border:2px solid var(--gold);border-radius:12px;background:radial-gradient(circle at 50% 25%,#59441a,#161c2b 75%);overflow:hidden}
-.gate-frame h2{margin:0 0 6px;color:#fff3c4;font:900 18px Georgia,serif}
+.gate-frame{position:relative;text-align:center;padding:18px 12px;border:2px solid var(--gold);border-radius:12px;background:linear-gradient(180deg,#1a1207cc,#111625e6),url('content/home/home_win_gate.png') center/cover no-repeat;overflow:hidden}
+.gate-frame h2{margin:0 0 6px;color:#fff3c4;font:900 18px Georgia,serif;text-shadow:0 2px 4px #000}
 .gate-frame p{margin:0 0 12px;color:#dbe4f0;font-size:12px}
 .summon-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .summon-results{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -117,14 +115,14 @@ input,select{min-height:38px;border:1px solid #597491;border-radius:8px;backgrou
 .menu-card h3{margin:0 0 4px;color:var(--gold)}
 .menu-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #2b3f54}
 
-/* Battle Canvas Screen */
-#screen-battle{padding:6px}
-.battle-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;font-weight:700}
+/* Battle Canvas Screen with Original BF Battle Header & Footer Frame */
+#screen-battle{padding:4px}
+.battle-top{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;margin-bottom:4px;font-size:11px;font-weight:800;color:#fff7d6;text-shadow:0 1px 2px #000;background:#132030 url('content/battle/battle_header_ip5.png') center/100% 100% no-repeat;border-radius:6px}
 .battle-ctrls{display:flex;gap:4px}
 #battle-canvas{width:100%;height:auto;aspect-ratio:3/2;display:block;border:2px solid var(--gold-dim);border-radius:8px;background:#0a111a}
-.battle-log{margin:5px 0;padding:4px 8px;background:#0d1622;border:1px solid #30455c;border-radius:6px;font-size:11px;color:#d6e9ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.battle-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.b-unit{display:flex;align-items:center;gap:6px;padding:5px;border-radius:8px;border:2px solid var(--el-col,#597491);background:linear-gradient(180deg,#213245,#131e2b);cursor:pointer;text-align:left;color:#fff}
+.battle-log{margin:4px 0;padding:4px 8px;background:#0d1622;border:1px solid #30455c;border-radius:6px;font-size:11px;color:#d6e9ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px;border-radius:8px;background:#101a28 url('content/battle/battle_footer_frame_ip5.png') center/100% 100% no-repeat}
+.b-unit{display:flex;align-items:center;gap:6px;padding:5px;border-radius:8px;border:2px solid var(--el-col,#597491);background:linear-gradient(180deg,#213245e6,#131e2be6);cursor:pointer;text-align:left;color:#fff}
 .b-unit.bb-ready{border-color:#ffdf70;box-shadow:0 0 8px #ffdf7088}
 .b-unit.acted{opacity:.55}
 .b-unit.dead{opacity:.3;filter:grayscale(1)}
@@ -136,12 +134,18 @@ input,select{min-height:38px;border:1px solid #597491;border-radius:8px;backgrou
 .b-hp div{background:linear-gradient(90deg,#2ab859,#78f29e)}
 .b-bb div{background:linear-gradient(90deg,#d4981e,#ffe36e)}
 
-/* Bottom Navigation */
-.bf-nav{display:grid;grid-template-columns:repeat(6,1fr);background:linear-gradient(180deg,#2c4159,#131f2e);border-top:2px solid var(--gold-dim);flex-shrink:0}
-.nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:5px 2px;border:none;border-right:1px solid #26394d;background:transparent;color:#c2d2e3;font-size:10px;font-weight:700;cursor:pointer;min-height:48px}
+/* Authentic Brave Frontier Bottom Navigation Sprites */
+.bf-nav{display:grid;grid-template-columns:repeat(6,1fr);background:linear-gradient(180deg,#23394f,#0d1726);border-top:3px solid var(--gold-dim);flex-shrink:0}
+.nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 2px 4px;border:none;border-right:1px solid #26394d;background:transparent;color:#d0e0f0;font-size:9px;font-weight:800;cursor:pointer;min-height:54px;text-shadow:0 1px 2px #000}
 .nav-btn:last-child{border-right:none}
-.nav-btn .nav-ic{font-size:16px;line-height:1.1}
-.nav-btn.active{background:linear-gradient(180deg,#594518,#2b200a);color:#fff4c2;box-shadow:inset 0 2px 0 var(--gold)}
+.nav-btn.active{background:linear-gradient(180deg,#634d1d,#2b200a);color:#fff4c2;box-shadow:inset 0 2px 0 var(--gold)}
+.bf-nav-art{display:block;width:36px;height:36px;background-image:url('content/footer/footer_btn2.png');background-repeat:no-repeat;background-size:172px 344px}
+.nav-home{background-position:-38px -37px}
+.nav-unit{background-position:-113px 0}
+.nav-squad{background-position:-113px -37px}
+.nav-quest{background-position:-38px -73px}
+.nav-summon{background-position:-75px -183px}
+.nav-menu{background-image:url('content/home/home_new_btn_menu1.png');background-size:contain;background-position:center}
 
 /* Dialogs */
 dialog{border:2px solid var(--gold-dim);border-radius:12px;background:#162231;color:#fff;padding:12px;width:min(460px,calc(100vw - 20px));max-height:86dvh;overflow:auto}

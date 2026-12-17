@@ -50,9 +50,21 @@ out = pathlib.Path(sys.argv[3])
 
 unit_ids = set(re.findall(r'\bid:\s*(\d+)\b', cat))
 dungeons = set(re.findall(r'dungeon_battle_\d+\.jpg', cat))
+ui_prefixes = (
+    'assets/content/header/',
+    'assets/content/footer/',
+    'assets/content/home/',
+    'assets/content/battle/',
+    'assets/content/battle_actions/',
+    'assets/content/area/',
+    'assets/content/mission_select/',
+    'assets/content/party_edit/',
+    'assets/content/unit_top/',
+)
 
 copied_u = 0
 copied_d = 0
+copied_ui = 0
 with zipfile.ZipFile(apk, 'r') as z:
     for name in z.namelist():
         base = name.rsplit('/', 1)[-1]
@@ -64,7 +76,13 @@ with zipfile.ZipFile(apk, 'r') as z:
         elif base in dungeons:
             (out / "dungeon" / base).write_bytes(z.read(name))
             copied_d += 1
-print(f"Merged private art: {copied_u}/{len(unit_ids)} unit portraits, {copied_d}/{len(dungeons)} dungeon backdrops")
+        elif name.startswith(ui_prefixes) and not name.endswith('/'):
+            rel = name[len('assets/content/'):]
+            dest = out / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(z.read(name))
+            copied_ui += 1
+print(f"Merged private art: {copied_u} unit portraits, {copied_d} dungeon backdrops, {copied_ui} original BF UI sprites")
 PY
 fi
 
