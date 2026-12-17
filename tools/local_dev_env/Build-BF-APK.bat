@@ -4,7 +4,7 @@ REM One-click local Brave Frontier Offline Native APK build, test, align, sign, 
 REM Usage:
 REM   Build-BF-APK.bat [VERSION_CODE] [VERSION_NAME] [PREPARE_SCRIPT]
 REM Example:
-REM   Build-BF-APK.bat 115001 CV115 tools/native_conversion/cv115/prepare.py
+REM   Build-BF-APK.bat 116001 CV116 tools/native_conversion/cv116/prepare.py
 
 set "WSL_DISTRO=Ubuntu-24.04"
 set "WORKSPACE_WSL=/mnt/e/BraveFrontierDevelopment"
@@ -12,9 +12,9 @@ set "VER_CODE=%~1"
 set "VER_NAME=%~2"
 set "PREP_SCRIPT=%~3"
 
-if "%VER_CODE%"=="" set "VER_CODE=115001"
-if "%VER_NAME%"=="" set "VER_NAME=CV115"
-if "%PREP_SCRIPT%"=="" set "PREP_SCRIPT=tools/native_conversion/cv115/prepare.py"
+if "%VER_CODE%"=="" set "VER_CODE=116001"
+if "%VER_NAME%"=="" set "VER_NAME=CV116"
+if "%PREP_SCRIPT%"=="" set "PREP_SCRIPT=tools/native_conversion/cv116/prepare.py"
 
 echo ============================================================================
 echo  Brave Frontier Offline Native - One-Click Local APK Builder

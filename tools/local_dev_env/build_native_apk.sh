@@ -12,9 +12,9 @@ PRIVATE_DIR="${PRIVATE_DIR:-$WORKSPACE/private}"
 BUILD_DIR="${BUILD_DIR:-$WORKSPACE/build/run}"
 OUT_DIR="${OUT_DIR:-$WORKSPACE/out}"
 
-PREPARE_SCRIPT="${PREPARE_SCRIPT:-tools/native_conversion/cv115/prepare.py}"
-VERSION_CODE="${VERSION_CODE:-115001}"
-VERSION_NAME="${VERSION_NAME:-CV115}"
+PREPARE_SCRIPT="${PREPARE_SCRIPT:-tools/native_conversion/cv116/prepare.py}"
+VERSION_CODE="${VERSION_CODE:-116001}"
+VERSION_NAME="${VERSION_NAME:-CV116}"
 EXPECTED_CERT_SHA256="${EXPECTED_CERT_SHA256:-c0898456a3343f86a34a2999ffab8e94696d3226428bb939dfc067428a143725}"
 SIGN_KEY_ALIAS="${SIGN_KEY_ALIAS:-bf-native-offline}"
 
@@ -119,7 +119,7 @@ run_c() {
   run_c cv113-policy tools/native_conversion/cv113/test_policy.c
   python3 tools/native_conversion/cv113/test_permissions.py "$SRC_DIR"
   run_c cv114-progression tools/native_conversion/cv114/test_progression_autobattle.c "$SRC_DIR/init_route.c" "$SRC_DIR/guest_route.c"
-  run_c cv115-energy tools/native_conversion/cv115/test_energy.c
+  python3 tools/native_conversion/cv116/test_source.py "$SRC_DIR"
 )
 
 # 4. Apply requested versionCode / versionName and compile ARM64 native engine + DEX + aligned shell
@@ -130,7 +130,7 @@ p = pathlib.Path(sys.argv[1])
 vc, vn = sys.argv[2], sys.argv[3]
 s = p.read_text()
 generated = re.search(r'android:versionCode="([0-9]+)"', s)
-assert generated and int(generated.group(1)) >= 115001, "stale generated source"
+assert generated and int(generated.group(1)) >= 116001, "stale generated source"
 assert int(vc) >= int(generated.group(1)), "requested version would downgrade source"
 s2 = re.sub(r'android:versionCode="[0-9]+"', f'android:versionCode="{vc}"', s, count=1)
 s2 = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{vn}"', s2, count=1)
