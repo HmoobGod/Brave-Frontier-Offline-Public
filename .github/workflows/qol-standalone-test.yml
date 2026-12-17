@@ -45,3 +45,15 @@ jobs:
         run: |
           node test_model.js
           python test_browser.py
+      - name: Haven compact portrait grid, restack and fusion selection
+        working-directory: tools/qol_components/original_app
+        env:
+          HAVEN_SCREENSHOTS: ${{ runner.temp }}/haven-compact
+        run: python test_compact.py
+      - name: Archive original collection screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: haven-compact-screenshots
+          path: ${{ runner.temp }}/haven-compact/*.png
+          retention-days: 7
