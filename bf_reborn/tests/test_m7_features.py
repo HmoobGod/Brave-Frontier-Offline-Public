@@ -87,8 +87,8 @@ with sync_playwright() as p:
         page.locator("#home-squad-stage .u-card").first.click()
         page.wait_for_selector("#dlg-unit[open]")
         body = page.locator("#dlg-unit-body").inner_text()
-        assert "ES: Blazing Resolve" in body, body
-        assert "UBB: Ultimate" in body
+        assert "ES: Dandelga Resonance" in body, body
+        assert "UBB: Flame Legend" in body, body
         assert page.evaluate("window.bfRebornHandleBack()") is True
 
         # --- UBB in battle: build to the 3rd gauge with normal attacks, then unleash ---
@@ -119,7 +119,7 @@ with sync_playwright() as p:
         assert "★UBB" in page.locator("#battle-deck .b-unit.ubb-ready").first.inner_text()
         assert page.locator("#battle-deck .b-bb.ubb").count() >= 1
         page.locator("#battle-deck .b-unit.ubb-ready").first.click()
-        assert "ULTIMATE" in page.locator("#battle-log").inner_text(), page.locator("#battle-log").inner_text()
+        assert "UBB Flame Legend" in page.locator("#battle-log").inner_text(), page.locator("#battle-log").inner_text()
         assert page.locator("#battle-status-bar .b-pill.ubb").count() == 1
         page.evaluate("document.querySelector('#btn-battle-retreat').click()")
 

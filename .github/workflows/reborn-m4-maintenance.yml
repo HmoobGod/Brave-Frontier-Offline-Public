@@ -1,7 +1,7 @@
 name: Reborn M4 source regression
 on:
   push:
-    branches: [bf-reborn-m4, bf-reborn-m5, bf-reborn-m6, bf-unbound-m7]
+    branches: [bf-reborn-m4, bf-reborn-m5, bf-reborn-m6, bf-unbound-m7, bf-unbound-m8]
     paths: ['bf_reborn/**', '.github/workflows/reborn-m4-maintenance.yml']
 permissions:
   contents: read

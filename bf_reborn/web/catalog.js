@@ -404,7 +404,7 @@
     return { index: idx, name: rank.name, minAbp: rank.minAbp, nextAbp: next ? next.minAbp : null, nextName: next ? next.name : 'MAX' };
   }
 
-  // M7: Ultimate Brave Burst — third BB gauge tier for 7★ and Omni (8★) units
+  // M7/M8: Ultimate Brave Burst — third BB gauge tier for 7★ and Omni (8★) units
   const UBB_MIN_RARITY = 7;
   const UBB_GAUGE = 300;
 
@@ -412,8 +412,43 @@
     return !!def && def.maxLv > 1 && def.rarity >= UBB_MIN_RARITY;
   }
 
-  // M7: Extra Skills — passive skills carried by 7★ and Omni units.
-  // Effects are offline approximations keyed by element; not datamined per-unit values.
+  // M8: Authentic per-unit UBB profiles (Six Heroes, Mitigators, Trial Bosses, Fan Favorites)
+  const UBB_KITS = Object.freeze({
+    10016: { name: 'Ignis Halcyon',       mult: 5.4, miti: 0.75, atkBuff: 1.50, sparkBuff: 1.00, critBuff: 0,    healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.4× AoE · +150% ATK · +100% Spark · 75% MITI (2t)' },
+    10017: { name: 'Flame Legend',        mult: 5.8, miti: 0.75, atkBuff: 1.80, sparkBuff: 1.20, critBuff: 0,    healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.8× AoE · +180% ATK · +120% Spark · 75% MITI (2t)' },
+    20016: { name: 'Absolute Zero',       mult: 4.5, miti: 0.75, atkBuff: 1.00, sparkBuff: 0,    critBuff: 0,    healPct: 1.00, turns: 2, angelIdol: true,  bcFill: 25, desc: '4.5× AoE · Full Heal + Cleanse · Party Angel Idol · 75% MITI (2t)' },
+    20017: { name: 'Crystalline Grace',   mult: 4.8, miti: 0.75, atkBuff: 1.00, sparkBuff: 0,    critBuff: 0,    healPct: 1.00, turns: 3, angelIdol: true,  bcFill: 35, desc: '4.8× AoE · Full Heal + Cleanse · Party Angel Idol · 75% MITI (3t)' },
+    30016: { name: "Gaia's Verdict",      mult: 4.8, miti: 0.75, atkBuff: 1.10, sparkBuff: 0,    critBuff: 0,    healPct: 0.65, turns: 3, angelIdol: false, bcFill: 20, desc: '4.8× AoE · 75% MITI (3t) · 65% Heal + Status Immunity' },
+    30017: { name: 'Drevas Sanctuary',    mult: 5.0, miti: 0.75, atkBuff: 1.25, sparkBuff: 0.50, critBuff: 0,    healPct: 0.75, turns: 3, angelIdol: false, bcFill: 25, desc: '5.0× AoE · 75% MITI (3t) · 75% Heal + Cleanse + +50% Spark' },
+    40016: { name: 'Spark Sovereign',     mult: 5.5, miti: 0.75, atkBuff: 1.20, sparkBuff: 1.50, critBuff: 0.80, healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.5× AoE · +150% Spark · +80% Crit · 75% MITI (2t)' },
+    40017: { name: 'Batootha Tempest',    mult: 5.9, miti: 0.75, atkBuff: 1.40, sparkBuff: 1.80, critBuff: 1.00, healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.9× AoE · +180% Spark · +100% Crit · 75% MITI (2t)' },
+    50016: { name: 'Radiant Dawn',        mult: 5.0, miti: 0.75, atkBuff: 1.25, sparkBuff: 0.40, critBuff: 0,    healPct: 0.50, turns: 2, angelIdol: false, bcFill: 60, desc: '5.0× AoE · +60 BC Party Fill · +125% ATK · 75% MITI (2t)' },
+    50017: { name: 'Urias Ascendant',     mult: 5.3, miti: 0.75, atkBuff: 1.40, sparkBuff: 0.60, critBuff: 0,    healPct: 0.60, turns: 3, angelIdol: false, bcFill: 80, desc: '5.3× AoE · +80 BC Party Fill · +140% ATK · 75% MITI (3t)' },
+    60016: { name: 'Abyssal Fortress',    mult: 4.6, miti: 1.00, atkBuff: 1.00, sparkBuff: 0,    critBuff: 0,    healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '4.6× AoE · 100% MITIGATION (2t) · 50% Heal + Cleanse' },
+    60017: { name: 'Black Emperor Aegis', mult: 4.9, miti: 1.00, atkBuff: 1.20, sparkBuff: 0,    critBuff: 0,    healPct: 0.60, turns: 2, angelIdol: false, bcFill: 15, desc: '4.9× AoE · 100% MITIGATION (2t) · 60% Heal + Cleanse' },
+    50757: { name: 'Luminous Sanctuary',  mult: 4.8, miti: 0.75, atkBuff: 1.00, sparkBuff: 0,    critBuff: 0,    healPct: 1.00, turns: 3, angelIdol: true,  bcFill: 30, desc: '4.8× AoE · 75% MITI (3t) · Full Heal + Cleanse + Angel Idol' },
+    51147: { name: 'Endless Creation',    mult: 6.2, miti: 0.75, atkBuff: 1.60, sparkBuff: 1.20, critBuff: 1.50, healPct: 0.50, turns: 2, angelIdol: false, bcFill: 20, desc: '6.2× AoE · +160% ATK · +150% Crit · +120% Spark (2t)' },
+    61107: { name: 'Malevolent Endless',  mult: 5.4, miti: 0.75, atkBuff: 1.30, sparkBuff: 0.60, critBuff: 0,    healPct: 0.60, turns: 3, angelIdol: false, bcFill: 30, desc: '5.4× AoE · 75% MITI (3t) · +130% ATK · +30 BC Fill' },
+    60527: { name: 'Scythe Nocturne',     mult: 5.4, miti: 0.75, atkBuff: 1.30, sparkBuff: 1.40, critBuff: 0,    healPct: 0.50, turns: 3, angelIdol: false, bcFill: 40, desc: '5.4× AoE · +140% Spark · +40 BC Fill · 75% MITI (3t)' },
+    30447: { name: 'Phantom Mirage',      mult: 5.0, miti: 0.75, atkBuff: 1.15, sparkBuff: 0.50, critBuff: 0,    healPct: 0.70, turns: 3, angelIdol: false, bcFill: 75, desc: '5.0× AoE · +75 BC Fill · 70% Heal · 75% MITI (3t)' },
+    50917: { name: 'Celestial Crown',     mult: 5.5, miti: 0.75, atkBuff: 1.50, sparkBuff: 1.30, critBuff: 0.50, healPct: 0.60, turns: 3, angelIdol: false, bcFill: 50, desc: '5.5× AoE · +150% ATK · +130% Spark · +50 BC (3t)' }
+  });
+
+  const ELEMENT_UBB_FALLBACK = Object.freeze({
+    fire:    { name: 'Inferno Overdrive',  mult: 5.3, miti: 0.75, atkBuff: 1.40, sparkBuff: 0.60, critBuff: 0.30, healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.3× AoE · +140% ATK · +60% Spark · 75% MITI (2t)' },
+    water:   { name: 'Tidal Aegis',        mult: 4.8, miti: 0.75, atkBuff: 1.00, sparkBuff: 0,    critBuff: 0,    healPct: 0.85, turns: 3, angelIdol: true,  bcFill: 20, desc: '4.8× AoE · 85% Heal + Cleanse · Party Angel Idol · 75% MITI (3t)' },
+    earth:   { name: 'Terra Bastion',      mult: 5.0, miti: 0.75, atkBuff: 1.15, sparkBuff: 0.40, critBuff: 0,    healPct: 0.65, turns: 3, angelIdol: false, bcFill: 25, desc: '5.0× AoE · 75% MITI (3t) · 65% Heal + Cleanse' },
+    thunder: { name: 'Volt Cataclysm',     mult: 5.4, miti: 0.75, atkBuff: 1.25, sparkBuff: 1.20, critBuff: 0.60, healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.4× AoE · +120% Spark · +60% Crit · 75% MITI (2t)' },
+    light:   { name: 'Solar Benediction',  mult: 5.1, miti: 0.75, atkBuff: 1.20, sparkBuff: 0.50, critBuff: 0,    healPct: 0.70, turns: 2, angelIdol: false, bcFill: 50, desc: '5.1× AoE · +50 BC Fill · 70% Heal · 75% MITI (2t)' },
+    dark:    { name: 'Eclipse Oblivion',   mult: 5.6, miti: 0.75, atkBuff: 1.50, sparkBuff: 0.80, critBuff: 0.40, healPct: 0.50, turns: 2, angelIdol: false, bcFill: 0,  desc: '5.6× AoE · +150% ATK · +80% Spark · 75% MITI (2t)' }
+  });
+
+  function getUbbEffect(def) {
+    if (!hasUbb(def)) return null;
+    return UBB_KITS[def.id] || ELEMENT_UBB_FALLBACK[def.element] || ELEMENT_UBB_FALLBACK.fire;
+  }
+
+  // M7/M8: Extra Skills — element baseline + signature named Extra Skills for iconic 7★/Omni units
   const EXTRA_SKILLS = Object.freeze({
     fire:    { name: 'Blazing Resolve',   atk: 0.25, hp: 0.10, def: 0,    rec: 0,    crit: 0.10, spark: 0,    bcTurn: 0, desc: '+25% ATK, +10% HP, +10% Crit' },
     water:   { name: 'Glacial Bastion',   atk: 0,    hp: 0.15, def: 0.20, rec: 0.10, crit: 0,    spark: 0,    bcTurn: 4, desc: '+15% HP, +20% DEF, +10% REC, +4 BC/turn' },
@@ -423,8 +458,21 @@
     dark:    { name: 'Abyssal Hunger',    atk: 0.30, hp: 0,    def: 0,    rec: 0,    crit: 0,    spark: 0.15, bcTurn: 0, desc: '+30% ATK, +15% Spark' }
   });
 
+  const SIGNATURE_EXTRA_SKILLS = Object.freeze({
+    10017: { name: 'Dandelga Resonance',  atk: 0.25, hp: 0.20, def: 0,    rec: 0,    crit: 0.20, spark: 0.20, bcTurn: 4, desc: '+25% ATK, +20% HP/Crit/Spark, +4 BC/turn' },
+    20017: { name: 'Lexida Grace',        atk: 0,    hp: 0.25, def: 0.25, rec: 0.20, crit: 0,    spark: 0.15, bcTurn: 6, angelIdol: true, desc: '+25% HP/DEF, +20% REC, +6 BC/turn & Self Angel Idol' },
+    30017: { name: 'Drevas Oath',         atk: 0.10, hp: 0.35, def: 0.25, rec: 0,    crit: 0,    spark: 0,    bcTurn: 4, statusImmune: true, desc: '+35% HP, +25% DEF, Status Immunity & +4 BC/turn' },
+    40017: { name: 'Batootha Surge',      atk: 0.30, hp: 0.10, def: 0,    rec: 0,    crit: 0.25, spark: 0.40, bcTurn: 0, desc: '+30% ATK, +25% Crit, +40% Spark DMG' },
+    50017: { name: 'Urias Radiance',      atk: 0.20, hp: 0.20, def: 0.20, rec: 0.20, crit: 0,    spark: 0.15, bcTurn: 8, desc: '+20% All Stats, +15% Spark & +8 BC/turn' },
+    60017: { name: 'Leomurg Aegis',       atk: 0.25, hp: 0.30, def: 0.30, rec: 0,    crit: 0,    spark: 0,    bcTurn: 4, desc: '+30% HP/DEF, +25% ATK & +4 BC/turn' },
+    50757: { name: 'Sacred Vow',          atk: 0.20, hp: 0.25, def: 0.25, rec: 0.25, crit: 0,    spark: 0,    bcTurn: 8, statusImmune: true, desc: '+25% HP/DEF/REC, Status Immunity & +8 BC/turn' },
+    51147: { name: 'Power of Creation',   atk: 0.40, hp: 0.25, def: 0.15, rec: 0.15, crit: 0.35, spark: 0.30, bcTurn: 6, desc: '+40% ATK, +35% Crit, +30% Spark & +6 BC/turn' },
+    60527: { name: 'Scythe Mistress',     atk: 0.35, hp: 0.20, def: 0,    rec: 0,    crit: 0.15, spark: 0.35, bcTurn: 6, desc: '+35% ATK/Spark, +20% HP & +6 BC/turn' }
+  });
+
   function getExtraSkill(def) {
     if (!hasUbb(def)) return null;
+    if (SIGNATURE_EXTRA_SKILLS[def.id]) return SIGNATURE_EXTRA_SKILLS[def.id];
     const base = EXTRA_SKILLS[def.element];
     if (!base) return null;
     // Omni (8★) units carry an empowered Extra Skill (+50% potency)
@@ -437,6 +485,21 @@
       desc: def.rarity >= 8 ? base.desc + ' (Omni ×1.5)' : base.desc
     });
   }
+
+  // M8: Authentic Trial Boss Turn-Count & HP-Threshold AI
+  const TRIAL_AI = Object.freeze({
+    'trial-001': { hp50: { name: 'Blue Execution',  mult: 2.1, aoe: true,  desc: 'Karl unleashes Blue Execution!' } },
+    'trial-002': { hp50: { name: 'Apocalypse Zero', mult: 2.3, aoe: true,  desc: 'Grahdens unleashes Apocalypse Zero!' } },
+    'trial-003': {
+      turn4: { name: 'Sacred Song',  angelIdol: true, mult: 1.5, aoe: false, desc: 'Maxwell chants Sacred Song (Angel Idol granted)!' },
+      turn5: { name: 'Destiny Rune', mult: 2.4, aoe: false, desc: 'Maxwell casts Destiny Rune! (Guard/Mitigate!)' },
+      hp50:  { name: 'Endless',      mult: 2.6, aoe: true,  desc: 'MAXWELL UNLEASHES ENDLESS!' }
+    },
+    'trial-004': {
+      turn4: { name: 'Deadly End',   mult: 2.2, aoe: false, desc: 'Cardes strikes with Deadly End!' },
+      hp50:  { name: 'Endless',      mult: 2.5, aoe: true,  desc: 'CARDES UNLEASHES ENDLESS!' }
+    }
+  });
 
   // M7: Brave Burst 2022 Login Campaign (25 days; original Feb 2022 Global calendar art).
   // Rewards are this offline build's equivalents of the icons shown.
@@ -502,10 +565,14 @@
     EVOLUTIONS,
     UBB_MIN_RARITY,
     UBB_GAUGE,
+    UBB_KITS,
     EXTRA_SKILLS,
+    SIGNATURE_EXTRA_SKILLS,
+    TRIAL_AI,
     LOGIN_DAYS,
     LOGIN_CAMPAIGN,
     hasUbb,
+    getUbbEffect,
     getExtraSkill,
     loginIconPath,
     getUnit,

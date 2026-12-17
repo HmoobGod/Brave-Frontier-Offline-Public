@@ -206,4 +206,15 @@ for (const bad of [{ claimed: 26 }, { claimed: -1 }, { claimed: 1, lastDay: 'yes
   assert.throws(() => E.validateStored(t)); checks++;
 }
 
+// M8: Per-unit UBB kits, signature Extra Skills, and authentic Trial Boss AI
+const magUbb = C.getUbbEffect(C.getUnit(60017));
+ok(magUbb && magUbb.miti === 1.0 && magUbb.name === 'Black Emperor Aegis', 'Magress Omni UBB grants 100% Mitigation');
+const selUbb = C.getUbbEffect(C.getUnit(20017));
+ok(selUbb && selUbb.healPct === 1.0 && selUbb.angelIdol === true, 'Selena Omni UBB grants Full Heal + Party Angel Idol');
+const maxUbb = C.getUbbEffect(C.getUnit(51147));
+ok(maxUbb && maxUbb.mult >= 6.0 && maxUbb.critBuff >= 1.0, 'Maxwell Omni UBB Endless Creation has high multiplier & Crit buff');
+const krantzEs = C.getExtraSkill(C.getUnit(50757));
+ok(krantzEs && krantzEs.name === 'Sacred Vow' && krantzEs.statusImmune === true, 'Krantz has signature Sacred Vow Extra Skill with status immunity');
+ok(C.TRIAL_AI['trial-003'] && C.TRIAL_AI['trial-003'].turn4.angelIdol && C.TRIAL_AI['trial-003'].turn5 && C.TRIAL_AI['trial-003'].hp50.aoe, 'Trial 003 Maxwell AI has 4-turn Sacred Song, 5-turn Destiny Rune & 50% Endless');
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

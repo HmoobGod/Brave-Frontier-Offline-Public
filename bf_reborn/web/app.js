@@ -467,10 +467,11 @@
       el('div', 'muted', 'LS: ' + def.ls + (st.sbbUnlocked ? ' · ★ SBB UNLOCKED' : ''))
     );
     const es = C.getExtraSkill(def);
+    const ubb = C.getUbbEffect(def);
     if (es) {
       info.append(
         el('div', 'muted es-line', 'ES: ' + es.name + ' — ' + es.desc),
-        el('div', 'muted ubb-line', 'UBB: Ultimate ' + def.bbName + (st.sbbUnlocked ? ' · ★ UBB READY (3rd gauge)' : ' · unlocks with SBB'))
+        el('div', 'muted ubb-line', 'UBB: ' + (ubb ? (ubb.name + ' (' + ubb.desc + ')') : ('Ultimate ' + def.bbName)) + (st.sbbUnlocked ? ' · ★ UBB READY (3rd gauge)' : ' · unlocks with SBB'))
       );
     }
     header.append(port, info);
@@ -1141,6 +1142,7 @@
       const sp = st.sphere;
       const role = C.getCombatRole(def);
       const es = C.getExtraSkill(def) || { hp: 0, atk: 0, def: 0, rec: 0, crit: 0, spark: 0, bcTurn: 0, name: null };
+      const ubbEffect = C.getUbbEffect(def);
       const ubbUnlocked = !!st.sbbUnlocked && C.hasUbb(def);
       const maxHp = Math.round(st.hp * (1 + ls.hp + es.hp));
       return {
@@ -1150,11 +1152,13 @@
         def: Math.round(st.def * (1 + ls.def + es.def)),
         rec: Math.round(st.rec * (1 + ls.rec + es.rec)),
         bb: 75, maxBb: ubbUnlocked ? C.UBB_GAUGE : st.sbbUnlocked ? 200 : 100, sbbUnlocked: st.sbbUnlocked, ubbUnlocked,
+        ubbEffect,
         esName: es.name,
         bcTurn: (sp ? sp.bcTurn : 0) + (st.spBcTurn || 0) + Math.round(ls.bcFill * 24) + es.bcTurn,
         sparkBonus: (sp ? sp.spark : 0) + (st.spSpark || 0) + ls.spark + es.spark,
         critBonus: ls.crit + (st.spCrit || 0) + es.crit,
-        statusImmune: !!((sp && sp.statusImmune) || st.spStatusImmune),
+        statusImmune: !!((sp && sp.statusImmune) || st.spStatusImmune || es.statusImmune),
+        angelIdol: !!es.angelIdol,
         role,
         ailment: null,
         atlas: C.getAtlasInfo(u.unitId), animMode: 'idle', animFrame: slot % 4, animTick: slot * 2,
@@ -1173,11 +1177,18 @@
       leaderName: leaderDef ? leaderDef.name : 'None',
       wave: 1,
       totalWaves: quest.waves,
+      turn: 1,
+      trialHp50Done: false,
       auto: !!state.autoBattle,
       speed: state.battleSpeed || 2,
       mitigateTurns: 0,
       aresTurns: 0,
       ubbTurns: 0,
+      ubbMiti: 0.75,
+      ubbAtk: 1.0,
+      ubbSpark: 0,
+      ubbCrit: 0,
+      ubbLabel: '',
       party,
       enemies: [],
       popups: [],
@@ -1215,6 +1226,7 @@
     if (!bar || !battle) return;
     bar.replaceChildren();
     bar.append(el('span', 'b-pill ls', '★ LS: ' + battle.ls.name));
+    if (battle.quest && battle.quest.region === 'Trial') bar.append(el('span', 'b-pill', 'Turn ' + battle.turn));
     if (battle.mode === 'fh') bar.append(el('span', 'b-pill fh', '🏆 FH: ' + num(battle.fhScore)));
     if (battle.mitigateTurns > 0) bar.append(el('span', 'b-pill miti', '🛡️ 50% MITI (' + battle.mitigateTurns + 't)'));
     if (battle.aresTurns > 0) bar.append(el('span', 'b-pill ares', '🎵 ARES BC+ (' + battle.aresTurns + 't)'));
@@ -1224,7 +1236,9 @@
       ico.src = 'content/battle/buff_ubb_icon.png';
       ico.alt = '';
       ico.onerror = () => ico.remove();
-      pill.append(ico, document.createTextNode(' UBB: 75% MITI · +100% ATK (' + battle.ubbTurns + 't)'));
+      const mitiPct = Math.round((battle.ubbMiti || 0.75) * 100);
+      const atkPct = Math.round((battle.ubbAtk || 1.0) * 100);
+      pill.append(ico, document.createTextNode(' UBB: ' + mitiPct + '% MITI · +' + atkPct + '% ATK (' + battle.ubbTurns + 't)'));
       bar.append(pill);
     }
   }
@@ -1457,11 +1471,15 @@
     const useUbb = allowBb && p.ubbUnlocked && p.bb >= C.UBB_GAUGE;
     const useSbb = allowBb && !useUbb && p.sbbUnlocked && p.bb >= 200;
     const useBb = allowBb && (useUbb || useSbb || p.bb >= 100);
-    const atkBuff = battle.ubbTurns > 0 ? 2.0 : 1.0;
+    const ubbKit = useUbb ? (p.ubbEffect || C.getUbbEffect(C.getUnit(p.unitId))) : null;
+    const atkBuff = battle.ubbTurns > 0 ? (1 + (battle.ubbAtk || 1.0)) : 1.0;
+    const ubbSparkBonus = battle.ubbTurns > 0 ? (battle.ubbSpark || 0) : 0;
+    const ubbCritBonus = battle.ubbTurns > 0 ? (battle.ubbCrit || 0) : 0;
     const bcMult = battle.aresTurns > 0 ? 1.6 : 1.0;
     if (useBb) {
       p.bb = 0;
-      battle.cutIn = { unitId: p.unitId, name: p.name, skill: (useUbb ? 'UBB: ULTIMATE ' : useSbb ? 'SBB: SUPER ' : 'BB: ') + p.bbName, isSbb: useSbb || useUbb, isUbb: useUbb, element: p.element, life: 1 };
+      const ubbTitle = ubbKit ? ('UBB: ' + ubbKit.name) : ('UBB: ULTIMATE ' + p.bbName);
+      battle.cutIn = { unitId: p.unitId, name: p.name, skill: (useUbb ? ubbTitle : useSbb ? ('SBB: SUPER ' + p.bbName) : ('BB: ' + p.bbName)), isSbb: useSbb || useUbb, isUbb: useUbb, element: p.element, life: 1 };
       playSfx('bb');
     } else {
       p.bb = Math.min(p.maxBb, p.bb + Math.round((38 + (isSpark ? 14 : 0)) * bcMult));
@@ -1472,14 +1490,20 @@
     let killsThisAction = 0;
     for (const t of targets) {
       const wasAlive = t.hp > 0;
-      const critChance = Math.min(0.85, (useUbb ? 0.60 : useSbb ? 0.45 : 0.30) + (p.critBonus || 0) * 0.25);
+      const critChance = Math.min(0.95, (useUbb ? 0.60 : useSbb ? 0.45 : 0.30) + ((p.critBonus || 0) + ubbCritBonus) * 0.25);
       const crit = Math.random() < critChance;
       const elMult = C.elementMultiplier(p.element, t.element);
-      const sparkMult = isSpark ? (1.5 + p.sparkBonus) : 1.0;
-      const baseMult = useUbb ? 5.0 : useSbb ? 3.2 : useBb ? 2.4 : 1.15;
+      const sparkMult = isSpark ? (1.5 + p.sparkBonus + ubbSparkBonus) : 1.0;
+      const baseMult = useUbb ? (ubbKit ? ubbKit.mult : 5.0) : useSbb ? 3.2 : useBb ? 2.4 : 1.15;
       const dmg = Math.round(p.atk * atkBuff * baseMult * elMult * sparkMult * (crit ? 1.5 : 1) * (0.92 + Math.random() * 0.16));
       const overkill = wasAlive && dmg > t.hp;
       t.hp = Math.max(0, t.hp - dmg);
+      if (wasAlive && t.hp === 0 && t.angelIdol) {
+        t.angelIdol = false;
+        t.hp = Math.max(1, Math.round(t.maxHp * 0.15));
+        const epAi = enemyPos(t, t.isBoss);
+        battle.popups.push({ x: epAi.x - 28, y: epAi.y - 44, text: 'ANGEL IDOL!', color: '#ffe878', life: 1.2 });
+      }
       if (wasAlive && t.hp === 0) killsThisAction++;
       if (battle.mode === 'fh') {
         battle.fhScore += Math.round(dmg * 0.6)
@@ -1524,15 +1548,24 @@
       for (const m of battle.party) { if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.18)); }
     }
     if (useUbb) {
-      // Ultimate Brave Burst: party heal 50% + cleanse, 75% mitigation & +100% ATK for 2 turns
+      const k = ubbKit || { name: 'Ultimate ' + p.bbName, miti: 0.75, atkBuff: 1.0, sparkBuff: 0, critBuff: 0, healPct: 0.5, turns: 2, angelIdol: false, bcFill: 0 };
       for (const m of battle.party) {
-        if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.5));
+        if (m.hp > 0) {
+          m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * (k.healPct || 0.5)));
+          if (k.bcFill > 0) m.bb = Math.min(m.maxBb, m.bb + k.bcFill);
+          if (k.angelIdol) m.angelIdol = true;
+        }
         m.ailment = null;
       }
-      battle.ubbTurns = Math.max(battle.ubbTurns, 2);
-      extraNotes.push('🌈 75% Mitigation · +100% ATK (2t)');
+      battle.ubbTurns = Math.max(battle.ubbTurns, k.turns || 2);
+      battle.ubbMiti = Math.max(battle.ubbMiti || 0, k.miti || 0.75);
+      battle.ubbAtk = Math.max(battle.ubbAtk || 0, k.atkBuff || 1.0);
+      battle.ubbSpark = Math.max(battle.ubbSpark || 0, k.sparkBuff || 0);
+      battle.ubbCrit = Math.max(battle.ubbCrit || 0, k.critBuff || 0);
+      battle.ubbLabel = k.name;
+      extraNotes.push('🌈 ' + Math.round((k.miti || 0.75) * 100) + '% MITI · +' + Math.round((k.atkBuff || 1.0) * 100) + '% ATK (' + (k.turns || 2) + 't)' + (k.angelIdol ? ' · Angel Idol' : ''));
     }
-    $('battle-log').textContent = p.name + (useUbb ? (' unleashes ULTIMATE ' + p.bbName + '!') : useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '') + (extraNotes.length ? ' [' + extraNotes.join(' · ') + ']' : '');
+    $('battle-log').textContent = p.name + (useUbb ? (' unleashes UBB ' + (ubbKit ? ubbKit.name : p.bbName) + '!') : useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '') + (extraNotes.length ? ' [' + extraNotes.join(' · ') + ']' : '');
     advanceBattleTurnOrWave();
   }
 
@@ -1555,7 +1588,29 @@
     renderBattleDeck();
     battleLater(owner, () => {
       if (battle.over) return;
-      const mitiMult = (battle.ubbTurns > 0 ? 0.25 : battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0));
+      const ubbMitiFactor = battle.ubbTurns > 0 ? Math.max(0, 1 - (battle.ubbMiti || 0.75)) : 1.0;
+      const mitiMult = (battle.ubbTurns > 0 ? ubbMitiFactor : battle.mitigateTurns > 0 ? 0.50 : 1.0) * (1 - (battle.ls.mitigate || 0));
+      const trialAi = (battle.quest && C.TRIAL_AI) ? C.TRIAL_AI[battle.quest.id] : null;
+      const dealEnemyHit = (e, t, mult, skillLabel) => {
+        const elMult = C.elementMultiplier(e.element, t.element);
+        const guardMult = t.guarding ? 0.45 : 1.0;
+        const dmg = mitiMult <= 0.001 ? 1 : Math.max(20, Math.round((e.atk * mult - t.def * 0.22) * elMult * guardMult * mitiMult));
+        t.hp = Math.max(0, t.hp - dmg);
+        const pos = partyPos(t);
+        if (t.hp === 0 && t.angelIdol) {
+          t.angelIdol = false;
+          t.hp = Math.max(1, Math.round(t.maxHp * 0.35));
+          battle.popups.push({ x: pos.x - 26, y: pos.y - 40, text: 'ANGEL IDOL!', color: '#ffe878', life: 1.2 });
+        } else {
+          const tag = skillLabel ? (skillLabel + ' ') : (battle.mitigateTurns > 0 || battle.ubbTurns > 0) ? 'MITI ' : t.guarding ? 'GUARD ' : '';
+          battle.popups.push({ x: pos.x - 16, y: pos.y - 24, text: tag + '-' + num(dmg), color: skillLabel ? '#ff5252' : tag ? '#78d8ff' : '#ff8a80', life: 1 });
+        }
+        if (t.hp > 0 && battle.quest.ailment && !t.statusImmune && !t.guarding && !t.ailment && Math.random() < (e.isBoss ? 0.28 : 0.14)) {
+          t.ailment = battle.quest.ailment;
+          battle.popups.push({ x: pos.x - 20, y: pos.y - 40, text: (AILMENT_ICON[t.ailment] || '') + ' ' + t.ailment.toUpperCase(), color: '#e196ff', life: 1 });
+        }
+      };
+
       for (const e of battle.enemies) {
         if (e.hp <= 0) continue;
         e.animMode = 'attack';
@@ -1563,19 +1618,28 @@
         e.animTick = 0;
         const alive = battle.party.filter(m => m.hp > 0);
         if (!alive.length) break;
-        const t = alive[Math.floor(Math.random() * alive.length)];
-        const elMult = C.elementMultiplier(e.element, t.element);
-        const guardMult = t.guarding ? 0.45 : 1.0;
-        const dmg = Math.max(20, Math.round((e.atk - t.def * 0.22) * elMult * guardMult * mitiMult));
-        t.hp = Math.max(0, t.hp - dmg);
-        const pos = partyPos(t);
-        const tag = (battle.mitigateTurns > 0 || battle.ubbTurns > 0) ? 'MITI ' : t.guarding ? 'GUARD ' : '';
-        battle.popups.push({ x: pos.x - 16, y: pos.y - 24, text: tag + '-' + num(dmg), color: tag ? '#78d8ff' : '#ff8a80', life: 1 });
-        // Boss / high-region status ailment infliction (blocked by Drevas / Occult Treasure / Guard)
-        if (t.hp > 0 && battle.quest.ailment && !t.statusImmune && !t.guarding && !t.ailment && Math.random() < (e.isBoss ? 0.28 : 0.14)) {
-          t.ailment = battle.quest.ailment;
-          battle.popups.push({ x: pos.x - 20, y: pos.y - 40, text: (AILMENT_ICON[t.ailment] || '') + ' ' + t.ailment.toUpperCase(), color: '#e196ff', life: 1 });
+
+        // Authentic Trial Boss AI (HP 50% threshold & 4/5-turn patterns)
+        if (e.isBoss && trialAi) {
+          let special = null;
+          if (!battle.trialHp50Done && trialAi.hp50 && e.hp <= e.maxHp * 0.5) {
+            battle.trialHp50Done = true;
+            special = trialAi.hp50;
+          } else if (trialAi.turn4 && battle.turn % 4 === 0) {
+            special = trialAi.turn4;
+          } else if (trialAi.turn5 && battle.turn % 5 === 0) {
+            special = trialAi.turn5;
+          }
+          if (special) {
+            if (special.angelIdol) e.angelIdol = true;
+            $('battle-log').textContent = special.desc;
+            const tgts = special.aoe ? alive : [alive[Math.floor(Math.random() * alive.length)]];
+            for (const t of tgts) dealEnemyHit(e, t, special.mult, special.name.toUpperCase());
+            continue;
+          }
         }
+        const t = alive[Math.floor(Math.random() * alive.length)];
+        dealEnemyHit(e, t, 1.0, '');
       }
       // Poison end-of-turn tick
       for (const m of battle.party) {
@@ -1588,7 +1652,11 @@
       }
       if (battle.mitigateTurns > 0) battle.mitigateTurns--;
       if (battle.aresTurns > 0) battle.aresTurns--;
-      if (battle.ubbTurns > 0) battle.ubbTurns--;
+      if (battle.ubbTurns > 0) {
+        battle.ubbTurns--;
+        if (battle.ubbTurns === 0) { battle.ubbMiti = 0.75; battle.ubbAtk = 1.0; battle.ubbSpark = 0; battle.ubbCrit = 0; }
+      }
+      battle.turn++;
       if (battle.party.every(m => m.hp <= 0)) {
         finishBattle(false);
         return;
