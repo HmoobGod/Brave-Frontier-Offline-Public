@@ -62,7 +62,7 @@ edit(
     "MainActivity.java",
     '        engineButton.setEnabled(!busy&&!play.occupied()&&embedded);',
     '        engineButton.setEnabled(!busy&&!play.occupied()&&embedded);\n'
-    '        java.io.File qolDb=new java.io.File(PrivateInputs.root(this),"save/gme.sqlite");\n'
+    '        java.io.File qolDb=new java.io.File(LocalData.root(this),"save/gme.sqlite");\n'
     '        boxQolButton.setEnabled(!busy&&!play.occupied()&&qolDb.isFile());',
 )
 
@@ -73,12 +73,12 @@ edit(
     'cp "$here/box_qol.html" "$out/assets/box_qol.html"\ncp "$here"/{*.java,AndroidManifest.xml,build.sh,marker.c,box_qol.html} "$out/assets/source/"',
 )
 
-# 6. Bump version to CV118 / 118001 (preserving package org.bravefrontier.offlinenative and permissions)
+# 6. Bump version to CV118.1 / 118002 (preserving package org.bravefrontier.offlinenative and permissions)
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
     assert "CV117" in s, name
-    s = s.replace("CV117", "CV118").replace("117001", "118001")
+    s = s.replace("CV117", "CV118.1").replace("117001", "118002")
     p.write_text(s)
 
-print("CV118 generated: Brave Frontier Offline + CV117 energy refill + 9999 box cap + Box QoL (Stack/Search/Fuse)")
+print("CV118.1 generated: Brave Frontier Offline + CV117 energy refill + 9999 box cap + Box QoL (LocalData.root save/gme.sqlite)")

@@ -33,7 +33,7 @@ public final class BoxQolActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        store = new BoxQolStore(new File(PrivateInputs.root(this), "save/gme.sqlite"));
+        store = new BoxQolStore(new File(LocalData.root(this), "save/gme.sqlite"));
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#11151c"));

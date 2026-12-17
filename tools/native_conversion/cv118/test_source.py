@@ -9,8 +9,8 @@ ns = "{http://schemas.android.com/apk/res/android}"
 
 manifest = ET.parse(src / "AndroidManifest.xml").getroot()
 assert manifest.attrib["package"] == "org.bravefrontier.offlinenative"
-assert manifest.attrib[ns + "versionCode"] == "118001"
-assert manifest.attrib[ns + "versionName"] == "CV118"
+assert manifest.attrib[ns + "versionCode"] == "118002"
+assert manifest.attrib[ns + "versionName"] == "CV118.1"
 perms = [e.attrib[ns + "name"] for e in manifest.findall("uses-permission")]
 assert perms == ["android.permission.ACCESS_NETWORK_STATE"], perms
 activities = [e.attrib[ns + "name"] for e in manifest.findall("application/activity")]
@@ -25,8 +25,12 @@ lw = (src / "LocalWorker.java").read_text()
 assert "UPDATE user_info SET energy = 99999, energy_full_ts = 0 WHERE energy < 99999" in lw
 assert "UPDATE user_info SET max_unit_count = 9999 WHERE max_unit_count < 9999" in lw
 
+# Verify both MainActivity and BoxQolActivity point to LocalData.root(this)/save/gme.sqlite
+assert 'new java.io.File(LocalData.root(this),"save/gme.sqlite")' in (src / "MainActivity.java").read_text()
+assert 'new File(LocalData.root(this), "save/gme.sqlite")' in (src / "BoxQolActivity.java").read_text()
+
 # Verify Box QoL UI & bridge files present
 for fname in ("BoxQolEngine.java", "BoxQolStore.java", "BoxQolActivity.java", "box_qol.html"):
     assert (src / fname).is_file(), fname
 
-print("PASS CV118 source, manifest, permissions, and Box QoL checks")
+print("PASS CV118.1 source, manifest, permissions, LocalData.root path, and Box QoL checks")
