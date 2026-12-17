@@ -494,7 +494,44 @@
     return img;
   }
 
+  // Encounter-scoped timer ownership. A delayed action belongs only to the
+  // encounter (and auto schedule) that queued it, never the next encounter.
+  function clearBattleTimers(owner, autoOnly = false) {
+    if (!owner) return;
+    const timers = autoOnly ? owner.autoTimers : owner.timers;
+    for (const id of timers) {
+      clearTimeout(id);
+      owner.timers.delete(id);
+      owner.autoTimers.delete(id);
+    }
+  }
+
+  function battleLater(owner, action, delay, auto = false) {
+    if (owner !== battle) return;
+    const id = setTimeout(() => {
+      owner.timers.delete(id);
+      owner.autoTimers.delete(id);
+      if (owner !== battle) return;
+      if (auto && (!owner.auto || owner.busy || owner.over)) return;
+      action();
+    }, delay);
+    owner.timers.add(id);
+    if (auto) owner.autoTimers.add(id);
+  }
+
+  function closeBattle(owner) {
+    if (!owner || owner !== battle) return;
+    clearBattleTimers(owner);
+    battle = null;
+    if (battleAnimId !== null) {
+      cancelAnimationFrame(battleAnimId);
+      battleAnimId = null;
+    }
+    setScreen('quest');
+  }
+
   function startBattle(quest) {
+    if (battle) return;
     const party = state.squad.map((id, slot) => {
       const u = state.units.find(x => x.id === id);
       if (!u) return null;
@@ -523,12 +560,15 @@
       lastHitAt: 0,
       busy: false,
       over: false,
+      timers: new Set(),
+      autoTimers: new Set(),
       bgImg: cachedImg('content/dungeon/' + quest.bg)
     };
     spawnWave();
     $('battle-title').textContent = quest.name;
     $('btn-battle-auto').textContent = 'AUTO: ' + (battle.auto ? 'ON' : 'OFF');
     $('btn-battle-speed').textContent = battle.speed + '×';
+    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = false;
     setScreen('battle');
     renderBattleDeck();
     if (battleAnimId) cancelAnimationFrame(battleAnimId);
@@ -582,13 +622,14 @@
       bbBar.append(Object.assign(el('div'), { style: 'width:' + bbPct + '%' }));
       info.append(hpBar, bbBar);
       b.append(img, info);
-      b.onclick = () => playerAttack(p);
+      const owner = battle;
+      b.onclick = () => { if (battle === owner) playerAttack(p); };
       deck.append(b);
     }
   }
 
   function playerAttack(p) {
-    if (!battle || battle.over || p.hp <= 0 || p.acted) return;
+    if (!battle || battle.busy || battle.over || !battle.party.includes(p) || p.hp <= 0 || p.acted) return;
     const living = battle.enemies.filter(e => e.hp > 0);
     if (!living.length) return;
     p.acted = true;
@@ -620,12 +661,13 @@
       for (const m of battle.party) { if (m.hp > 0) m.hp = Math.min(m.maxHp, m.hp + Math.round(m.maxHp * 0.18)); }
     }
     $('battle-log').textContent = p.name + (useSbb ? (' unleashes SUPER ' + p.bbName + '!') : useBb ? (' unleashes ' + p.bbName + '!') : ' attacks!') + (isSpark ? ' (SPARK!)' : '');
-    renderBattleDeck();
-
     if (battle.enemies.every(e => e.hp <= 0)) {
+      const owner = battle;
       battle.busy = true;
-      setTimeout(() => {
-        if (!battle) return;
+      clearBattleTimers(owner, true);
+      renderBattleDeck();
+      battleLater(owner, () => {
+        if (battle.over) return;
         if (battle.wave < battle.totalWaves) {
           battle.wave++;
           for (const m of battle.party) { m.acted = false; if (m.hp > 0) m.bb = Math.min(m.maxBb, m.bb + 28 + m.bcTurn); }
@@ -639,13 +681,18 @@
       }, 650 / battle.speed);
     } else if (battle.party.every(m => m.hp <= 0 || m.acted)) {
       enemyTurn();
+    } else {
+      renderBattleDeck();
     }
   }
 
   function enemyTurn() {
+    const owner = battle;
     battle.busy = true;
-    setTimeout(() => {
-      if (!battle || battle.over) return;
+    clearBattleTimers(owner, true);
+    renderBattleDeck();
+    battleLater(owner, () => {
+      if (battle.over) return;
       for (const e of battle.enemies) {
         if (e.hp <= 0) continue;
         const alive = battle.party.filter(m => m.hp > 0);
@@ -672,32 +719,34 @@
 
   function scheduleAutoTurn() {
     if (!battle || !battle.auto || battle.busy || battle.over) return;
-    const ready = battle.party.filter(m => m.hp > 0 && !m.acted);
-    if (!ready.length) return;
+    const owner = battle;
+    clearBattleTimers(owner, true);
+    const ready = owner.party.filter(m => m.hp > 0 && !m.acted);
     ready.forEach((m, idx) => {
-      setTimeout(() => {
-        if (battle && battle.auto && !battle.over && !m.acted && m.hp > 0) playerAttack(m);
-      }, (idx * 140 + 180) / battle.speed);
+      battleLater(owner, () => {
+        if (!m.acted && m.hp > 0) playerAttack(m);
+      }, (idx * 140 + 180) / owner.speed, true);
     });
   }
 
   async function finishBattle(victory) {
     if (!battle || battle.over) return;
-    battle.over = true;
-    const q = battle.quest;
+    const owner = battle;
+    owner.over = true;
+    clearBattleTimers(owner);
+    renderBattleDeck();
+    for (const id of ['btn-battle-retreat','btn-battle-auto','btn-battle-speed']) $(id).disabled = true;
+    const q = owner.quest;
     if (victory) {
       const res = E.applyQuestVictory(state, q.id);
       await persist(res.state);
+      if (battle !== owner) return;
       $('battle-log').textContent = 'VICTORY! +' + num(q.zel) + ' Zel · +' + q.gems + ' Gem(s) · Dropped: ' + res.dropped.map(d => d.name).join(', ');
       toast('Quest cleared! Drops added to Unit Box.');
     } else {
       $('battle-log').textContent = 'DEFEAT — upgrade your squad in Unit Box!';
     }
-    setTimeout(() => {
-      battle = null;
-      if (battleAnimId) { cancelAnimationFrame(battleAnimId); battleAnimId = null; }
-      setScreen('quest');
-    }, 1500);
+    battleLater(owner, () => closeBattle(owner), 1500);
   }
 
   function drawBattle() {
@@ -867,20 +916,20 @@
     } catch (err) { $('save-backup-msg').textContent = err.message; }
   };
   $('btn-battle-auto').onclick = () => {
-    if (!battle) return;
+    if (!battle || battle.over) return;
+    clearBattleTimers(battle, true);
     battle.auto = !battle.auto;
     $('btn-battle-auto').textContent = 'AUTO: ' + (battle.auto ? 'ON' : 'OFF');
     if (battle.auto) scheduleAutoTurn();
   };
   $('btn-battle-speed').onclick = () => {
-    if (!battle) return;
+    if (!battle || battle.over) return;
     battle.speed = battle.speed === 1 ? 2 : battle.speed === 2 ? 3 : 1;
     $('btn-battle-speed').textContent = battle.speed + '×';
   };
   $('btn-battle-retreat').onclick = () => {
-    battle = null;
-    if (battleAnimId) { cancelAnimationFrame(battleAnimId); battleAnimId = null; }
-    setScreen('quest');
+    if (!battle || battle.over) return;
+    closeBattle(battle);
   };
 
   window.bfRebornHandleBack = () => {

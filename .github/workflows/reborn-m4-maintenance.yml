@@ -1,0 +1,48 @@
+name: Reborn M4 source regression
+on:
+  push:
+    branches: [bf-reborn-m4]
+    paths: ['bf_reborn/**', '.github/workflows/reborn-m4-maintenance.yml']
+permissions:
+  contents: read
+jobs:
+  source-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Existing engine and signer safeguards
+        run: |
+          node bf_reborn/tests/test_engine.js
+          bash bf_reborn/tests/test_update_signer_gate.sh
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Reproduce prior battle bug against exact baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp bf_reborn/web/app.js /tmp/new-app.js
+          trap 'cp /tmp/new-app.js bf_reborn/web/app.js' EXIT
+          git fetch --no-tags --depth=1 origin 51f2386a951c1934097f2e20203778516a65d7e7
+          git show FETCH_HEAD:bf_reborn/web/app.js > bf_reborn/web/app.js
+          if python bf_reborn/tests/test_battle_lifecycle.py > /tmp/baseline.log 2>&1; then
+            echo 'Baseline unexpectedly passed; regression not demonstrated'
+            exit 1
+          fi
+          cat /tmp/baseline.log
+          grep -F 'AssertionError: STALE_WAVE_CALLBACK' /tmp/baseline.log
+          echo 'PASS: exact baseline failure reproduced'
+      - name: Existing browser QoL regression
+        if: always()
+        run: python bf_reborn/tests/test_browser.py
+      - name: Fixed battle lifecycle regression
+        if: always()
+        run: python bf_reborn/tests/test_battle_lifecycle.py
