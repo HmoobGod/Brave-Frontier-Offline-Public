@@ -15,8 +15,40 @@
   // A complete authoritative fallback snapshot, not a flag written separately.
   const LS_AUTH = LS_KEY + '_authoritative';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const snapshot = s => E.validate(JSON.parse(JSON.stringify(s)));
+  const snapshot = s => E.validateStored(JSON.parse(JSON.stringify(s)));
   const conflict = () => new Error('Save changed; reload before retrying.');
+  const valid = value => { try { E.validateStored(value); return true; } catch (_) { return false; } };
+
+  // Keep the exact base for conflict checks but store only changed/added
+  // units in the victory candidate. Old pending {base,next} remains readable.
+  function journalFor(base, next) {
+    if (next.units.length < base.units.length) throw conflict();
+    const changed = [];
+    for (let i = 0; i < base.units.length; i++) {
+      if (base.units[i].id !== next.units[i].id) throw conflict();
+      if (!same(base.units[i], next.units[i])) changed.push([i, next.units[i]]);
+    }
+    const { units, ...fields } = next;
+    const journal = { base, delta: { fields, changed, added: units.slice(base.units.length) } };
+    if (!same(journalNext(journal), next)) throw conflict();
+    return journal;
+  }
+
+  function journalNext(pending) {
+    E.validateStored(pending.base);
+    if (pending.next !== undefined) return E.validateStored(pending.next);
+    const d = pending.delta;
+    if (!d || !d.fields || !Array.isArray(d.changed) || !Array.isArray(d.added)) throw conflict();
+    const units = pending.base.units.slice(), seen = new Set();
+    for (const pair of d.changed) {
+      if (!Array.isArray(pair) || pair.length !== 2) throw conflict();
+      const [i, u] = pair;
+      if (!Number.isInteger(i) || i < 0 || i >= units.length || seen.has(i) || !u || u.id !== units[i].id) throw conflict();
+      seen.add(i);
+      units[i] = u;
+    }
+    return E.validateStored({ ...pending.base, ...d.fields, units: units.concat(d.added) });
+  }
 
   function openDb(name) {
     return new Promise((resolve, reject) => {
@@ -52,7 +84,7 @@
 
   function readLocal(key) {
     const raw = localStorage.getItem(key);
-    return raw === null ? null : E.validate(JSON.parse(raw));
+    return raw === null ? null : E.validateStored(JSON.parse(raw));
   }
 
   function mirror(state) {
@@ -84,7 +116,7 @@
     // An inaccessible local mirror must not prevent reading a healthy IDB save.
     try {
       const raw = localStorage.getItem(LS_AUTH);
-      if (raw !== null) localAuth = E.validate(JSON.parse(raw));
+      if (raw !== null) localAuth = E.validateStored(JSON.parse(raw));
     } catch (err) {
       if (err.name !== 'SecurityError') throw err;
     }
@@ -93,9 +125,9 @@
       if (pending) {
         changed = true;
         if (localAuth) throw conflict();
-        E.validate(current);
+        E.validateStored(current);
         if (!same(current, pending.base)) throw conflict();
-        const next = E.validate(pending.next);
+        const next = journalNext(pending);
         os.put(next, KEY);
         os.delete(PENDING);
         return next;
@@ -105,7 +137,7 @@
         os.put(localAuth, KEY);
         return localAuth;
       }
-      if (current !== undefined) return E.validate(current);
+      if (current !== undefined) return E.validateStored(current);
       // M1–M3 fallback-only saves migrate without changing their schema.
       const next = readLocal(LS_KEY) || E.seed();
       changed = true;
@@ -147,15 +179,16 @@
     const base = snapshot(previous), next = snapshot(candidate);
     if (typeof indexedDB === 'undefined') return fallbackSave(next, base);
     checkFallbackMarker();
+    const journal = journalFor(base, next);
     await transaction(name, (os, current, pending) => {
       if (!pending && same(current, next)) return;
       if (!same(current, base)) throw conflict();
-      if (pending && (!same(pending.base, base) || !same(pending.next, next))) throw conflict();
-      if (!pending) os.put({ base, next }, PENDING);
+      if (pending && (!same(pending.base, base) || !same(journalNext(pending), next))) throw conflict();
+      if (!pending) os.put(journal, PENDING);
     });
     const result = await transaction(name, (os, current, pending) => {
       if (!pending && same(current, next)) return next;
-      if (!pending || !same(current, base) || !same(pending.base, base) || !same(pending.next, next)) throw conflict();
+      if (!pending || !same(current, base) || !same(pending.base, base) || !same(journalNext(pending), next)) throw conflict();
       os.put(next, KEY);
       os.delete(PENDING);
       return next;
@@ -164,5 +197,31 @@
     return result;
   }
 
-  return Object.freeze({ load, save, settleVictory });
+  // Never silently fall back to an older mirror when current is corrupt.
+  // Offer a valid mirror only for explicit owner confirmation; preserve the
+  // corrupt record in the same atomic transaction before replacing it.
+  async function recoveryCandidate(name = DB_NAME) {
+    if (typeof indexedDB === 'undefined') return null;
+    checkFallbackMarker();
+    const candidate = readLocal(LS_KEY);
+    if (!candidate) return null;
+    return transaction(name, (_os, current, pending) =>
+      current !== undefined && !pending && !valid(current) ? candidate : null);
+  }
+
+  async function restoreCorrupt(candidate, name = DB_NAME) {
+    const next = snapshot(candidate);
+    checkFallbackMarker();
+    if (!same(readLocal(LS_KEY), next)) throw conflict();
+    const result = await transaction(name, (os, current, pending) => {
+      if (current === undefined || valid(current) || pending) throw conflict();
+      os.add(current, 'quarantine:' + Date.now());
+      os.put(next, KEY);
+      return next;
+    });
+    mirror(result);
+    return result;
+  }
+
+  return Object.freeze({ load, save, settleVictory, recoveryCandidate, restoreCorrupt });
 });

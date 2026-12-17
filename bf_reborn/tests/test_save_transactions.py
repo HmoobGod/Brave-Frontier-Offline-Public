@@ -135,7 +135,15 @@ try:
             fail_victory(page, "current")
             record = raw(page)
             assert record["current"] == first
-            candidate = record["pending"]["next"]
+            pending = record["pending"]
+            if "next" in pending:
+                candidate = pending["next"]
+            else:
+                delta = pending["delta"]
+                units = list(pending["base"]["units"])
+                for index, unit in delta["changed"]:
+                    units[index] = unit
+                candidate = {**pending["base"], **delta["fields"], "units": units + delta["added"]}
             reward_check(first, candidate, q)
             # A normal save cannot overwrite a staged victory.
             assert page.evaluate("""async () => {

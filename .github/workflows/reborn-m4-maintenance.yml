@@ -67,3 +67,42 @@ jobs:
       - name: Atomic save and quest reward recovery
         if: always()
         run: python bf_reborn/tests/test_save_transactions.py
+      - name: Reproduce prior corrupt economy acceptance
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in app store engine; do cp "bf_reborn/web/$f.js" "/tmp/recovery-$f.js"; done
+          trap 'for f in app store engine; do cp "/tmp/recovery-$f.js" "bf_reborn/web/$f.js"; done' EXIT
+          git fetch --no-tags --depth=1 origin ccfe13a820b85c7fff591cac2cffc809268e7b41
+          for f in app store engine; do git show "FETCH_HEAD:bf_reborn/web/$f.js" > "bf_reborn/web/$f.js"; done
+          if python bf_reborn/tests/test_storage_recovery.py > /tmp/corrupt-baseline.log 2>&1; then
+            echo 'Baseline unexpectedly passed'
+            exit 1
+          fi
+          cat /tmp/corrupt-baseline.log
+          grep -F 'AssertionError: CORRUPT_ECONOMY_ACCEPTED' /tmp/corrupt-baseline.log
+          echo 'PASS: corrupt economy acceptance reproduced'
+      - name: Quota corruption recovery and large inventory
+        if: always()
+        run: python bf_reborn/tests/test_storage_recovery.py
+      - name: Android SDK 35 source compilation only (no APK or signer)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not found}}"
+          BT="$SDK/build-tools/35.0.0"
+          JAR="$SDK/platforms/android-35/android.jar"
+          if [[ ! -f "$JAR" || ! -x "$BT/d8" ]]; then
+            sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          fi
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          mkdir "$TMP/classes" "$TMP/dex"
+          "$BT/aapt2" compile --dir bf_reborn/android/res -o "$TMP/resources.zip"
+          javac --release 8 -cp "$JAR" -d "$TMP/classes" bf_reborn/android/src/org/bravefrontier/reborn/RebornActivity.java
+          "$BT/d8" --min-api 26 --lib "$JAR" --output "$TMP/dex" $(find "$TMP/classes" -name '*.class' | sort)
+          test -s "$TMP/resources.zip"
+          test -s "$TMP/dex/classes.dex"
+          echo 'PASS: Android SDK 35 resources, Java and DEX compiled; no APK linked, signed or published'

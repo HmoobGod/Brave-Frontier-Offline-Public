@@ -7,6 +7,7 @@
 
   let state = null;
   let saving = false;
+  let recovering = false;
   let activeScreen = 'home';
   let boxPage = 0;
   let individualMode = false;
@@ -844,7 +845,7 @@
 
   // Event wiring: reject competing button actions while a snapshot commits.
   document.addEventListener('click', ev => {
-    if (saving || !state) {
+    if (saving || (!state && !(recovering && ev.target.closest('#dlg-confirm')))) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
     }
@@ -997,6 +998,29 @@
     } catch (err) {
       // Never initialize a fresh save over an unreadable existing one.
       $('toast').textContent = 'Save could not be opened. Restart the app to retry. ' + err.message;
+      try {
+        const candidate = await Store.recoveryCandidate();
+        if (!candidate) return;
+        recovering = true;
+        $('dlg-confirm-title').textContent = 'Recover damaged save?';
+        $('dlg-confirm-err').textContent = err.message;
+        $('dlg-confirm-body').replaceChildren(
+          el('p', '', 'A valid local fallback was found for ' + (candidate.summonerName || 'Summoner') + ' (Lv.' + candidate.summonerLv + ', ' + num(candidate.units.length) + ' units).'),
+          el('p', '', 'The fallback may be older. Confirm only if you want to restore it. The damaged record will be retained; Cancel leaves everything unchanged.')
+        );
+        pendingConfirm = async () => {
+          saving = true;
+          try {
+            state = await Store.restoreCorrupt(candidate);
+            recovering = false;
+            renderAll();
+            toast('Fallback restored. Damaged record retained.');
+          } catch (failure) {
+            $('toast').textContent = 'Recovery failed; no replacement committed. Restart to retry. ' + failure.message;
+          } finally { saving = false; }
+        };
+        $('dlg-confirm').showModal();
+      } catch (_) { /* A blocked database or invalid mirror is not recoverable here. */ }
     }
   })();
 })();

@@ -172,6 +172,46 @@
     return s;
   }
 
+  // Persistence boundary: keep the v1 shape, reject values that would
+  // break ID allocation, economy or protection before they reach gameplay.
+  // Earlier v1 saves may omit optional name, sphere and settings fields.
+  function validateStored(s) {
+    validate(s);
+    const natural = n => Number.isSafeInteger(n) && n >= 0;
+    const decimal = n => typeof n === 'string' && /^\d+$/.test(n);
+    for (const key of ['zel', 'karma', 'gems', 'summonerExp'])
+      fail(natural(s[key]), 'Invalid saved ' + key);
+    fail(natural(s.summonerLv) && s.summonerLv > 0, 'Invalid saved level');
+    fail(s.clears === undefined || natural(s.clears), 'Invalid saved clears');
+    fail(decimal(s.revision) && decimal(s.lastOwnedId), 'Invalid saved ID counter');
+    fail(decimal(s.energy), 'Invalid saved energy reserve');
+    fail(s.summonerName === undefined || typeof s.summonerName === 'string', 'Invalid saved name');
+    fail(s.autoBattle === undefined || typeof s.autoBattle === 'boolean', 'Invalid Auto setting');
+    fail(s.battleSpeed === undefined || [1, 2, 3].includes(s.battleSpeed), 'Invalid battle speed');
+    const owned = new Map(), spheres = new Set();
+    let highest = 0n;
+    for (const u of s.units) {
+      fail(decimal(u.id), 'Invalid owned ID');
+      const n = BigInt(u.id);
+      if (n > highest) highest = n;
+      fail(C.TYPINGS.includes(u.typing), 'Invalid saved typing');
+      for (const key of ['xp', 'impHp', 'impAtk', 'impDef', 'impRec'])
+        fail(natural(u[key]), 'Invalid saved unit ' + key);
+      fail(Number.isInteger(u.bb) && u.bb >= 1 && u.bb <= MAX_BB, 'Invalid saved BB');
+      fail(typeof u.favorite === 'boolean' && typeof u.locked === 'boolean', 'Invalid unit protection flags');
+      if (u.sphereId != null) {
+        fail(!!C.getSphere(u.sphereId) && !spheres.has(u.sphereId), 'Invalid or duplicate equipped sphere');
+        spheres.add(u.sphereId);
+      }
+      owned.set(u.id, u);
+    }
+    fail(BigInt(s.lastOwnedId) >= highest, 'Saved ID counter is behind owned units');
+    fail(s.squad.length <= 6 && new Set(s.squad).size === s.squad.length, 'Invalid squad slots');
+    for (const id of s.squad)
+      fail(owned.has(id) && C.getUnit(owned.get(id).unitId).maxLv > 1, 'Invalid saved squad member');
+    return s;
+  }
+
   function compareId(a, b) {
     const ba = BigInt(a), bb = BigInt(b);
     return ba < bb ? -1 : ba > bb ? 1 : 0;
@@ -491,7 +531,7 @@
       if (u.sphereId) fail(!!C.getSphere(u.sphereId), 'Unknown sphere in backup: ' + u.sphereId);
     }
     valid.lastOwnedId = String(maxId);
-    return valid;
+    return validateStored(valid);
   }
 
   return Object.freeze({
@@ -503,6 +543,7 @@
     SUMMON_COST,
     seed,
     validate,
+    validateStored,
     makeOwned,
     levelOf,
     statsOf,
