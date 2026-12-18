@@ -288,7 +288,11 @@
     // M21 Grand Quests (Multi-Squad Relay Expeditions)
     { id: 'gq-karl',        region: 'Endgame', name: 'Grand Quest: Courage Anew (Karl)', bg: 'dungeon_battle_10400.jpg',  waves: 3, enemyLv: 115, zel: 185000, karma: 60000,  exp: 12500, gems: 6,  drops: [20236, 50612, 750004],  enemies: [20236, 50286, 40907], ailment: 'paralysis' },
     { id: 'gq-grah',        region: 'Endgame', name: 'Grand Quest: Old Dawn General',    bg: 'dungeon_battle_50400.jpg',  waves: 3, enemyLv: 130, zel: 230000, karma: 75000,  exp: 16500, gems: 8,  drops: [60326, 50612, 750004],  enemies: [60326, 50525, 51167], ailment: 'curse' },
-    { id: 'gq-paris',       region: 'Endgame', name: 'Grand Quest: Imperial Ambition',   bg: 'dungeon_battle_40700.jpg',  waves: 3, enemyLv: 142, zel: 275000, karma: 92000,  exp: 19800, gems: 10, drops: [40236, 50612, 750004],  enemies: [40236, 30236, 51317], ailment: 'poison' }
+    { id: 'gq-paris',       region: 'Endgame', name: 'Grand Quest: Imperial Ambition',   bg: 'dungeon_battle_40700.jpg',  waves: 3, enemyLv: 142, zel: 275000, karma: 92000,  exp: 19800, gems: 10, drops: [40236, 50612, 750004],  enemies: [40236, 30236, 51317], ailment: 'poison' },
+    // M22 Strategy Zone (Omni-Era Endgame Bosses)
+    { id: 'sz-seria',       region: 'Trial',   name: 'Strategy Zone: Solar Fervor Seria', bg: 'dungeon_battle_10200.jpg',  waves: 2, enemyLv: 155, zel: 320000, karma: 110000, exp: 24000, gems: 12, drops: [10236, 50612, 750004],  enemies: [10236, 11027], ailment: 'paralysis' },
+    { id: 'sz-maxwell',     region: 'Trial',   name: 'Strategy Zone: Inception Maxwell',  bg: 'dungeon_battle_3000000.jpg',waves: 2, enemyLv: 165, zel: 380000, karma: 130000, exp: 28000, gems: 15, drops: [51147, 50612, 750004],  enemies: [50525, 51147], ailment: 'curse' },
+    { id: 'sz-alza',        region: 'Trial',   name: 'Strategy Zone: Alza Masta',         bg: 'dungeon_battle_50400.jpg',  waves: 3, enemyLv: 175, zel: 450000, karma: 160000, exp: 35000, gems: 20, drops: [51317, 50612, 750004],  enemies: [51167, 51317, 61097], ailment: 'curse' }
   ]);
 
   // M18 Summoner's Arc (3rd Arc) Weapons — grant global party combat bonuses
@@ -673,6 +677,18 @@
     'ishgria-4': {
       turn4: { name: 'End of Creation', mult: 3.0, aoe: true, desc: 'KARNA MASTA CASTS END OF CREATION! (Mitigate!)' },
       hp50:  { name: "Holy Emperor's Wrath", mult: 3.4, aoe: true, desc: 'KARNA MASTA UNLEASHES HOLY EMPEROR WRATH!' }
+    },
+    'sz-seria': {
+      turn4: { name: 'Crimson Phoenix', mult: 2.9, aoe: true, desc: 'SERIA UNLEASHES CRIMSON PHOENIX!' },
+      hp50:  { name: 'Blazing Pride',   mult: 3.3, aoe: true, desc: 'SERIA IGNITES BLAZING PRIDE!' }
+    },
+    'sz-maxwell': {
+      turn4: { name: 'Sacred Song EX',  angelIdol: true, mult: 1.8, aoe: false, desc: 'INCEPTION MAXWELL CHANTS SACRED SONG EX!' },
+      hp50:  { name: 'Eternal Genesis', mult: 3.6, aoe: true, desc: 'INCEPTION MAXWELL CASTS ETERNAL GENESIS!' }
+    },
+    'sz-alza': {
+      turn4: { name: 'Divine Judgment', mult: 3.2, aoe: true, desc: 'ALZA MASTA DECREES DIVINE JUDGMENT!' },
+      hp50:  { name: 'Ruinous Creation',mult: 3.8, aoe: true, desc: 'ALZA MASTA UNLEASHES RUINOUS CREATION!' }
     }
   });
 

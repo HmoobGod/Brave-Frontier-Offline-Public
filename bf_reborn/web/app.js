@@ -809,6 +809,16 @@
         };
         sqRow.append(sb);
       }
+      const aoMode = state.autoOrderMode === 'support_first' ? 'support_first' : 'slots';
+      const aoBtn = el('button', 'bf-btn sm', aoMode === 'support_first' ? 'Auto: Support 1st' : 'Auto: Slot 1→6');
+      aoBtn.type = 'button';
+      aoBtn.onclick = async () => {
+        try {
+          const nextMode = aoMode === 'support_first' ? 'slots' : 'support_first';
+          await persist(E.setAutoOrderMode(state, nextMode), 'Auto-Battle order: ' + (nextMode === 'support_first' ? 'Support/Mitigator First' : 'Slot 1→6'));
+        } catch (err) { toast(err.message); }
+      };
+      sqRow.append(aoBtn);
       lsBanner.append(sqRow, el('div', '', lDef ? ('★ Leader Skill (' + lDef.name + '): ' + lDef.ls) : '★ Leader Skill: Assign a Leader to Slot 1'));
     }
     const slots = $('squad-slots');
@@ -1021,21 +1031,64 @@
       const hInfo = el('div', 'town-card-info');
       hInfo.append(
         el('strong', '', '📖 Unit Guide — ' + discovered.size + ' / ' + total + ' Discovered (' + pct + '%)'),
-        el('small', '', 'Summon, evolve, or capture heroes across Grand Gaia & Ishgria to complete your encyclopedia.')
+        el('small', '', 'Tap any discovered hero to inspect Full Art, Stats, BB/UBB, Extra Skill & Lore.')
       );
       hdr.append(hInfo);
       box.append(hdr);
 
+      if (!window._guideElFilter) window._guideElFilter = 'all';
+      const fRow = el('div');
+      fRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;';
+      for (const ef of ['all', 'fire', 'water', 'earth', 'thunder', 'light', 'dark']) {
+        const fb = el('button', 'bf-btn sm ' + (window._guideElFilter === ef ? 'gold' : ''), ef.toUpperCase());
+        fb.type = 'button';
+        fb.onclick = () => { window._guideElFilter = ef; renderTown(); };
+        fRow.append(fb);
+      }
+      box.append(fRow);
+
       const grid = el('div');
-      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:6px;';
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:4px;';
       for (const def of C.UNITS) {
+        if (window._guideElFilter !== 'all' && def.element !== window._guideElFilter) continue;
         const seen = discovered.has(Number(def.id));
         const cell = el('div');
-        cell.style.cssText = 'background:#101a2e;border:1px solid ' + (seen ? '#c9a653' : '#2a3550') + ';border-radius:8px;padding:4px;text-align:center;font-size:10px;';
+        cell.style.cssText = 'background:#101a2e;border:1px solid ' + (seen ? '#c9a653' : '#2a3550') + ';border-radius:8px;padding:4px;text-align:center;font-size:10px;' + (seen ? 'cursor:pointer;' : '');
         const port = makePortrait(def.id, def.element);
         port.style.width = '48px'; port.style.height = '48px'; port.style.margin = '0 auto';
         if (!seen) port.style.filter = 'brightness(0.15) grayscale(1)';
         cell.append(port, el('div', 'muted', seen ? (def.name.slice(0, 10)) : '???'));
+        if (seen) {
+          cell.onclick = () => {
+            $('dlg-unit-err').textContent = '';
+            $('dlg-unit-title').textContent = def.name + ' (★' + def.rarity + ' · Guide)';
+            const body = $('dlg-unit-body');
+            body.replaceChildren();
+            if (C.fullArtPath) {
+              const fw = el('div');
+              fw.style.cssText = 'text-align:center;margin-bottom:6px;background:radial-gradient(circle,rgba(255,215,100,0.14),transparent 70%);border-radius:10px;padding:4px 0;';
+              const fi = document.createElement('img');
+              fi.src = C.fullArtPath(def.id);
+              fi.alt = def.name;
+              fi.style.cssText = 'max-height:170px;max-width:100%;object-fit:contain;';
+              fi.onerror = () => { fw.style.display = 'none'; };
+              fw.append(fi);
+              body.append(fw);
+            }
+            if (C.getUnitLore) {
+              const lore = el('div', 'muted', C.getUnitLore(def));
+              lore.style.cssText = 'font-style:italic;font-size:11px;margin:6px 0 8px;padding:6px 8px;background:rgba(255,215,100,0.06);border-left:2px solid #d4af37;border-radius:4px;';
+              body.append(lore);
+            }
+            body.append(
+              el('div', 'muted', 'BB: ' + def.bbName + ' · LS: ' + def.ls),
+              el('div', 'muted', 'Base Stats (Max Lv.' + def.maxLv + '): HP ' + def.hp + ' / ATK ' + def.atk + ' / DEF ' + def.def + ' / REC ' + def.rec)
+            );
+            const es = C.getExtraSkill(def);
+            if (es) body.append(el('div', 'muted es-line', 'ES: ' + es.name + ' — ' + es.desc));
+            $('dlg-unit').showModal();
+          };
+        }
         grid.append(cell);
       }
       box.append(grid);
@@ -2011,8 +2064,44 @@
       }
       battle.turn++;
       if (battle.party.every(m => m.hp <= 0)) {
-        finishBattle(false);
-        return;
+        // M22 Multi-Squad Battle Relay: deploy next unused saved squad if available
+        let relayed = false;
+        if (battle.mode === 'quest' && E.getSquads) {
+          const sqInfo = E.getSquads(state);
+          if (!battle.usedSquads) battle.usedSquads = new Set([sqInfo.activeIdx]);
+          for (let sIdx = 0; sIdx < 3; sIdx++) {
+            if (battle.usedSquads.has(sIdx)) continue;
+            const ids = (sqInfo.squads[sIdx] || []).filter(Boolean);
+            const members = ids.map(id => state.units.find(u => u.id === id)).filter(Boolean);
+            if (!members.length) continue;
+            battle.usedSquads.add(sIdx);
+            battle.party = members.map((u, slot) => {
+              const def = C.getUnit(u.unitId);
+              const st = E.statsOf(u);
+              const ubbOk = C.hasUbb(def) && st.sbbUnlocked;
+              return {
+                slot, owned: u, unitId: u.unitId, name: def.name, element: def.element,
+                maxHp: st.hp, hp: st.hp, atk: st.atk, def: st.def, rec: st.rec,
+                bb: 0, maxBb: ubbOk ? C.UBB_GAUGE : st.sbbUnlocked ? 200 : 100,
+                bbName: def.bbName, sbbUnlocked: st.sbbUnlocked, ubbUnlocked: ubbOk,
+                ubbEffect: ubbOk ? C.getUbbEffect(def) : null,
+                role: C.getCombatRole(def), sparkBonus: 0, critBonus: 0, bcTurn: 0,
+                acted: false, guarding: false, ailment: null, lunge: 0, hit: 0
+              };
+            });
+            battle.odGauge = 0;
+            battle.screenFlash = { color: '#ffe878', life: 0.8 };
+            $('battle-log').textContent = '⚔️ SQUAD ' + (sIdx + 1) + ' DEPLOYED TO CONTINUE THE FIGHT!';
+            toast('⚔️ Squad ' + (sIdx + 1) + ' deployed!');
+            playSfx('bb');
+            relayed = true;
+            break;
+          }
+        }
+        if (!relayed) {
+          finishBattle(false);
+          return;
+        }
       }
       for (const m of battle.party) {
         m.acted = false;

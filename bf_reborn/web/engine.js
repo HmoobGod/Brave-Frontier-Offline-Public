@@ -739,6 +739,14 @@
     return validateStored(clone(candidate));
   }
 
+  function setAutoOrderMode(s, mode) {
+    fail(mode === 'slots' || mode === 'support_first', 'Invalid auto order mode');
+    const next = clone(s);
+    next.autoOrderMode = mode;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1166,6 +1174,7 @@
     getDiscoveredUnitIds,
     exportSaveJson,
     importSaveJson,
+    setAutoOrderMode,
     previewEvolution,
     applyEvolution,
     setSummonerName,

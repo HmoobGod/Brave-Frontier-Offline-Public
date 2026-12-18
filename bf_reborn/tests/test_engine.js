@@ -102,7 +102,7 @@ eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
 // Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 45, '45 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
+ok(C.QUESTS.length === 48, '48 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
 for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
@@ -309,5 +309,12 @@ const exportedM21 = E.exportSaveJson(dsState);
 const reimported = E.importSaveJson(exportedM21);
 eq(reimported.units.length, dsState.units.length);
 assert.throws(() => E.importSaveJson('{bad json'), 'M21 Save import rejects malformed JSON');
+
+// M22: Strategy Zone AI & Auto-Order Mode
+ok(!!C.TRIAL_AI['sz-seria'] && !!C.TRIAL_AI['sz-maxwell'] && !!C.TRIAL_AI['sz-alza'], 'M22 Strategy Zone AI registered');
+dsState = E.setAutoOrderMode(dsState, 'support_first');
+eq(dsState.autoOrderMode, 'support_first');
+dsState = E.setAutoOrderMode(dsState, 'slots');
+eq(dsState.autoOrderMode, 'slots');
 
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');
