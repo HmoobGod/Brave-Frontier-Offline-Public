@@ -1352,7 +1352,18 @@
       btn.dataset.itemId = it.id;
       btn.title = it.name + ': ' + it.desc;
       btn.disabled = cnt <= 0 || battle.busy || battle.over || saving;
-      btn.append(el('span', '', it.icon + ' ' + it.name.split(' ')[0]), el('b', '', '×' + cnt));
+      const lbl = el('span');
+      lbl.style.cssText = 'display:inline-flex;align-items:center;gap:3px;';
+      if (it.iconImg) {
+        const ic = document.createElement('img');
+        ic.src = it.iconImg; ic.alt = '';
+        ic.style.cssText = 'width:16px;height:16px;object-fit:contain;vertical-align:middle;';
+        ic.onerror = () => { ic.replaceWith(document.createTextNode(it.icon)); };
+        lbl.append(ic, document.createTextNode(' ' + it.name.split(' ')[0]));
+      } else {
+        lbl.textContent = it.icon + ' ' + it.name.split(' ')[0];
+      }
+      btn.append(lbl, el('b', '', '×' + cnt));
       const owner = battle;
       btn.onclick = () => { if (battle === owner) useBattleItem(it.id); };
       bar.append(btn);
@@ -1906,24 +1917,26 @@
       return;
     }
 
-    // M12: Dynamic full-body unit animation (attack lunge, slash tilt, breathing scale, BB/UBB aura)
+    // M12/M15: Dynamic full-body & portrait unit animation (attack lunge, slash tilt, hit recoil shake, breathing scale)
     const phase = (battle.frameTick + ent.slot * 12) * 0.1;
     const bob = Math.sin(phase) * 2.8;
     const breath = 1 + Math.sin(phase) * 0.028;
     const isAtk = ent.animMode === 'attack';
+    const isHit = (ent.flash || 0) > 0;
+    const recoilX = isHit ? Math.sin(battle.frameTick * 1.8) * 7 : 0;
     const lungeDir = flip ? 1 : -1;
-    const lungeX = isAtk ? lungeDir * (22 + Math.sin(battle.frameTick * 0.6) * 14) : 0;
-    const tilt = isAtk ? lungeDir * 0.14 : Math.sin(phase * 0.5) * 0.025;
+    const lungeX = isAtk ? lungeDir * (24 + Math.sin(battle.frameTick * 0.6) * 14) : 0;
+    const tilt = isAtk ? lungeDir * 0.15 : isHit ? -lungeDir * 0.12 : Math.sin(phase * 0.5) * 0.025;
     const fullIm = C.fullArtPath ? cachedImg(C.fullArtPath(ent.unitId)) : null;
     if (fullIm && fullIm.complete && fullIm.naturalWidth > 0) {
       const fsz = Math.round((ent.isBoss ? 128 : 96) * scale * (isAtk ? 1.09 : 1));
       ctx.save();
-      ctx.translate(cx + lungeX, cy + bob);
+      ctx.translate(cx + lungeX + recoilX, cy + bob);
       ctx.rotate(tilt);
       ctx.scale((flip ? -1 : 1) * breath, breath);
-      if (isAtk || ent.bb >= 100) {
-        ctx.shadowColor = isAtk ? '#ffffff' : (ent.bb >= 300 ? '#ff6bf2' : '#ffe066');
-        ctx.shadowBlur = isAtk ? 18 : 12;
+      if (isHit || isAtk || ent.bb >= 100) {
+        ctx.shadowColor = isHit ? '#ff4444' : isAtk ? '#ffffff' : (ent.bb >= 300 ? '#ff6bf2' : '#ffe066');
+        ctx.shadowBlur = isHit ? 20 : isAtk ? 18 : 12;
       }
       ctx.drawImage(fullIm, -fsz / 2, -fsz * 0.66, fsz, fsz);
       ctx.restore();
@@ -1931,16 +1944,17 @@
     }
 
     const im = cachedImg(C.portraitPath(ent.unitId));
-    const sz = Math.round((ent.isBoss ? 68 : 54) * scale);
+    const sz = Math.round((ent.isBoss ? 68 : 54) * scale * (isAtk ? 1.08 : 1));
     ctx.save();
-    ctx.translate(cx, cy + bob);
+    ctx.translate(cx + lungeX + recoilX, cy + bob);
+    ctx.rotate(tilt);
     if (im.complete && im.naturalWidth > 0) {
       ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz);
     } else {
       ctx.fillStyle = em.color;
       ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
     }
-    ctx.strokeStyle = ent.bb >= 100 ? '#ffe066' : em.color;
+    ctx.strokeStyle = isHit ? '#ff5252' : ent.bb >= 100 ? '#ffe066' : em.color;
     ctx.lineWidth = 2;
     ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
     ctx.restore();

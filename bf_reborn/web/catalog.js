@@ -293,13 +293,13 @@
   ]);
   const SPHERE_MAP = new Map(SPHERES.map(s => [s.id, s]));
 
-  // M5 Battle Items (5 classic BF combat consumables)
+  // M5/M15 Battle Items (5 classic BF combat consumables with original item_thum icons)
   const BATTLE_ITEMS = Object.freeze([
-    { id: 'high_cure',  name: 'High Cure',   icon: '🧪', desc: 'Heal all allies +1,800 HP',              zel: 1500, mats: { herb: 2 } },
-    { id: 'fujin',      name: 'Fujin Potion',icon: '⚡', desc: 'Fill 1 ally BB gauge to 100%',           zel: 4000, mats: { crystal: 2, feather: 1 } },
-    { id: 'revive',     name: 'Revive',      icon: '✨', desc: 'Revive 1 KO ally at 60% HP',             zel: 3500, mats: { herb: 2, feather: 2 } },
-    { id: 'ares_flute', name: "Ares' Flute", icon: '🎵', desc: '+60% BC drop rate for 2 turns',          zel: 2500, mats: { ore: 2, crystal: 1 } },
-    { id: 'holy_water', name: 'Holy Water',  icon: '💧', desc: 'Cure Poison, Curse & Paralysis (party)', zel: 1200, mats: { herb: 1, ore: 1 } }
+    { id: 'high_cure',  name: 'High Cure',   icon: '🧪', iconImg: 'content/items/item_high_cure.png',  desc: 'Heal all allies +1,800 HP',              zel: 1500, mats: { herb: 2 } },
+    { id: 'fujin',      name: 'Fujin Potion',icon: '⚡', iconImg: 'content/items/item_fujin.png',      desc: 'Fill 1 ally BB gauge to 100%',           zel: 4000, mats: { crystal: 2, feather: 1 } },
+    { id: 'revive',     name: 'Revive',      icon: '✨', iconImg: 'content/items/item_revive.png',     desc: 'Revive 1 KO ally at 60% HP',             zel: 3500, mats: { herb: 2, feather: 2 } },
+    { id: 'ares_flute', name: "Ares' Flute", icon: '🎵', iconImg: 'content/items/item_ares_flute.png', desc: '+60% BC drop rate for 2 turns',          zel: 2500, mats: { ore: 2, crystal: 1 } },
+    { id: 'holy_water', name: 'Holy Water',  icon: '💧', iconImg: 'content/items/item_holy_water.png', desc: 'Cure Poison, Curse & Paralysis (party)', zel: 1200, mats: { herb: 1, ore: 1 } }
   ]);
   const ITEM_MAP = new Map(BATTLE_ITEMS.map(it => [it.id, it]));
 
