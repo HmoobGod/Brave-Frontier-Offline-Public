@@ -280,12 +280,18 @@
     { sphereId: 'occult_treasure', zel: 80000, karma: 35000, mats: { herb: 6, ore: 8, crystal: 8, feather: 6 } }
   ]);
 
-  // Authentic offline Brave Frontier BGM tracks
+  // Authentic offline Brave Frontier BGM tracks (M5 base + M11 expanded tracks)
   const BGM_TRACKS = Object.freeze({
     home:   'content/sound/bf010_map_grass.mp3',
     battle: 'content/sound/bf011_map_firecave.mp3',
-    boss:   'content/sound/bf006_btl_boss.mp3'
+    boss:   'content/sound/bf006_btl_boss.mp3',
+    town:   'content/bgm/bgm_town.mp3',
+    summon: 'content/bgm/bgm_summon.mp3',
+    arena:  'content/bgm/bgm_arena.mp3',
+    trial:  'content/bgm/bgm_trial.mp3'
   });
+
+  const SUMMON_GATE_BG = 'content/gacha/summon_gate_bg.png';
 
   // Evolution paths (Six Heroes 2★/6★ -> 7★, plus Trial Bosses -> 8★ Omni)
   const EVOLUTIONS = Object.freeze({
@@ -590,6 +596,7 @@
     TOWN_FACILITIES,
     SPHERE_RECIPES,
     BGM_TRACKS,
+    SUMMON_GATE_BG,
     ARENA_RANKS,
     ARENA_OPPONENTS,
     FH_STAGES,

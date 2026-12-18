@@ -246,4 +246,8 @@ eq(C.getUnit(50191).id, 50164);
 eq(C.portraitPath(50191), 'content/unit_archive/unit_ills_thum_50164.png');
 eq(C.fullArtPath(60435), 'content/unit_full/unit_ills_full_60525.png');
 
+// M11: Expanded BGM tracks & Summon Gate backdrop asset hooks
+ok(C.BGM_TRACKS.town && C.BGM_TRACKS.summon && C.BGM_TRACKS.arena && C.BGM_TRACKS.trial, 'M11 expanded BGM tracks registered');
+eq(C.SUMMON_GATE_BG, 'content/gacha/summon_gate_bg.png');
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

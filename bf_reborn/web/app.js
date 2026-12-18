@@ -456,6 +456,18 @@
     const body = $('dlg-unit-body');
     body.replaceChildren();
 
+    if (C.fullArtPath) {
+      const fullWrap = el('div');
+      fullWrap.style.cssText = 'text-align:center;margin-bottom:6px;background:radial-gradient(circle,rgba(255,215,100,0.14),transparent 70%);border-radius:10px;padding:4px 0;';
+      const fullImg = document.createElement('img');
+      fullImg.src = C.fullArtPath(u.unitId);
+      fullImg.alt = def.name;
+      fullImg.style.cssText = 'max-height:150px;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.65));';
+      fullImg.onerror = () => { fullWrap.style.display = 'none'; };
+      fullWrap.append(fullImg);
+      body.append(fullWrap);
+    }
+
     const header = el('div', 'formrow');
     const port = makePortrait(u.unitId, def.element);
     port.style.width = '64px'; port.style.height = '64px'; port.style.borderRadius = '8px';
