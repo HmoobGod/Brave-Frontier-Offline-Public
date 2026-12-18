@@ -156,7 +156,7 @@
     units.push(makeOwned(nextId(), 50756, 'Lord',  { xp: 3000, bb: 7, locked: true }));
 
     // Starter enhancement materials (Crystals, Imps, Omni/Burst Frogs)
-    for (let i = 0; i < 6; i++) units.push(makeOwned(nextId(), 60024, 'Lord'));
+    for (let i = 0; i < 6; i++) units.push(makeOwned(nextId(), 60134, 'Lord'));
     for (let i = 0; i < 4; i++) units.push(makeOwned(nextId(), 50612, 'Lord'));
     for (let i = 0; i < 5; i++) units.push(makeOwned(nextId(), 750003, 'Lord'));
     for (let i = 0; i < 2; i++) units.push(makeOwned(nextId(), 750004, 'Lord'));

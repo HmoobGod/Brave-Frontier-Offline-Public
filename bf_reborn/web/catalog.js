@@ -60,7 +60,7 @@
     { id: 40324, name: 'Thunder Crystal',    element: 'thunder', rarity: 5, maxLv: 1, hp: 100, atk: 50, def: 50, rec: 50, bbName: '—', ls: 'EXP Material (+2500 EXP)', role: 'exp', expGain: 2500 },
     { id: 50364, name: 'Light Crystal',      element: 'light',   rarity: 5, maxLv: 1, hp: 100, atk: 50, def: 50, rec: 50, bbName: '—', ls: 'EXP Material (+2500 EXP)', role: 'exp', expGain: 2500 },
     { id: 60334, name: 'Dark Crystal',       element: 'dark',    rarity: 5, maxLv: 1, hp: 100, atk: 50, def: 50, rec: 50, bbName: '—', ls: 'EXP Material (+2500 EXP)', role: 'exp', expGain: 2500 },
-    { id: 60024, name: 'Metal God',          element: 'dark',    rarity: 5, maxLv: 1, hp: 100, atk: 50, def: 50, rec: 50, bbName: '—', ls: 'EXP Material (+3000 EXP)', role: 'exp', expGain: 3000 },
+    { id: 60134, name: 'Metal God',          element: 'dark',    rarity: 5, maxLv: 1, hp: 100, atk: 50, def: 50, rec: 50, bbName: '—', ls: 'EXP Material (+3000 EXP)', role: 'exp', expGain: 3000 },
 
     { id: 40432, name: 'Vigor Imp Molin',    element: 'earth',   rarity: 4, maxLv: 1, hp: 200, atk: 40, def: 40, rec: 40, bbName: '—', ls: 'Imp (+50 HP)', role: 'imp', imp: { hp: 50, atk: 0, def: 0, rec: 0 } },
     { id: 10452, name: 'Power Imp Pakpak',   element: 'fire',    rarity: 4, maxLv: 1, hp: 100, atk: 80, def: 40, rec: 40, bbName: '—', ls: 'Imp (+20 ATK)', role: 'imp', imp: { hp: 0, atk: 20, def: 0, rec: 0 } },
@@ -219,7 +219,7 @@
   const LEGACY_UNIT_ID_MAP = Object.freeze({
     10042: 10126, 20042: 20154, 20455: 20485, 30415: 30445, 30495: 30545, 40445: 40475,
     50191: 50164, 50696: 50756, 60192: 60174, 60435: 60525, 60595: 60666,
-    10083: 10344, 20083: 20334, 30083: 30324, 40083: 40324, 50084: 50364, 60084: 60334, 60085: 60024
+    10083: 10344, 20083: 20334, 30083: 30324, 40083: 40324, 50084: 50364, 60084: 60334, 60085: 60134, 60024: 60134
   });
 
   const UNIT_ATLAS_MAP = Object.freeze({
@@ -237,25 +237,25 @@
     { id: 'mistral-1', region: 'Mistral', name: "Adventurer's Prairie", bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 5,  zel: 4500,  karma: 1200, exp: 320,  gems: 1, drops: [10344, 20334], enemies: [10030, 20030, 30030] },
     { id: 'mistral-2', region: 'Mistral', name: 'Cave of Flames',       bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 12, zel: 8500,  karma: 2400, exp: 650,  gems: 1, drops: [10344, 750003], enemies: [10030, 10050, 10072] },
     { id: 'mistral-3', region: 'Mistral', name: 'Forest of Beasts',     bg: 'dungeon_battle_10400.jpg', waves: 4, enemyLv: 22, zel: 14000, karma: 3800, exp: 1100, gems: 1, drops: [30324, 40432], enemies: [30030, 30050, 30072] },
-    { id: 'mistral-4', region: 'Mistral', name: 'Tower of Mistral',     bg: 'dungeon_battle_10700.jpg', waves: 4, enemyLv: 35, zel: 22000, karma: 6000, exp: 1850, gems: 2, drops: [60024, 750003], enemies: [40050, 60050, 50061] },
-    { id: 'vortex-exp',region: 'Vortex',  name: 'Super Metal Parade',   bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 18, zel: 12000, karma: 2000, exp: 900,  gems: 1, drops: [10344, 20334, 30324, 40324, 50364, 60334, 60024], enemies: [60024, 10344, 60334] },
+    { id: 'mistral-4', region: 'Mistral', name: 'Tower of Mistral',     bg: 'dungeon_battle_10700.jpg', waves: 4, enemyLv: 35, zel: 22000, karma: 6000, exp: 1850, gems: 2, drops: [60134, 750003], enemies: [40050, 60050, 50061] },
+    { id: 'vortex-exp',region: 'Vortex',  name: 'Super Metal Parade',   bg: 'dungeon_battle_10100.jpg', waves: 3, enemyLv: 18, zel: 12000, karma: 2000, exp: 900,  gems: 1, drops: [10344, 20334, 30324, 40324, 50364, 60334, 60134], enemies: [60134, 10344, 60334] },
     { id: 'vortex-imp',region: 'Vortex',  name: 'Imp Parade',           bg: 'dungeon_battle_10400.jpg', waves: 3, enemyLv: 20, zel: 15000, karma: 3000, exp: 1000, gems: 1, drops: [40432, 10452, 20442, 30432, 50612], enemies: [40432, 10452, 50612] },
     { id: 'vortex-bb', region: 'Vortex',  name: 'Burst Frog Sanctuary', bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 25, zel: 18000, karma: 4000, exp: 1200, gems: 1, drops: [750003, 750004], enemies: [750003, 750003, 750004] },
-    { id: 'trial-max', region: 'Trial',   name: 'Trial EX: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60024], enemies: [50756, 60666] },
+    { id: 'trial-max', region: 'Trial',   name: 'Trial EX: Sacred Guardian', bg: 'dungeon_battle_10700.jpg', waves: 2, enemyLv: 75, zel: 75000, karma: 25000, exp: 4500, gems: 5, drops: [50612, 750004, 60134], enemies: [50756, 60666] },
     // M4 Regions & Iconic Trials (unique reward signatures for strict journal validation)
     { id: 'morgan-1',    region: 'Morgan',    name: 'Kagan Desert',                 bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 38,  zel: 28000,  karma: 7500,  exp: 2200, gems: 2,  drops: [10344, 20334, 40432], enemies: [10050, 40071, 30273], ailment: 'poison' },
-    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60024, 10452, 750003], enemies: [60050, 10072, 40071], ailment: 'paralysis' },
+    { id: 'morgan-2',    region: 'Morgan',    name: 'Tower of Morgan',              bg: 'dungeon_battle_20700.jpg', waves: 4, enemyLv: 46,  zel: 36000,  karma: 9500,  exp: 2800, gems: 2,  drops: [60134, 10452, 750003], enemies: [60050, 10072, 40071], ailment: 'paralysis' },
     { id: 'stlamia-1',   region: 'St. Lamia', name: 'Blood Forest',                 bg: 'dungeon_battle_30100.jpg', waves: 4, enemyLv: 54,  zel: 44000,  karma: 12000, exp: 3400, gems: 2,  drops: [30324, 20442, 750003], enemies: [30072, 60050, 30273], ailment: 'poison' },
-    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60024, 50612, 750003], enemies: [60050, 10072, 60233], ailment: 'curse' },
+    { id: 'stlamia-2',   region: 'St. Lamia', name: 'St. Lamia Palace',             bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 62,  zel: 55000,  karma: 15000, exp: 4200, gems: 3,  drops: [60134, 50612, 750003], enemies: [60050, 10072, 60233], ailment: 'curse' },
     { id: 'cordelica-1', region: 'Cordelica', name: 'Lomass Forest',                bg: 'dungeon_battle_40100.jpg', waves: 4, enemyLv: 70,  zel: 65000,  karma: 18000, exp: 5000, gems: 3,  drops: [50364, 30432, 50612], enemies: [30273, 40071, 50061], ailment: 'paralysis' },
-    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60024, 50612, 750004], enemies: [50123, 60123, 50354], ailment: 'curse' },
+    { id: 'cordelica-2', region: 'Cordelica', name: 'Tower of the Gods',            bg: 'dungeon_battle_40700.jpg', waves: 4, enemyLv: 80,  zel: 82000,  karma: 22000, exp: 6200, gems: 3,  drops: [60134, 50612, 750004], enemies: [50123, 60123, 50354], ailment: 'curse' },
     { id: 'trial-001',   region: 'Trial',     name: 'Trial 001: Ice Apostle Karl',  bg: 'dungeon_battle_2000000.jpg', waves: 1, enemyLv: 60, zel: 60000, karma: 18000, exp: 3800, gems: 5,  drops: [20236, 50612, 750004], enemies: [20236], ailment: 'paralysis' },
     { id: 'trial-002',   region: 'Trial',     name: 'Trial 002: Elder Grahdens',    bg: 'dungeon_battle_20700.jpg', waves: 1, enemyLv: 70,  zel: 70000,  karma: 22000, exp: 4400, gems: 5,  drops: [60326, 50612, 750004], enemies: [60326], ailment: 'curse' },
     { id: 'trial-003',   region: 'Trial',     name: 'Trial 003: Creator Maxwell',   bg: 'dungeon_battle_3000000.jpg', waves: 3, enemyLv: 95, zel: 120000, karma: 40000, exp: 7500, gems: 8, drops: [50525, 50612, 750004], enemies: [30273, 60233, 50525], ailment: 'curse' },
     { id: 'trial-004',   region: 'Trial',     name: 'Trial 004: Cardes the Malevolent', bg: 'dungeon_battle_50400.jpg', waves: 2, enemyLv: 105, zel: 145000, karma: 50000, exp: 9000, gems: 10, drops: [60425, 50612, 750004], enemies: [60233, 60425], ailment: 'paralysis' },
     // M5 Vortex Parades (unique reward tuples)
-    { id: 'vortex-zel',  region: 'Vortex',    name: 'Golden Vault (Jewel Parade)',  bg: 'dungeon_battle_100200.jpg', waves: 3, enemyLv: 22, zel: 180000, karma: 6500,  exp: 1400, gems: 1,  drops: [50364, 60334, 60024], enemies: [50131, 50132, 50133] },
-    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60024, 50612, 750003, 750004], enemies: [10133, 20133, 30133, 10354] },
+    { id: 'vortex-zel',  region: 'Vortex',    name: 'Golden Vault (Jewel Parade)',  bg: 'dungeon_battle_100200.jpg', waves: 3, enemyLv: 22, zel: 180000, karma: 6500,  exp: 1400, gems: 1,  drops: [50364, 60334, 60134], enemies: [50131, 50132, 50133] },
+    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60134, 50612, 750003, 750004], enemies: [10133, 20133, 30133, 10354] },
     // M14/M16 Trials 005-008 (unique reward tuples, authentic wave enemies)
     { id: 'trial-005',   region: 'Trial',     name: 'Trial 005: Ruling God Zevalhua',   bg: 'dungeon_battle_30700.jpg', waves: 2, enemyLv: 112, zel: 160000, karma: 55000, exp: 10500, gems: 10, drops: [30907, 50612, 750004], enemies: [60050, 30907], ailment: 'curse' },
     { id: 'trial-006',   region: 'Trial',     name: 'Trial 006: Strife God Afla Dilith',bg: 'dungeon_battle_10200.jpg', waves: 2, enemyLv: 118, zel: 175000, karma: 60000, exp: 11500, gems: 10, drops: [11027, 50612, 750004], enemies: [10072, 11027], ailment: 'paralysis' },
@@ -269,7 +269,7 @@
     { id: 'ggc-atro',    region: 'GGC',       name: 'GGC: Six Heroes — Atro',       bg: 'dungeon_battle_40700.jpg', waves: 3, enemyLv: 89,  zel: 118000, karma: 34000, exp: 7200, gems: 3, drops: [50016, 50364, 750004], enemies: [50015, 50016, 50017] },
     { id: 'ggc-magress', region: 'GGC',       name: 'GGC: Six Heroes — Magress',    bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 90,  zel: 122000, karma: 35000, exp: 7400, gems: 3, drops: [60016, 60334, 750004], enemies: [60015, 60016, 60017] },
     // M14/M16 Raid Battle (RC1-RC3)
-    { id: 'raid-rc1',    region: 'Raid',      name: 'RC1: Mistzug — Shadow of Ishgria', bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 92,  zel: 135000, karma: 42000, exp: 8200, gems: 4, drops: [60024, 50612, 750003], enemies: [60050, 60233], ailment: 'poison' },
+    { id: 'raid-rc1',    region: 'Raid',      name: 'RC1: Mistzug — Shadow of Ishgria', bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 92,  zel: 135000, karma: 42000, exp: 8200, gems: 4, drops: [60134, 50612, 750003], enemies: [60050, 60233], ailment: 'poison' },
     { id: 'raid-rc2',    region: 'Raid',      name: 'RC2: Celestial Plate Beiorg',      bg: 'dungeon_battle_40100.jpg', waves: 2, enemyLv: 110, zel: 165000, karma: 52000, exp: 9800, gems: 5, drops: [40907, 50612, 750004], enemies: [40071, 40907], ailment: 'paralysis' },
     { id: 'raid-rc3',    region: 'Raid',      name: 'RC3: Glorious Shine Mora',         bg: 'dungeon_battle_3000000.jpg',waves: 2, enemyLv: 125, zel: 205000, karma: 68000, exp: 13000,gems: 6, drops: [51167, 50612, 750004], enemies: [50061, 51167], ailment: 'curse' }
   ]);
@@ -621,7 +621,7 @@
     { day: 15, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
     { day: 16, label: 'Almighty Imp ×3',         units: [50612, 50612, 50612] },
     { day: 17, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
-    { day: 18, label: 'Metal God ×5 + High Cure ×5', units: [60024, 60024, 60024, 60024, 60024], items: { high_cure: 5 } },
+    { day: 18, label: 'Metal God ×5 + High Cure ×5', units: [60134, 60134, 60134, 60134, 60134], items: { high_cure: 5 } },
     { day: 19, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
     { day: 20, label: 'Summon Ticket (5 Gems)',  gems: 5 },
     { day: 21, label: '1 Gem + 400 Karma',       gems: 1, karma: 400 },
