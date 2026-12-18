@@ -70,13 +70,13 @@ with sync_playwright() as p:
 
         # 5. Launch Quest -> Test region filters, Auto Battle toggle sync, Guard & Attack toolbar
         page.locator(".nav-btn[data-nav='quest']").click()
-        assert page.locator("#quest-list .quest-card").count() == 48
+        assert page.locator("#quest-list .quest-card").count() == 52
         page.locator("#quest-regions button[data-region='Morgan']").click()
         assert page.locator("#quest-area-plate").get_attribute("hidden") is None
         assert "area_plate_0002.png" in (page.locator("#quest-area-plate img").get_attribute("src") or "")
         assert page.locator("#quest-list .quest-card").count() == 2
         page.locator("#quest-regions button[data-region='All']").click()
-        assert page.locator("#quest-list .quest-card").count() == 48
+        assert page.locator("#quest-list .quest-card").count() == 52
 
         page.locator("#quest-repeat-bar button[data-rep='3']").click()
         page.locator("#quest-list button:has-text('PLAY')").first.click()

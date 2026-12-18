@@ -509,6 +509,20 @@
     // Protection buttons
     const protRow = el('div', 'formrow');
     const favBtn = el('button', 'bf-btn sm', u.favorite ? '★ Unfavorite' : '☆ Favorite');
+    if (def.rarity >= 8 && E.upgradeOmniPlus) {
+      const opTier = Number(u.omniPlus) || 0;
+      const opBtn = el('button', 'bf-btn sm gold', opTier >= 3 ? '✦ Omni+3 MAX' : ('✦ Omni+' + (opTier + 1) + ' (' + num(1500 * (opTier + 1)) + ' M)'));
+      opBtn.type = 'button';
+      opBtn.disabled = opTier >= 3 || (state.merit || 0) < 1500 * (opTier + 1) || (state.zel || 0) < 200000;
+      opBtn.onclick = async () => {
+        try {
+          playSfx('bb');
+          await persist(E.upgradeOmniPlus(state, u.id), def.name + ' boosted to Omni+' + (opTier + 1) + '!');
+          if ($('dlg-unit').open) openUnitDetail(u.id);
+        } catch (err) { toast(err.message); }
+      };
+      protRow.append(opBtn);
+    }
     favBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'favorite'), 'Updated favorite'); if ($('dlg-unit').open) openUnitDetail(u.id); } catch (_) {} };
     const lockBtn = el('button', 'bf-btn sm', u.locked ? 'Unlock' : 'Lock');
     lockBtn.onclick = async () => { try { await persist(E.toggleFlag(state, u.id, 'locked'), 'Updated lock'); if ($('dlg-unit').open) openUnitDetail(u.id); } catch (_) {} };
@@ -819,7 +833,9 @@
         } catch (err) { toast(err.message); }
       };
       sqRow.append(aoBtn);
-      lsBanner.append(sqRow, el('div', '', lDef ? ('★ Leader Skill (' + lDef.name + '): ' + lDef.ls) : '★ Leader Skill: Assign a Leader to Slot 1'));
+      const ep = E.getElementalParadigm ? E.getElementalParadigm(state) : { level: 0 };
+      const epText = ep.level > 0 ? (' · ✦ Elemental Paradigm Lv.' + ep.level + ' (' + String(ep.element).toUpperCase() + ' +' + Math.round(ep.bonus * 100) + '% All Stats)') : '';
+      lsBanner.append(sqRow, el('div', '', (lDef ? ('★ Leader Skill (' + lDef.name + '): ' + lDef.ls) : '★ Leader Skill: Assign a Leader to Slot 1') + epText));
     }
     const slots = $('squad-slots');
     slots.replaceChildren();
@@ -1586,6 +1602,11 @@
     };
     spawnWave();
     $('battle-title').textContent = quest.name;
+    const dlg = C.BOSS_DIALOGUES && C.BOSS_DIALOGUES[quest.id];
+    if (dlg) {
+      $('battle-log').textContent = '💬 ' + dlg.speaker + ': “' + dlg.line + '”';
+      toast(dlg.speaker + ': “' + dlg.line + '”');
+    }
     syncAutoButtons();
     syncRepeatButton();
     $('btn-battle-speed').textContent = battle.speed + '×';

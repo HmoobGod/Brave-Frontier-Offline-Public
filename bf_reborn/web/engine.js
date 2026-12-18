@@ -747,6 +747,42 @@
     return validateStored(next);
   }
 
+  // M23: Omni+ Boost (+1/+2/+3) & Elemental Paradigm
+  function upgradeOmniPlus(s, ownedId) {
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(ownedId));
+    fail(!!u, 'Unit not found');
+    const def = C.getUnit(u.unitId);
+    fail(def && def.rarity >= 8, 'Only Omni (8★) units can be Omni+ boosted');
+    const cur = Number(u.omniPlus) || 0;
+    fail(cur < 3, 'Unit is already at maximum Omni+3');
+    const meritCost = 1500 * (cur + 1);
+    const zelCost = 200000;
+    fail((next.merit || 0) >= meritCost, 'Need ' + meritCost.toLocaleString() + ' Merit for Omni+' + (cur + 1));
+    fail((next.zel || 0) >= zelCost, 'Need 200,000 Zel for Omni+' + (cur + 1));
+    next.merit -= meritCost;
+    next.zel -= zelCost;
+    u.omniPlus = cur + 1;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
+  function getElementalParadigm(s) {
+    const counts = {};
+    for (const id of (s.squad || [])) {
+      const u = (s.units || []).find(x => x.id === id);
+      if (!u) continue;
+      const def = C.getUnit(u.unitId);
+      if (def && def.element) counts[def.element] = (counts[def.element] || 0) + 1;
+    }
+    let bestEl = null, bestCount = 0;
+    for (const [el, cnt] of Object.entries(counts)) {
+      if (cnt > bestCount) { bestEl = el; bestCount = cnt; }
+    }
+    const lv = bestCount >= 5 ? 3 : bestCount >= 3 ? 2 : bestCount >= 2 ? 1 : 0;
+    return { element: bestEl, count: bestCount, level: lv, bonus: lv * 0.10 };
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1175,6 +1211,8 @@
     exportSaveJson,
     importSaveJson,
     setAutoOrderMode,
+    upgradeOmniPlus,
+    getElementalParadigm,
     previewEvolution,
     applyEvolution,
     setSummonerName,

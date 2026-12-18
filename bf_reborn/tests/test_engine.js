@@ -102,7 +102,7 @@ eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
 // Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 48, '48 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
+ok(C.QUESTS.length === 52, '52 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
 for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
@@ -316,5 +316,17 @@ dsState = E.setAutoOrderMode(dsState, 'support_first');
 eq(dsState.autoOrderMode, 'support_first');
 dsState = E.setAutoOrderMode(dsState, 'slots');
 eq(dsState.autoOrderMode, 'slots');
+
+// M23: Omni+ Boost, Elemental Paradigm, Frontier Spire & Boss Dialogues
+ok(!!C.BOSS_DIALOGUES && !!C.BOSS_DIALOGUES['trial-003'] && !!C.BOSS_DIALOGUES['sz-alza'], 'M23 Boss Dialogues registered');
+const epInfo = E.getElementalParadigm(dsState);
+ok(typeof epInfo.level === 'number' && typeof epInfo.bonus === 'number', 'M23 Elemental Paradigm computes cleanly');
+const omniUnit = dsState.units.find(u => C.getUnit(u.unitId).rarity >= 8);
+if (omniUnit) {
+  dsState.merit = 5000;
+  dsState.zel = 500000;
+  dsState = E.upgradeOmniPlus(dsState, omniUnit.id);
+  eq(dsState.units.find(u => u.id === omniUnit.id).omniPlus, 1);
+}
 
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

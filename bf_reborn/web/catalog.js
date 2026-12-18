@@ -292,7 +292,12 @@
     // M22 Strategy Zone (Omni-Era Endgame Bosses)
     { id: 'sz-seria',       region: 'Trial',   name: 'Strategy Zone: Solar Fervor Seria', bg: 'dungeon_battle_10200.jpg',  waves: 2, enemyLv: 155, zel: 320000, karma: 110000, exp: 24000, gems: 12, drops: [10236, 50612, 750004],  enemies: [10236, 11027], ailment: 'paralysis' },
     { id: 'sz-maxwell',     region: 'Trial',   name: 'Strategy Zone: Inception Maxwell',  bg: 'dungeon_battle_3000000.jpg',waves: 2, enemyLv: 165, zel: 380000, karma: 130000, exp: 28000, gems: 15, drops: [51147, 50612, 750004],  enemies: [50525, 51147], ailment: 'curse' },
-    { id: 'sz-alza',        region: 'Trial',   name: 'Strategy Zone: Alza Masta',         bg: 'dungeon_battle_50400.jpg',  waves: 3, enemyLv: 175, zel: 450000, karma: 160000, exp: 35000, gems: 20, drops: [51317, 50612, 750004],  enemies: [51167, 51317, 61097], ailment: 'curse' }
+    { id: 'sz-alza',        region: 'Trial',   name: 'Strategy Zone: Alza Masta',         bg: 'dungeon_battle_50400.jpg',  waves: 3, enemyLv: 175, zel: 450000, karma: 160000, exp: 35000, gems: 20, drops: [51317, 50612, 750004],  enemies: [51167, 51317, 61097], ailment: 'curse' },
+    // M23 Frontier Spire (Tower Climb) & Randall Training Ground
+    { id: 'spire-f1',       region: 'Endgame', name: 'Frontier Spire: Floor 1–3',         bg: 'dungeon_battle_10100.jpg',  waves: 3, enemyLv: 120, zel: 210000, karma: 70000,  exp: 15000, gems: 5,  drops: [60134, 50612, 750003],  enemies: [10017, 20017, 30017] },
+    { id: 'spire-f5',       region: 'Endgame', name: 'Frontier Spire: Floor 4–7',         bg: 'dungeon_battle_40700.jpg',  waves: 4, enemyLv: 150, zel: 340000, karma: 115000, exp: 26000, gems: 10, drops: [50612, 750004, 850328], enemies: [40017, 50017, 60017, 40907], ailment: 'paralysis' },
+    { id: 'spire-f10',      region: 'Endgame', name: 'Frontier Spire: Apex Floor 10',     bg: 'dungeon_battle_3000000.jpg',waves: 4, enemyLv: 180, zel: 500000, karma: 180000, exp: 40000, gems: 25, drops: [51317, 51147, 750004],  enemies: [50525, 51147, 51167, 51317], ailment: 'curse' },
+    { id: 'training-dummy', region: 'Vortex',  name: 'Randall Training Ground (Dummy)',   bg: 'dungeon_battle_100200.jpg', waves: 1, enemyLv: 10,  zel: 1000,   karma: 500,    exp: 100,   gems: 0,  drops: [60134],                 enemies: [60134, 50612] }
   ]);
 
   // M18 Summoner's Arc (3rd Arc) Weapons — grant global party combat bonuses
@@ -692,6 +697,19 @@
     }
   });
 
+  // M23 Classic Story & Boss Dialogue Cutscenes
+  const BOSS_DIALOGUES = Object.freeze({
+    'q1':             { speaker: 'Tilith',          line: 'Welcome to Grand Gaia, Summoner! Let’s test your squad in Mistral!' },
+    'trial-001':      { speaker: 'Karl',            line: 'No holding back, my friend — show me the strength of your Summoner arts!' },
+    'trial-002':      { speaker: 'Elder Grahdens',  line: 'Ho ho ho! Let us see if your squad can weather Apocalypse Zero!' },
+    'trial-003':      { speaker: 'Creator Maxwell', line: 'I am the Creator. Witness the Endless judgment of the Four Fallen Gods!' },
+    'ishgria-4':      { speaker: 'Karna Masta',     line: 'Foolish mortal... you dare challenge the Holy Emperor in Menon?!' },
+    'sz-seria':       { speaker: 'Seria',           line: 'Don’t get cocky just because you’re a Summoner! Here I come!' },
+    'sz-maxwell':     { speaker: 'Inception Maxwell', line: 'Creation begins anew. Show me the resolve of the Omni era!' },
+    'sz-alza':        { speaker: 'Alza Masta',      line: 'All realms bow before Divine Judgment. Face the true ruler of the gods!' },
+    'training-dummy': { speaker: 'Randall Instructor', line: 'Training Ground active! Practice Spark chains, Overdrive, and UBB nukes freely.' }
+  });
+
   // M7: Brave Burst 2022 Login Campaign (25 days; original Feb 2022 Global calendar art).
   // Rewards are this offline build's equivalents of the icons shown.
   const LOGIN_DAYS = 25;
@@ -771,6 +789,7 @@
     EXTRA_SKILLS,
     SIGNATURE_EXTRA_SKILLS,
     TRIAL_AI,
+    BOSS_DIALOGUES,
     LOGIN_DAYS,
     LOGIN_CAMPAIGN,
     hasUbb,
