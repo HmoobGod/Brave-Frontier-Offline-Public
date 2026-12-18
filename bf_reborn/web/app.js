@@ -897,7 +897,7 @@
     }
   }
 
-  const QUEST_REGIONS = ['All', 'Mistral', 'Morgan', 'St. Lamia', 'Cordelica', 'Vortex', 'Trial'];
+  const QUEST_REGIONS = ['All', 'Mistral', 'Morgan', 'St. Lamia', 'Cordelica', 'Vortex', 'GGC', 'Raid', 'Trial'];
   const AREA_PLATES = {
     Mistral: 'content/area/area_plate_0001.png',
     Morgan: 'content/area/area_plate_0002.png',

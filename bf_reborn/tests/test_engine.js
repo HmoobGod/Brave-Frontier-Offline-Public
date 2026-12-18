@@ -83,7 +83,7 @@ assert.throws(() => E.importSave('{bad json'), /Invalid JSON/);
 checks++;
 
 // 10. M4 Expanded Roster, 12 Battle Sprite Atlases, Omni Evolutions & New Quests
-ok(C.UNITS.length === 108, 'expanded roster has 108 units (81 playable/material + 27 quest enemies)');
+ok(C.UNITS.length === 124, 'expanded roster has 124 units (108 + 16 M14 Legends/Trials/Raid)');
 ok(Object.keys(C.SPRITE_ATLASES).length === 42, '42 verified sprite atlases');
 ok(C.UNITS.every(u => !!C.ELEMENTS[u.element] && u.hp > 0 && u.rarity >= 1), 'all catalog units valid');
 for (const starterId of [10011, 20011, 30011, 40011, 50011, 60011, 10017, 60025]) {
@@ -102,7 +102,7 @@ eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
 // Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 20, '20 total quests across Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trial');
+ok(C.QUESTS.length === 33, '33 total quests across Mistral, Morgan, St. Lamia, Cordelica, Vortex, GGC, Raid, Trial');
 for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);

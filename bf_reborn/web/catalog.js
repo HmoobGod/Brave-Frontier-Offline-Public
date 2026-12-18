@@ -143,7 +143,27 @@
     { id: 50123, name: 'Light Totem',              element: 'light',   rarity: 4, maxLv: 1,  hp: 4050, atk: 1360, def: 1280, rec: 720,  bbName: 'Solar Pillar',     ls: '—', role: 'enemy' },
     { id: 60123, name: 'Dark Totem',               element: 'dark',    rarity: 4, maxLv: 1,  hp: 4050, atk: 1410, def: 1240, rec: 680,  bbName: 'Abyss Pillar',     ls: '—', role: 'enemy' },
     { id: 50354, name: 'Miracle Totem',            element: 'light',   rarity: 5, maxLv: 1,  hp: 5800, atk: 1920, def: 1680, rec: 950,  bbName: 'Miracle Ray',      ls: '—', role: 'enemy' },
-    { id: 10354, name: 'Fire Mecha God',           element: 'fire',    rarity: 5, maxLv: 1,  hp: 6400, atk: 2150, def: 1850, rec: 900,  bbName: 'Inferno Core',     ls: '—', role: 'enemy' }
+    { id: 10354, name: 'Fire Mecha God',           element: 'fire',    rarity: 5, maxLv: 1,  hp: 6400, atk: 2150, def: 1850, rec: 900,  bbName: 'Inferno Core',     ls: '—', role: 'enemy' },
+
+    // M14 Addition: 10 Iconic BF Global Exclusives & Omni Meta Legends (role: 'summon')
+    { id: 820148, name: 'Tridon the Judicious',    element: 'water',   rarity: 8, maxLv: 150, hp: 9240, atk: 3180, def: 3420, rec: 2980, bbName: 'Oceanic Shield',   ls: '+60% HP/DEF & 15% All Mitigation', role: 'summon' },
+    { id: 810148, name: 'Ultor the Unbreakable',   element: 'fire',    rarity: 8, maxLv: 150, hp: 8960, atk: 3680, def: 3240, rec: 2540, bbName: 'Blades of Ultor',  ls: '+150% ATK & +50% HP/DEF', role: 'summon' },
+    { id: 850347, name: 'Mad Heretic Gazia',       element: 'light',   rarity: 7, maxLv: 120, hp: 7820, atk: 2940, def: 3120, rec: 2480, bbName: 'Demonic Atrocity', ls: '+50% HP/DEF & 50% Mitigation', role: 'summon' },
+    { id: 810898, name: 'Desert Paradise Nyami',   element: 'fire',    rarity: 8, maxLv: 150, hp: 8420, atk: 3740, def: 2790, rec: 2860, bbName: 'Zoom Zooom!',      ls: '+150% Crit & +120% Spark', role: 'summon' },
+    { id: 860167, name: 'Void Pasha Ensa-Taya',    element: 'dark',    rarity: 8, maxLv: 150, hp: 8680, atk: 3560, def: 2940, rec: 2990, bbName: 'Blighted Weaver',  ls: '+130% Spark & +120% BB ATK', role: 'summon' },
+    { id: 850167, name: 'Empyrean Juno-Seto',      element: 'light',   rarity: 8, maxLv: 150, hp: 9120, atk: 3060, def: 3380, rec: 3440, bbName: 'Loom of Revival',  ls: '+60% HP/DEF & Heal/Mitigation', role: 'summon' },
+    { id: 61097,  name: 'Disnomian Emperor Shion', element: 'dark',    rarity: 8, maxLv: 150, hp: 9040, atk: 3620, def: 3180, rec: 3020, bbName: 'Aegis of Ruin',    ls: '+65% All Stats & +15% EXP/BC', role: 'summon' },
+    { id: 51127,  name: 'Pure General Regil',      element: 'light',   rarity: 8, maxLv: 150, hp: 9180, atk: 3540, def: 3320, rec: 3080, bbName: 'Grand Sovereign',  ls: '+65% All Stats & 15% Mitigation', role: 'summon' },
+    { id: 830118, name: 'Infinity Starsage Zeruiah',element:'earth',   rarity: 8, maxLv: 150, hp: 8890, atk: 3290, def: 3150, rec: 3360, bbName: 'Astral Harvest',   ls: '+50% All Stats & +100% BC/HC Drop', role: 'summon' },
+    { id: 850328, name: 'Ezra',                    element: 'light',   rarity: 8, maxLv: 150, hp: 9400, atk: 3590, def: 3460, rec: 3280, bbName: 'Aeterna Lux',      ls: '+70% All Stats & +150% Spark', role: 'summon' },
+
+    // M14 Addition: Trials 005-008 Mock Units & Raid Bosses (role: 'trial')
+    { id: 30907,  name: 'Ruling God Zevalhua',     element: 'earth',   rarity: 8, maxLv: 150, hp: 8820, atk: 3340, def: 3480, rec: 3060, bbName: 'Endless Dominion', ls: '+60% All Stats & +100% Spark', role: 'trial' },
+    { id: 11027,  name: 'Strife God Afla Dilith',  element: 'fire',    rarity: 8, maxLv: 150, hp: 8940, atk: 3640, def: 3220, rec: 2890, bbName: 'Void Casualty',    ls: '+150% Crit & +120% Spark', role: 'trial' },
+    { id: 50286,  name: 'Oracle Knight Ark',       element: 'light',   rarity: 7, maxLv: 120, hp: 7840, atk: 3080, def: 2920, rec: 2860, bbName: 'Brave Theory',     ls: '+50% All Stats & +100% Spark', role: 'trial' },
+    { id: 51227,  name: 'Sacred God Lucius',       element: 'light',   rarity: 8, maxLv: 150, hp: 9320, atk: 3580, def: 3440, rec: 3320, bbName: 'Galaxy Genesis',   ls: '+65% All Stats & +120% BB ATK', role: 'trial' },
+    { id: 40907,  name: 'Celestial Plate Beiorg',  element: 'thunder', rarity: 8, maxLv: 150, hp: 9280, atk: 3460, def: 3620, rec: 2840, bbName: 'Thunderous Aegis', ls: '+60% HP/DEF & HoT', role: 'trial' },
+    { id: 51167,  name: 'Glorious Shine Mora',     element: 'light',   rarity: 8, maxLv: 150, hp: 8960, atk: 3420, def: 3340, rec: 3290, bbName: 'Radiant Mirage',   ls: '+60% All Stats & BC on Hit', role: 'trial' }
   ]);
 
   const UNIT_MAP = new Map(UNITS.map(u => [u.id, u]));
@@ -235,10 +255,26 @@
     { id: 'trial-004',   region: 'Trial',     name: 'Trial 004: Cardes the Malevolent', bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 105, zel: 145000, karma: 50000, exp: 9000, gems: 10, drops: [60425, 50612, 750004], enemies: [60025, 60497, 60425], ailment: 'paralysis' },
     // M5 Vortex Parades (unique reward tuples)
     { id: 'vortex-zel',  region: 'Vortex',    name: 'Golden Vault (Jewel Parade)',  bg: 'dungeon_battle_100200.jpg', waves: 3, enemyLv: 22, zel: 180000, karma: 6500,  exp: 1400, gems: 1,  drops: [50364, 60334, 60024], enemies: [50131, 50132, 50133] },
-    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60024, 50612, 750003, 750004], enemies: [10133, 20133, 30133, 10354] }
+    { id: 'vortex-evo',  region: 'Vortex',    name: 'Totem & Mecha Ruins',          bg: 'dungeon_battle_100500.jpg', waves: 4, enemyLv: 48, zel: 48000,  karma: 16500, exp: 3100, gems: 2,  drops: [60024, 50612, 750003, 750004], enemies: [10133, 20133, 30133, 10354] },
+    // M14 Trials 005-008 (unique reward tuples)
+    { id: 'trial-005',   region: 'Trial',     name: 'Trial 005: Ruling God Zevalhua',   bg: 'dungeon_battle_30700.jpg', waves: 3, enemyLv: 112, zel: 160000, karma: 55000, exp: 10500, gems: 10, drops: [30907, 50612, 750004], enemies: [30015, 30907], ailment: 'curse' },
+    { id: 'trial-006',   region: 'Trial',     name: 'Trial 006: Strife God Afla Dilith',bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 118, zel: 175000, karma: 60000, exp: 11500, gems: 10, drops: [11027, 50612, 750004], enemies: [10015, 11027], ailment: 'paralysis' },
+    { id: 'trial-007',   region: 'Trial',     name: 'Trial 007: Oracle Knight Ark',     bg: 'dungeon_battle_40700.jpg', waves: 3, enemyLv: 124, zel: 190000, karma: 65000, exp: 12500, gems: 12, drops: [50286, 50612, 750004], enemies: [50015, 50286], ailment: 'curse' },
+    { id: 'trial-008',   region: 'Trial',     name: 'Trial 008: Sacred God Lucius',     bg: 'dungeon_battle_3000000.jpg',waves: 3, enemyLv: 135, zel: 220000, karma: 75000, exp: 15000, gems: 15, drops: [51227, 50612, 750004], enemies: [50286, 51227], ailment: 'curse' },
+    // M14 Grand Gaia Chronicles (Six Heroes GGC)
+    { id: 'ggc-vargas',  region: 'GGC',       name: 'GGC: Six Heroes — Vargas',     bg: 'dungeon_battle_10200.jpg', waves: 3, enemyLv: 85,  zel: 110000, karma: 30000, exp: 6800, gems: 3, drops: [10016, 10344, 750004], enemies: [10015, 10016, 10017] },
+    { id: 'ggc-selena',  region: 'GGC',       name: 'GGC: Six Heroes — Selena',     bg: 'dungeon_battle_10400.jpg', waves: 3, enemyLv: 86,  zel: 112000, karma: 31000, exp: 6900, gems: 3, drops: [20016, 20334, 750004], enemies: [20015, 20016, 20017] },
+    { id: 'ggc-lance',   region: 'GGC',       name: 'GGC: Six Heroes — Lance',      bg: 'dungeon_battle_30100.jpg', waves: 3, enemyLv: 87,  zel: 114000, karma: 32000, exp: 7000, gems: 3, drops: [30016, 30324, 750004], enemies: [30015, 30016, 30017] },
+    { id: 'ggc-eze',     region: 'GGC',       name: 'GGC: Six Heroes — Eze',        bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 88,  zel: 116000, karma: 33000, exp: 7100, gems: 3, drops: [40016, 40324, 750004], enemies: [40015, 40016, 40017] },
+    { id: 'ggc-atro',    region: 'GGC',       name: 'GGC: Six Heroes — Atro',       bg: 'dungeon_battle_40700.jpg', waves: 3, enemyLv: 89,  zel: 118000, karma: 34000, exp: 7200, gems: 3, drops: [50016, 50364, 750004], enemies: [50015, 50016, 50017] },
+    { id: 'ggc-magress', region: 'GGC',       name: 'GGC: Six Heroes — Magress',    bg: 'dungeon_battle_50400.jpg', waves: 3, enemyLv: 90,  zel: 122000, karma: 35000, exp: 7400, gems: 3, drops: [60016, 60334, 750004], enemies: [60015, 60016, 60017] },
+    // M14 Raid Battle (RC1-RC3)
+    { id: 'raid-rc1',    region: 'Raid',      name: 'RC1: Mistzug — Shadow of Ishgria', bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 92,  zel: 135000, karma: 42000, exp: 8200, gems: 4, drops: [60024, 50612, 750003], enemies: [60233, 60425], ailment: 'poison' },
+    { id: 'raid-rc2',    region: 'Raid',      name: 'RC2: Celestial Plate Beiorg',      bg: 'dungeon_battle_40100.jpg', waves: 2, enemyLv: 110, zel: 165000, karma: 52000, exp: 9800, gems: 5, drops: [40907, 50612, 750004], enemies: [10354, 40907], ailment: 'paralysis' },
+    { id: 'raid-rc3',    region: 'Raid',      name: 'RC3: Glorious Shine Mora',         bg: 'dungeon_battle_3000000.jpg',waves: 2, enemyLv: 125, zel: 205000, karma: 68000, exp: 13000,gems: 6, drops: [51167, 50612, 750004], enemies: [40907, 51167], ailment: 'curse' }
   ]);
 
-  // Iconic Brave Frontier Spheres (base + M5 Town Sphere House craftables)
+  // Iconic Brave Frontier Spheres (base + M5 Town Sphere House + M14 Raid craftables)
   const SPHERES = Object.freeze([
     { id: 'dandelga',       name: 'Dandelga',        hp: 0.30, atk: 0.30, def: 0.00, rec: 0.00, bcTurn: 12, spark: 0.00, desc: '+30% HP/ATK, +12 BC/turn' },
     { id: 'lexida',         name: 'Lexida',          hp: 0.30, atk: 0.00, def: 0.00, rec: 0.30, bcTurn: 8,  spark: 0.25, desc: '+30% HP/REC, +25% Spark & HoT' },
@@ -251,7 +287,9 @@
     { id: 'sacred_jewel',   name: 'Sacred Jewel',    hp: 0.15, atk: 0.15, def: 0.15, rec: 0.15, bcTurn: 4,  spark: 0.10, desc: '+15% All Stats (Craftable)', craftable: true },
     { id: 'legwand_gem',    name: 'Legwand Gem',     hp: 0.25, atk: 0.25, def: 0.25, rec: 0.25, bcTurn: 8,  spark: 0.20, desc: '+25% All Stats & +8 BC/turn (Craftable)', craftable: true },
     { id: 'buffer_jewel',   name: 'Buffer Jewel',    hp: 0.35, atk: 0.35, def: 0.35, rec: 0.35, bcTurn: 10, spark: 0.25, desc: '+35% All Stats & +25% Spark (Craftable)', craftable: true },
-    { id: 'occult_treasure',name: 'Occult Treasure', hp: 0.40, atk: 0.40, def: 0.40, rec: 0.40, bcTurn: 14, spark: 0.35, desc: '+40% All Stats & Status Immunity (Craftable)', craftable: true, statusImmune: true }
+    { id: 'occult_treasure',name: 'Occult Treasure', hp: 0.40, atk: 0.40, def: 0.40, rec: 0.40, bcTurn: 14, spark: 0.35, desc: '+40% All Stats & Status Immunity (Craftable)', craftable: true, statusImmune: true },
+    { id: 'beiorgs_armor',  name: "Beiorg's Armor",  hp: 0.45, atk: 0.45, def: 0.45, rec: 0.45, bcTurn: 16, spark: 0.40, desc: '+45% All Stats & +16 BC/turn (Raid Craftable)', craftable: true },
+    { id: 'sky_orb',        name: 'Sky Orb',         hp: 0.60, atk: 0.60, def: 0.60, rec: 0.60, bcTurn: 25, spark: 1.00, desc: '+60% All Stats, +100% Spark & Status Immunity (Raid Craftable)', craftable: true, statusImmune: true }
   ]);
   const SPHERE_MAP = new Map(SPHERES.map(s => [s.id, s]));
 
@@ -277,7 +315,9 @@
     { sphereId: 'sacred_jewel',    zel: 12000, karma: 5000,  mats: { herb: 3, ore: 3 } },
     { sphereId: 'legwand_gem',     zel: 28000, karma: 12000, mats: { ore: 5, crystal: 4 } },
     { sphereId: 'buffer_jewel',    zel: 48000, karma: 22000, mats: { ore: 6, crystal: 6, feather: 4 } },
-    { sphereId: 'occult_treasure', zel: 80000, karma: 35000, mats: { herb: 6, ore: 8, crystal: 8, feather: 6 } }
+    { sphereId: 'occult_treasure', zel: 80000,  karma: 35000, mats: { herb: 6, ore: 8, crystal: 8, feather: 6 } },
+    { sphereId: 'beiorgs_armor',   zel: 140000, karma: 60000, mats: { herb: 8, ore: 10, crystal: 10, feather: 8 } },
+    { sphereId: 'sky_orb',         zel: 250000, karma: 100000,mats: { herb: 12, ore: 14, crystal: 14, feather: 12 } }
   ]);
 
   // Authentic offline Brave Frontier BGM tracks (M5 base + M11 expanded tracks)
@@ -541,6 +581,22 @@
     'trial-004': {
       turn4: { name: 'Deadly End',   mult: 2.2, aoe: false, desc: 'Cardes strikes with Deadly End!' },
       hp50:  { name: 'Endless',      mult: 2.5, aoe: true,  desc: 'CARDES UNLEASHES ENDLESS!' }
+    },
+    'trial-005': {
+      turn4: { name: 'Glorious',     mult: 2.6, aoe: true,  desc: 'Zevalhua unleashes Glorious! (Mitigate!)' },
+      hp50:  { name: 'Endless',      mult: 2.7, aoe: true,  desc: 'ZEVALHUA UNLEASHES ENDLESS!' }
+    },
+    'trial-006': {
+      turn5: { name: 'Void Casualty',mult: 2.8, aoe: false, desc: 'Afla Dilith strikes with Void Casualty!' },
+      hp50:  { name: 'Endless',      mult: 2.8, aoe: true,  desc: 'AFLA DILITH UNLEASHES ENDLESS!' }
+    },
+    'trial-007': {
+      turn4: { name: 'Radiant Blink',mult: 2.5, aoe: true,  desc: 'Oracle Knight Ark unleashes Radiant Blink!' },
+      hp50:  { name: 'Brave Theory', mult: 2.9, aoe: true,  desc: 'ARK UNLEASHES BRAVE THEORY!' }
+    },
+    'trial-008': {
+      turn4: { name: 'Lost Soul',    mult: 2.7, aoe: false, desc: 'Sacred God Lucius casts Lost Soul!' },
+      hp50:  { name: 'Galaxy',       mult: 3.1, aoe: true,  desc: 'LUCIUS UNLEASHES GALAXY!' }
     }
   });
 
