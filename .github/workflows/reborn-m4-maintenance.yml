@@ -1,7 +1,7 @@
 name: Reborn M4 source regression
 on:
   push:
-    branches: [bf-reborn-m4, bf-reborn-m5, bf-reborn-m6, bf-unbound-m7, bf-unbound-m8, bf-unbound-m9, bf-unbound-m10, bf-unbound-m11, bf-unbound-m12, bf-unbound-m13, bf-unbound-m14, bf-unbound-m15]
+    branches: [bf-reborn-m4, bf-reborn-m5, bf-reborn-m6, bf-unbound-m7, bf-unbound-m8, bf-unbound-m9, bf-unbound-m10, bf-unbound-m11, bf-unbound-m12, bf-unbound-m13, bf-unbound-m14, bf-unbound-m15, bf-unbound-m16]
     paths: ['bf_reborn/**', '.github/workflows/reborn-m4-maintenance.yml']
 permissions:
   contents: read
@@ -204,7 +204,7 @@ jobs:
           PY
           # 3. Exactly the release path: repack signed base -> align -> Python v2+v3 sign
           python "$A/apk_repack.py" "$W/base_signed.apk" "$W/m7_unsigned.apk" --web-dir bf_reborn/web \
-            --extra-art-dir "$W/art" --old-version-name 1.14.0-m15 --version-code 20 --version-name 1.14.0-m15
+            --extra-art-dir "$W/art" --old-version-name 1.15.0-m16 --version-code 21 --version-name 1.15.0-m16
           "$BT/zipalign" -c -p 4 "$W/m7_unsigned.apk"
           CI_P12_PASS=citest python "$A/apk_sign.py" sign "$W/m7_unsigned.apk" "$W/m7_signed.apk" --p12 "$W/ci-test.p12" --pass-env CI_P12_PASS --min-sdk 26
           # 4. Official verification
@@ -215,7 +215,7 @@ jobs:
           [[ "$(grep -F 'Signer #1 certificate SHA-256' "$W/verify.txt" | awk '{print $NF}')" == "$(keytool -list -v -keystore "$W/ci-test.p12" -storepass citest | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')" ]]
           BADGING="$("$BT/aapt2" dump badging "$W/m7_signed.apk")"
           echo "$BADGING" | head -3
-          echo "$BADGING" | grep -F "package: name='org.bravefrontier.reborn' versionCode='20' versionName='1.14.0-m15'"
+          echo "$BADGING" | grep -F "package: name='org.bravefrontier.reborn' versionCode='21' versionName='1.15.0-m16'"
           if echo "$BADGING" | grep -q "uses-permission"; then echo 'Unexpected permission'; exit 1; fi
           python - "$W/m7_signed.apk" <<'PY'
           import sys, zipfile
