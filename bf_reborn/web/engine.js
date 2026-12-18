@@ -688,6 +688,57 @@
     return validateStored(next);
   }
 
+  // M21: Multi-Squads (3 saved squads), Unit Guide discovery, Portable Save Backup
+  function getSquads(s) {
+    const idx = (s.activeSquadIdx === 1 || s.activeSquadIdx === 2) ? s.activeSquadIdx : 0;
+    const base = Array.isArray(s.squads) && s.squads.length === 3
+      ? s.squads.map(sq => Array.isArray(sq) ? sq.filter(Boolean).slice(0, 6) : [])
+      : [s.squad.filter(Boolean).slice(0, 6), [], []];
+    base[idx] = s.squad.filter(Boolean).slice(0, 6);
+    return { activeIdx: idx, squads: base };
+  }
+
+  function selectSquad(s, targetIdx) {
+    const idx = Number(targetIdx);
+    fail(idx === 0 || idx === 1 || idx === 2, 'Squad index must be 0, 1, or 2');
+    const next = clone(s);
+    const info = getSquads(next);
+    info.squads[info.activeIdx] = next.squad.filter(Boolean).slice(0, 6);
+    const ownedSet = new Set(next.units.map(u => u.id));
+    const chosen = [...new Set(info.squads[idx].filter(id => id && ownedSet.has(id)))].slice(0, 6);
+    if (!chosen.length && next.squad[0]) chosen.push(next.squad[0]);
+    next.squads = info.squads;
+    next.activeSquadIdx = idx;
+    next.squad = chosen;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
+  function getDiscoveredUnitIds(s) {
+    const set = new Set();
+    if (Array.isArray(s.discoveredUnits)) {
+      for (const uid of s.discoveredUnits) set.add(Number(uid));
+    }
+    if (Array.isArray(s.units)) {
+      for (const u of s.units) set.add(Number(u.unitId));
+    }
+    return set;
+  }
+
+  function exportSaveJson(s) {
+    const clean = validateStored(clone(s));
+    return JSON.stringify({ format: 'bf-unbound-save-v1', exportedAt: new Date().toISOString(), state: clean }, null, 2);
+  }
+
+  function importSaveJson(rawText) {
+    let parsed;
+    try { parsed = JSON.parse(String(rawText || '')); }
+    catch (_) { throw new Error('Invalid JSON save file'); }
+    const candidate = (parsed && parsed.state && typeof parsed.state === 'object') ? parsed.state : parsed;
+    fail(candidate && typeof candidate === 'object' && Array.isArray(candidate.units), 'Save file missing valid units data');
+    return validateStored(clone(candidate));
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1110,6 +1161,11 @@
     buyMeritItem,
     getAchievementStatus,
     claimAchievement,
+    getSquads,
+    selectSquad,
+    getDiscoveredUnitIds,
+    exportSaveJson,
+    importSaveJson,
     previewEvolution,
     applyEvolution,
     setSummonerName,

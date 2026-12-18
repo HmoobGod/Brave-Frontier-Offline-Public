@@ -102,7 +102,7 @@ eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
 // Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 42, '42 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
+ok(C.QUESTS.length === 45, '45 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
 for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
@@ -298,5 +298,16 @@ dsState = E.claimAchievement(dsState, 'ach_merit_1k');
 eq(dsState.merit, 2200);
 eq(dsState.gems, gemsBeforeAch + 2);
 ok(E.getAchievementStatus(dsState).find(a => a.id === 'ach_merit_1k').claimed, 'M20 achievement marked claimed');
+
+// M21: Multi-Squads, Unit Guide Discovery, Portable Save Backup
+dsState = E.selectSquad(dsState, 1);
+eq(dsState.activeSquadIdx, 1);
+dsState = E.selectSquad(dsState, 0);
+eq(dsState.activeSquadIdx, 0);
+ok(E.getDiscoveredUnitIds(dsState).size >= 1, 'M21 Unit Guide tracks discovered units');
+const exportedM21 = E.exportSaveJson(dsState);
+const reimported = E.importSaveJson(exportedM21);
+eq(reimported.units.length, dsState.units.length);
+assert.throws(() => E.importSaveJson('{bad json'), 'M21 Save import rejects malformed JSON');
 
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

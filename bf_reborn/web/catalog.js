@@ -284,7 +284,11 @@
     // M18 Frontier Rift & Guild Raid Guardians
     { id: 'rift-enigmatic', region: 'Endgame', name: 'Frontier Rift: The Enigmatic',    bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 145, zel: 295000, karma: 98000,  exp: 21000, gems: 12, drops: [850328, 50612, 750004], enemies: [860167, 850167, 850328], ailment: 'curse' },
     { id: 'rift-void',      region: 'Endgame', name: 'Frontier Rift: Void Mirage',      bg: 'dungeon_battle_50400.jpg', waves: 4, enemyLv: 148, zel: 310000, karma: 105000, exp: 22500, gems: 12, drops: [860167, 50612, 750004], enemies: [850347, 810898, 860167], ailment: 'paralysis' },
-    { id: 'guild-raid-1',   region: 'Endgame', name: 'Guild Raid: Rift Guardian Boss',  bg: 'dungeon_battle_3000000.jpg',waves: 3, enemyLv: 150, zel: 350000, karma: 120000, exp: 25000, gems: 15, drops: [51317, 50612, 750004],  enemies: [40907, 51167, 51317], ailment: 'curse' }
+    { id: 'guild-raid-1',   region: 'Endgame', name: 'Guild Raid: Rift Guardian Boss',  bg: 'dungeon_battle_3000000.jpg',waves: 3, enemyLv: 150, zel: 350000, karma: 120000, exp: 25000, gems: 15, drops: [51317, 50612, 750004],  enemies: [40907, 51167, 51317], ailment: 'curse' },
+    // M21 Grand Quests (Multi-Squad Relay Expeditions)
+    { id: 'gq-karl',        region: 'Endgame', name: 'Grand Quest: Courage Anew (Karl)', bg: 'dungeon_battle_10400.jpg',  waves: 3, enemyLv: 115, zel: 185000, karma: 60000,  exp: 12500, gems: 6,  drops: [20236, 50612, 750004],  enemies: [20236, 50286, 40907], ailment: 'paralysis' },
+    { id: 'gq-grah',        region: 'Endgame', name: 'Grand Quest: Old Dawn General',    bg: 'dungeon_battle_50400.jpg',  waves: 3, enemyLv: 130, zel: 230000, karma: 75000,  exp: 16500, gems: 8,  drops: [60326, 50612, 750004],  enemies: [60326, 50525, 51167], ailment: 'curse' },
+    { id: 'gq-paris',       region: 'Endgame', name: 'Grand Quest: Imperial Ambition',   bg: 'dungeon_battle_40700.jpg',  waves: 3, enemyLv: 142, zel: 275000, karma: 92000,  exp: 19800, gems: 10, drops: [40236, 50612, 750004],  enemies: [40236, 30236, 51317], ailment: 'poison' }
   ]);
 
   // M18 Summoner's Arc (3rd Arc) Weapons — grant global party combat bonuses

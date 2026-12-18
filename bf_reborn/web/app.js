@@ -796,7 +796,20 @@
     if (lsBanner) {
       const ldr = state.squad[0] ? state.units.find(x => x.id === state.squad[0]) : null;
       const lDef = ldr ? C.getUnit(ldr.unitId) : null;
-      lsBanner.textContent = lDef ? ('★ Leader Skill (' + lDef.name + '): ' + lDef.ls) : '★ Leader Skill: Assign a Leader to Slot 1';
+      const sqInfo = E.getSquads ? E.getSquads(state) : { activeIdx: 0 };
+      lsBanner.replaceChildren();
+      const sqRow = el('div');
+      sqRow.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
+      for (let idx = 0; idx < 3; idx++) {
+        const sb = el('button', 'bf-btn sm ' + (sqInfo.activeIdx === idx ? 'gold' : ''), 'Squad ' + (idx + 1));
+        sb.type = 'button';
+        sb.onclick = async () => {
+          try { await persist(E.selectSquad(state, idx), 'Switched to Squad ' + (idx + 1)); }
+          catch (err) { toast(err.message); }
+        };
+        sqRow.append(sb);
+      }
+      lsBanner.append(sqRow, el('div', '', lDef ? ('★ Leader Skill (' + lDef.name + '): ' + lDef.ls) : '★ Leader Skill: Assign a Leader to Slot 1'));
     }
     const slots = $('squad-slots');
     slots.replaceChildren();
@@ -1000,6 +1013,94 @@
         card.append(info, btns);
         box.append(card);
       }
+    } else if (townTab === 'guide') {
+      const discovered = E.getDiscoveredUnitIds ? E.getDiscoveredUnitIds(state) : new Set();
+      const total = C.UNITS.length;
+      const pct = total ? Math.round((discovered.size / total) * 100) : 0;
+      const hdr = el('div', 'town-card');
+      const hInfo = el('div', 'town-card-info');
+      hInfo.append(
+        el('strong', '', '📖 Unit Guide — ' + discovered.size + ' / ' + total + ' Discovered (' + pct + '%)'),
+        el('small', '', 'Summon, evolve, or capture heroes across Grand Gaia & Ishgria to complete your encyclopedia.')
+      );
+      hdr.append(hInfo);
+      box.append(hdr);
+
+      const grid = el('div');
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:6px;';
+      for (const def of C.UNITS) {
+        const seen = discovered.has(Number(def.id));
+        const cell = el('div');
+        cell.style.cssText = 'background:#101a2e;border:1px solid ' + (seen ? '#c9a653' : '#2a3550') + ';border-radius:8px;padding:4px;text-align:center;font-size:10px;';
+        const port = makePortrait(def.id, def.element);
+        port.style.width = '48px'; port.style.height = '48px'; port.style.margin = '0 auto';
+        if (!seen) port.style.filter = 'brightness(0.15) grayscale(1)';
+        cell.append(port, el('div', 'muted', seen ? (def.name.slice(0, 10)) : '???'));
+        grid.append(cell);
+      }
+      box.append(grid);
+    } else if (townTab === 'settings') {
+      const audCard = el('div', 'town-card');
+      const audInfo = el('div', 'town-card-info');
+      audInfo.append(
+        el('strong', '', '🔊 Audio Controls'),
+        el('small', '', 'Toggle background music & battle sound effects (Battle Speed is controlled in Battle).')
+      );
+      const audBtns = el('div', 'town-card-btns');
+      const muteBtn = el('button', 'bf-btn sm gold', audioMuted ? 'Unmute Audio' : 'Mute Audio');
+      muteBtn.type = 'button';
+      muteBtn.onclick = () => {
+        audioMuted = !audioMuted;
+        if (audioMuted) stopBgm(); else playBgm(activeScreen);
+        renderTown();
+      };
+      audBtns.append(muteBtn);
+      audCard.append(audInfo, audBtns);
+      box.append(audCard);
+
+      const expCard = el('div', 'town-card');
+      const expInfo = el('div', 'town-card-info');
+      expInfo.append(
+        el('strong', '', '💾 Portable Save Backup (JSON)'),
+        el('small', '', 'Export your full Brave Frontier Unbound save or restore from a previous JSON backup.')
+      );
+      const expBtns = el('div', 'town-card-btns');
+      const expBtn = el('button', 'bf-btn sm gold', 'Export JSON');
+      expBtn.type = 'button';
+      expBtn.onclick = () => {
+        try {
+          const json = E.exportSaveJson(state);
+          const blob = new Blob([json], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'bf_unbound_save.json';
+          a.click();
+          toast('Exported bf_unbound_save.json!');
+        } catch (err) { toast(err.message); }
+      };
+      expBtns.append(expBtn);
+      expCard.append(expInfo, expBtns);
+      box.append(expCard);
+
+      const impCard = el('div', 'town-card');
+      impCard.style.flexDirection = 'column';
+      impCard.style.alignItems = 'stretch';
+      const ta = document.createElement('textarea');
+      ta.placeholder = 'Paste exported bf_unbound_save.json here to restore...';
+      ta.rows = 3;
+      ta.style.cssText = 'width:100%;background:#0a1120;color:#e6eefc;border:1px solid #35476e;border-radius:6px;padding:6px;font-size:11px;';
+      const impBtn = el('button', 'bf-btn sm', 'Restore Save Backup');
+      impBtn.type = 'button';
+      impBtn.style.marginTop = '6px';
+      impBtn.onclick = async () => {
+        try {
+          const restored = E.importSaveJson(ta.value);
+          await persist(restored, 'Save restored successfully!');
+          ta.value = '';
+        } catch (err) { toast('Restore failed: ' + err.message); }
+      };
+      impCard.append(ta, impBtn);
+      box.append(impCard);
     }
   }
 
@@ -1727,6 +1828,14 @@
     if (isSpark) {
       battle.sparkCount = (battle.sparkCount || 0) + 1;
       battle.sparkLife = 1.4;
+    }
+    battle.odGauge = Math.min(100, (battle.odGauge || 0) + (useBb ? 18 : 10) + (isSpark ? 6 : 0));
+    const odBtn = $('btn-battle-od');
+    if (odBtn) {
+      const ready = battle.odGauge >= 100 && battle.party.some(u => u.hp > 0 && u.ubbUnlocked);
+      odBtn.disabled = !ready;
+      odBtn.textContent = ready ? '⚡ OD READY!' : ('⚡ OD ' + battle.odGauge + '%');
+      odBtn.classList.toggle('gold', ready);
     }
     const focused = battle.targetSlot !== null ? living.find(e => e.slot === battle.targetSlot) : null;
     const targets = useBb ? living : [focused || living[0]];
@@ -2466,6 +2575,26 @@
     battle.speed = battle.speed === 1 ? 2 : battle.speed === 2 ? 3 : 1;
     $('btn-battle-speed').textContent = battle.speed + '×';
   };
+  if ($('btn-battle-od')) {
+    $('btn-battle-od').onclick = () => {
+      if (!battle || battle.over || (battle.odGauge || 0) < 100) return;
+      const target = battle.party.find(u => u.hp > 0 && u.ubbUnlocked);
+      if (!target) { toast('Need a 7★/Omni unit with SBB unlocked for Overdrive'); return; }
+      battle.odGauge = 0;
+      target.overdriveTurns = 3;
+      target.bb = C.UBB_GAUGE;
+      battle.screenFlash = { color: '#ffd54f', life: 0.75 };
+      const pos = partyPos(target);
+      battle.popups.push({ x: pos.x - 32, y: pos.y - 36, text: '⚡ OVERDRIVE!', color: '#ffe878', life: 1.3 });
+      playSfx('bb');
+      const odBtn = $('btn-battle-od');
+      odBtn.disabled = true;
+      odBtn.textContent = '⚡ OD 0%';
+      odBtn.classList.remove('gold');
+      renderBattleControls();
+      toast(target.name + ' entered OVERDRIVE! UBB ready!');
+    };
+  }
   if ($('quest-repeat-bar')) $('quest-repeat-bar').addEventListener('click', ev => {
     const chip = ev.target.closest('[data-rep]');
     if (!chip) return;
