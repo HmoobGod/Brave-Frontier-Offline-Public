@@ -276,4 +276,15 @@ ok(Array.isArray(C.SUMMONER_WEAPONS) && C.SUMMONER_WEAPONS.length >= 5, 'M18 Sum
 dsState = E.equipSummonerWeapon(dsState, 'robe');
 eq(dsState.summonerWeapon, 'robe');
 
+// M19: Randall Merit Exchange & Unit Lore
+ok(Array.isArray(C.MERIT_SHOP) && C.MERIT_SHOP.length >= 5 && C.getUnitLore(C.getUnit(51317)).length > 10, 'M19 Merit Store & Unit Lore registered');
+dsState.zel = 300000;
+dsState = E.exchangeForMerit(dsState, 'zel');
+dsState = E.exchangeForMerit(dsState, 'zel');
+eq(dsState.merit, 2000);
+const beforeMeritUnits = dsState.units.length;
+dsState = E.buyMeritItem(dsState, 'merit_imp');
+eq(dsState.merit, 500);
+eq(dsState.units.length, beforeMeritUnits + 2);
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

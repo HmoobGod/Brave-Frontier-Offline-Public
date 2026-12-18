@@ -1992,6 +1992,19 @@
       }
       ctx.drawImage(fullIm, -fsz / 2, -fsz * 0.66, fsz, fsz);
       ctx.restore();
+      // M19: Live Buff/Debuff status icon badges
+      const badges = [];
+      if (!flip && (battle.mitigateTurns > 0 || battle.ubbTurns > 0)) badges.push('🛡️');
+      if (!flip && battle.ubbTurns > 0) badges.push('⚡');
+      if (ent.angelIdol) badges.push('👼');
+      if (ent.ailment) badges.push(AILMENT_ICON[ent.ailment] || '☠️');
+      if (badges.length) {
+        ctx.save();
+        ctx.font = '700 12px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(badges.join(' '), cx, cy - fsz * 0.62);
+        ctx.restore();
+      }
       return;
     }
 

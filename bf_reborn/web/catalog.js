@@ -298,6 +298,26 @@
   const WEAPON_MAP = new Map(SUMMONER_WEAPONS.map(w => [w.id, w]));
   function getSummonerWeapon(id) { return WEAPON_MAP.get(String(id || '')) || SUMMONER_WEAPONS[0]; }
 
+  // M19 Randall Capital — Achievement Store & Merit Exchange
+  const MERIT_SHOP = Object.freeze([
+    { id: 'merit_imp',   name: 'Almighty Imp Arton ×2', merit: 1500, units: [50612, 50612], desc: 'Stat-cap Imps (+150 HP / +60 All each)' },
+    { id: 'merit_frog',  name: 'Burst Queen ×1',        merit: 2000, units: [750004],       desc: 'BB Level +5 enhancement frog' },
+    { id: 'merit_omni',  name: 'Omni Frog ×2',          merit: 1800, units: [750003, 750003], desc: 'BB Level +2 enhancement frogs' },
+    { id: 'merit_metal', name: 'Metal God ×3',          merit: 1200, units: [60134, 60134, 60134], desc: 'High-EXP fusion materials' },
+    { id: 'merit_gems',  name: 'Summon Ticket (5 Gems)',merit: 4000, gems: 5,               desc: 'Exchange Merit for 5 Summon Gems' }
+  ]);
+  const MERIT_MAP = new Map(MERIT_SHOP.map(m => [m.id, m]));
+  function getMeritItem(id) { return MERIT_MAP.get(String(id || '')) || null; }
+
+  function getUnitLore(def) {
+    if (!def) return '';
+    const el = (ELEMENTS[def.element] && ELEMENTS[def.element].name) || 'Elemental';
+    if (def.role === 'trial') return '“A legendary Trial entity of Grand Gaia whose power tests the resolve of all Summoners.” (' + el + ' · ★' + def.rarity + ')';
+    if (def.role === 'hero') return '“One of the Six Heroes of Grand Gaia who stood against the gods in the Great War.” (' + el + ' · ★' + def.rarity + ')';
+    if (def.role === 'summon') return '“A famed warrior summoned from the records of Elgaia and Ishgria, wielding ' + def.bbName + '.” (' + el + ' · ★' + def.rarity + ')';
+    return '“A native inhabitant encountered across the realms of Grand Gaia and Ishgria.” (' + el + ' · ★' + def.rarity + ')';
+  }
+
   // M17 Elgifs (Equipable 2nd Passive Extra Skills)
   const ELGIFS = Object.freeze([
     { id: 'brave_contemplation', name: 'Brave Contemplation', hp: 0.20, atk: 0.20, def: 0.20, rec: 0.20, spark: 0.25, crit: 0.10, bcTurn: 6,  desc: '+20% All Stats, +25% Spark, +6 BC/turn' },
@@ -700,6 +720,7 @@
     SPHERES,
     ELGIFS,
     SUMMONER_WEAPONS,
+    MERIT_SHOP,
     BATTLE_ITEMS,
     TOWN_FACILITIES,
     SPHERE_RECIPES,
@@ -728,6 +749,8 @@
     getSphere,
     getElgif,
     getSummonerWeapon,
+    getMeritItem,
+    getUnitLore,
     getItem,
     getSpOption,
     getArenaRank,

@@ -621,6 +621,42 @@
     return validateStored(next);
   }
 
+  function exchangeForMerit(s, kind) {
+    const next = clone(s);
+    if (kind === 'zel') {
+      fail(next.zel >= 100000, 'Need 100,000 Zel for +1,000 Merit');
+      next.zel -= 100000;
+      next.merit = (next.merit || 0) + 1000;
+    } else if (kind === 'karma') {
+      fail(next.karma >= 50000, 'Need 50,000 Karma for +1,000 Merit');
+      next.karma -= 50000;
+      next.merit = (next.merit || 0) + 1000;
+    } else {
+      throw new Error('Unknown merit exchange source: ' + kind);
+    }
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
+  function buyMeritItem(s, itemId) {
+    const next = clone(s);
+    const it = C.getMeritItem ? C.getMeritItem(itemId) : null;
+    fail(!!it, 'Unknown Merit item: ' + itemId);
+    fail((next.merit || 0) >= it.merit, 'Need ' + it.merit + ' Merit Points');
+    next.merit = (next.merit || 0) - it.merit;
+    if (it.gems) next.gems = (next.gems || 0) + it.gems;
+    if (Array.isArray(it.units)) {
+      let seq = BigInt(next.lastOwnedId);
+      for (const uid of it.units) {
+        seq += 1n;
+        next.units.push(makeOwned(String(seq), uid, 'Lord'));
+      }
+      next.lastOwnedId = String(seq);
+    }
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1039,6 +1075,8 @@
     equipSphere2,
     equipElgif,
     equipSummonerWeapon,
+    exchangeForMerit,
+    buyMeritItem,
     previewEvolution,
     applyEvolution,
     setSummonerName,
