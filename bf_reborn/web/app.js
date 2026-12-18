@@ -538,6 +538,52 @@
       ssec.append(srow);
       body.append(ssec);
 
+      // M12: Dual Sphere Slot (Sphere Frog)
+      const dsSec = el('section', 'sec');
+      if (!u.dualSphere) {
+        dsSec.append(el('h4', '', '2ND SPHERE SLOT (SPHERE FROG)'));
+        const unlockBtn = el('button', 'bf-btn sm gold', '🐸 Unlock 2nd Sphere Slot (50,000 Zel)');
+        unlockBtn.type = 'button';
+        unlockBtn.disabled = (state.zel || 0) < 50000;
+        unlockBtn.onclick = async () => {
+          $('dlg-unit-err').textContent = '';
+          try {
+            const next = E.unlockDualSphere(state, u.id);
+            playSfx('bb');
+            await persist(next, 'Unlocked 2nd Sphere slot on ' + def.name);
+            if ($('dlg-unit').open) openUnitDetail(u.id);
+          } catch (err) { $('dlg-unit-err').textContent = err.message; }
+        };
+        dsSec.append(unlockBtn);
+      } else {
+        dsSec.append(el('h4', '', 'SPHERE SLOT 2 (DUAL SPHERE ACTIVE)'));
+        const sel2 = document.createElement('select');
+        sel2.className = 'bf-input';
+        const noneOpt = document.createElement('option');
+        noneOpt.value = ''; noneOpt.textContent = '— None —';
+        sel2.append(noneOpt);
+        const crafted = new Set(state.craftedSpheres || []);
+        for (const sp of C.SPHERES) {
+          if (sp.craftable && !crafted.has(sp.id)) continue;
+          if (sp.id === u.sphereId) continue;
+          const o = document.createElement('option');
+          o.value = sp.id;
+          o.textContent = sp.name + ' (' + sp.desc + ')';
+          if (u.sphereId2 === sp.id) o.selected = true;
+          sel2.append(o);
+        }
+        sel2.onchange = async () => {
+          $('dlg-unit-err').textContent = '';
+          try {
+            const next = E.equipSphere2(state, u.id, sel2.value || null);
+            await persist(next, sel2.value ? 'Equipped 2nd Sphere' : 'Unequipped 2nd Sphere');
+            if ($('dlg-unit').open) openUnitDetail(u.id);
+          } catch (err) { $('dlg-unit-err').textContent = err.message; }
+        };
+        dsSec.append(sel2);
+      }
+      body.append(dsSec);
+
       // M6: Omni SP Enhancements (★8 units)
       if (def.rarity >= 8) {
         const spSec = el('section', 'sec');
@@ -1821,17 +1867,24 @@
       return;
     }
 
-    // M9: Full-body unit_ills_full art (when bundled) or crisp own portrait with breathing bob
-    const bob = Math.sin((battle.frameTick + ent.slot * 12) * 0.1) * 2.5;
+    // M12: Dynamic full-body unit animation (attack lunge, slash tilt, breathing scale, BB/UBB aura)
+    const phase = (battle.frameTick + ent.slot * 12) * 0.1;
+    const bob = Math.sin(phase) * 2.8;
+    const breath = 1 + Math.sin(phase) * 0.028;
+    const isAtk = ent.animMode === 'attack';
+    const lungeDir = flip ? 1 : -1;
+    const lungeX = isAtk ? lungeDir * (22 + Math.sin(battle.frameTick * 0.6) * 14) : 0;
+    const tilt = isAtk ? lungeDir * 0.14 : Math.sin(phase * 0.5) * 0.025;
     const fullIm = C.fullArtPath ? cachedImg(C.fullArtPath(ent.unitId)) : null;
     if (fullIm && fullIm.complete && fullIm.naturalWidth > 0) {
-      const fsz = Math.round((ent.isBoss ? 128 : 96) * scale);
+      const fsz = Math.round((ent.isBoss ? 128 : 96) * scale * (isAtk ? 1.09 : 1));
       ctx.save();
-      ctx.translate(cx, cy + bob);
-      if (flip) ctx.scale(-1, 1);
-      if (ent.bb >= 100) {
-        ctx.shadowColor = ent.bb >= 300 ? '#ff6b6b' : '#ffe066';
-        ctx.shadowBlur = 12;
+      ctx.translate(cx + lungeX, cy + bob);
+      ctx.rotate(tilt);
+      ctx.scale((flip ? -1 : 1) * breath, breath);
+      if (isAtk || ent.bb >= 100) {
+        ctx.shadowColor = isAtk ? '#ffffff' : (ent.bb >= 300 ? '#ff6bf2' : '#ffe066');
+        ctx.shadowBlur = isAtk ? 18 : 12;
       }
       ctx.drawImage(fullIm, -fsz / 2, -fsz * 0.66, fsz, fsz);
       ctx.restore();
@@ -1956,8 +2009,9 @@
       ctx.strokeStyle = ci.isUbb ? '#ff6bf2' : ci.isSbb ? '#ffae42' : '#ffe878';
       ctx.lineWidth = 2;
       ctx.strokeRect(0, 16, cv.width, 46);
-      const ciImg = cachedImg(C.portraitPath(ci.unitId));
-      if (ciImg.complete && ciImg.naturalWidth > 0) ctx.drawImage(ciImg, 14, 18, 42, 42);
+      const ciFull = C.fullArtPath ? cachedImg(C.fullArtPath(ci.unitId)) : null;
+      const ciImg = (ciFull && ciFull.complete && ciFull.naturalWidth > 0) ? ciFull : cachedImg(C.portraitPath(ci.unitId));
+      if (ciImg.complete && ciImg.naturalWidth > 0) ctx.drawImage(ciImg, 8, 6, 56, 56);
       ctx.fillStyle = '#fff9d6';
       ctx.font = '900 15px Georgia,serif';
       ctx.fillText(ci.skill, 68, 40);

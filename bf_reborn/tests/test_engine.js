@@ -250,4 +250,18 @@ eq(C.fullArtPath(60435), 'content/unit_full/unit_ills_full_60525.png');
 ok(C.BGM_TRACKS.town && C.BGM_TRACKS.summon && C.BGM_TRACKS.arena && C.BGM_TRACKS.trial, 'M11 expanded BGM tracks registered');
 eq(C.SUMMON_GATE_BG, 'content/gacha/summon_gate_bg.png');
 
+// M12: Dual Spheres (Sphere Frog) & Friend Helper 6th Squad Slot
+ok(Array.isArray(C.FRIEND_HELPERS) && C.FRIEND_HELPERS.length >= 6 && C.FRIEND_HELPERS.every(h => !!C.getUnit(h.unitId)), 'M12 Friend Helpers pool valid');
+let dsState = E.seed();
+dsState.zel = 100000;
+const targetU = dsState.units[0];
+const baseHp1 = E.statsOf(targetU).hp;
+dsState = E.unlockDualSphere(dsState, targetU.id);
+eq(dsState.zel, 50000);
+dsState = E.equipSphere(dsState, targetU.id, 'dandelga');
+dsState = E.equipSphere2(dsState, targetU.id, 'malice_jewel');
+const dsU = dsState.units.find(x => x.id === targetU.id);
+ok(dsU.dualSphere && dsU.sphereId === 'dandelga' && dsU.sphereId2 === 'malice_jewel', 'Dual Sphere equips two distinct spheres');
+ok(E.statsOf(dsU).hp > baseHp1, 'Dual Sphere stacks HP bonuses from both spheres');
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

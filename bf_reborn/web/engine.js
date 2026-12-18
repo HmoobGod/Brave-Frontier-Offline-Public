@@ -58,15 +58,16 @@
       Oracle:   [0.95, 1.00, 0.95, 1.18]
     }[u.typing] || [1, 1, 1, 1];
     const sp = C.getSphere(u.sphereId);
+    const sp2 = u.dualSphere ? C.getSphere(u.sphereId2) : null;
     const spPicks = Array.isArray(u.sp) ? u.sp.map(id => C.getSpOption(id)).filter(Boolean) : [];
     const spHp  = spPicks.reduce((a, o) => a + (o.hp  || 0), 0);
     const spAtk = spPicks.reduce((a, o) => a + (o.atk || 0), 0);
     const spDef = spPicks.reduce((a, o) => a + (o.def || 0), 0);
     const spRec = spPicks.reduce((a, o) => a + (o.rec || 0), 0);
-    const spSpark = spPicks.reduce((a, o) => a + (o.spark || 0), 0);
+    const spSpark = spPicks.reduce((a, o) => a + (o.spark || 0), 0) + (sp2 ? (sp2.spark || 0) : 0);
     const spCrit  = spPicks.reduce((a, o) => a + (o.crit  || 0), 0);
-    const spBcTurn = spPicks.reduce((a, o) => a + (o.bcTurn || 0), 0);
-    const spStatusImmune = spPicks.some(o => !!o.statusImmune);
+    const spBcTurn = spPicks.reduce((a, o) => a + (o.bcTurn || 0), 0) + (sp2 ? (sp2.bcTurn || 0) : 0);
+    const spStatusImmune = spPicks.some(o => !!o.statusImmune) || !!(sp2 && sp2.statusImmune);
     const spSpent = spPicks.reduce((a, o) => a + (o.cost || 0), 0);
     const baseHp  = Math.round(def.hp  * ratio * tMod[0]) + (u.impHp  || 0);
     const baseAtk = Math.round(def.atk * ratio * tMod[1]) + (u.impAtk || 0);
@@ -75,14 +76,17 @@
     return {
       level: lv,
       maxLv: def.maxLv,
-      hp:  Math.round(baseHp  * (1 + (sp ? sp.hp  : 0) + spHp)),
-      atk: Math.round(baseAtk * (1 + (sp ? sp.atk : 0) + spAtk)),
-      def: Math.round(baseDef * (1 + (sp ? sp.def : 0) + spDef)),
-      rec: Math.round(baseRec * (1 + (sp ? sp.rec : 0) + spRec)),
+      hp:  Math.round(baseHp  * (1 + (sp ? sp.hp  : 0) + (sp2 ? sp2.hp  : 0) + spHp)),
+      atk: Math.round(baseAtk * (1 + (sp ? sp.atk : 0) + (sp2 ? sp2.atk : 0) + spAtk)),
+      def: Math.round(baseDef * (1 + (sp ? sp.def : 0) + (sp2 ? sp2.def : 0) + spDef)),
+      rec: Math.round(baseRec * (1 + (sp ? sp.rec : 0) + (sp2 ? sp2.rec : 0) + spRec)),
       bb:  u.bb || 1,
       sbbUnlocked: (u.bb || 1) >= MAX_BB && def.rarity >= 6,
       sphereId: sp ? sp.id : null,
       sphere: sp,
+      dualSphere: !!u.dualSphere,
+      sphereId2: sp2 ? sp2.id : null,
+      sphere2: sp2,
       spPicks: spPicks.map(o => o.id),
       spSpent,
       spSpark,
@@ -558,6 +562,41 @@
     return validate(next);
   }
 
+  function unlockDualSphere(s, ownedId) {
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(ownedId));
+    fail(!!u, 'Unit not found');
+    fail(!u.dualSphere, '2nd Sphere slot already unlocked');
+    const cost = 50000;
+    fail(next.zel >= cost, 'Need 50,000 Zel for Sphere Frog unlock');
+    next.zel -= cost;
+    u.dualSphere = true;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
+  function equipSphere2(s, ownedId, sphereId) {
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(ownedId));
+    fail(!!u, 'Unit not found');
+    fail(!!u.dualSphere, 'Unlock 2nd Sphere slot (Sphere Frog) first');
+    if (sphereId) {
+      fail(!!C.getSphere(sphereId), 'Unknown sphere: ' + sphereId);
+      fail(u.sphereId !== sphereId, 'Sphere already equipped in Slot 1');
+      for (const other of next.units) {
+        if (other.id !== u.id) {
+          if (other.sphereId === sphereId) other.sphereId = null;
+          if (other.sphereId2 === sphereId) other.sphereId2 = null;
+        }
+      }
+      u.sphereId2 = String(sphereId);
+    } else {
+      u.sphereId2 = null;
+    }
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -972,6 +1011,8 @@
     summon,
     applyQuestVictory,
     equipSphere,
+    unlockDualSphere,
+    equipSphere2,
     previewEvolution,
     applyEvolution,
     setSummonerName,

@@ -293,6 +293,16 @@
 
   const SUMMON_GATE_BG = 'content/gacha/summon_gate_bg.png';
 
+  // M12: Friend / Helper 6th Squad Slot Leaders (Dual Leader Skill)
+  const FRIEND_HELPERS = Object.freeze([
+    { id: 'helper-avant',   friendName: 'LeonZai',   unitId: 10757, typing: 'Breaker',  sphereId: 'dandelga' },
+    { id: 'helper-krantz',  friendName: 'Ushi',      unitId: 50757, typing: 'Anima',    sphereId: 'malice_jewel' },
+    { id: 'helper-zelnite', friendName: 'Xerte',     unitId: 30447, typing: 'Anima',    sphereId: 'heavens_edge' },
+    { id: 'helper-maxwell', friendName: 'Linathan',  unitId: 51147, typing: 'Lord',     sphereId: 'heavens_edge' },
+    { id: 'helper-selena',  friendName: 'CakesXD',   unitId: 20017, typing: 'Anima',    sphereId: 'lexida' },
+    { id: 'helper-vargas',  friendName: 'Milko',     unitId: 10017, typing: 'Breaker',  sphereId: 'dandelga' }
+  ]);
+
   // Evolution paths (Six Heroes 2★/6★ -> 7★, plus Trial Bosses -> 8★ Omni)
   const EVOLUTIONS = Object.freeze({
     10011: { to: 10016, minLv: 10, zel: 10000 },
@@ -597,6 +607,7 @@
     SPHERE_RECIPES,
     BGM_TRACKS,
     SUMMON_GATE_BG,
+    FRIEND_HELPERS,
     ARENA_RANKS,
     ARENA_OPPONENTS,
     FH_STAGES,

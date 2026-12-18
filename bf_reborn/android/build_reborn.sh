@@ -10,7 +10,7 @@ WEB_DIR="$ROOT_DIR/web"
 
 PRIVATE_ART_APK=""
 OUT_DIR="${BF_REBORN_OUT:-/tmp/bf-reborn-build}"
-APK_NAME="BF_Unbound_M11_signed.apk"
+APK_NAME="BF_Unbound_M12_signed.apk"
 EXTRA_ART_DIR=""
 
 while [[ $# -gt 0 ]]; do
@@ -175,7 +175,7 @@ if echo "$BADGING" | grep -q "uses-permission"; then
   exit 1
 fi
 echo "Permissions: 0 (100% offline, no INTERNET)"
-echo "$BADGING" | grep -F "versionCode='16'"
+echo "$BADGING" | grep -F "versionCode='17'"
 ln "$CANDIDATE" "$APK_OUT"
 sha256sum "$APK_OUT"
 ls -lh "$APK_OUT"
