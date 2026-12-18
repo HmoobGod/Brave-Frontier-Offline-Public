@@ -489,6 +489,12 @@
     header.append(port, info);
     body.append(header);
 
+    if (C.getUnitLore) {
+      const lore = el('div', 'muted', C.getUnitLore(def));
+      lore.style.cssText = 'font-style:italic;font-size:11px;margin:6px 0 8px;padding:6px 8px;background:rgba(255,215,100,0.06);border-left:2px solid #d4af37;border-radius:4px;';
+      body.append(lore);
+    }
+
     const sg = el('div', 'stat-grid');
     sg.append(
       statBox('LEVEL', st.level + '/' + st.maxLv),
@@ -894,7 +900,7 @@
         card.append(info, btns);
         box.append(card);
       }
-    } else {
+    } else if (townTab === 'spheres') {
       for (const rec of C.SPHERE_RECIPES) {
         const sp = C.getSphere(rec.sphereId);
         const isCrafted = crafted.has(sp.id);
@@ -919,6 +925,78 @@
           } catch (err) { toast(err.message); }
         };
         btns.append(sBtn);
+        card.append(info, btns);
+        box.append(card);
+      }
+    } else if (townTab === 'merit') {
+      const balCard = el('div', 'town-card');
+      const balInfo = el('div', 'town-card-info');
+      balInfo.append(
+        el('strong', '', '🏛️ Randall Merit Exchange · Balance: ' + num(state.merit || 0) + ' Merit'),
+        el('small', '', 'Trade surplus Zel or Karma for Merit Points, then redeem rare frogs, imps, or gems.')
+      );
+      const balBtns = el('div', 'town-card-btns');
+      const zBtn = el('button', 'bf-btn sm gold', '100k Zel → +1k M');
+      zBtn.type = 'button';
+      zBtn.disabled = (state.zel || 0) < 100000;
+      zBtn.onclick = async () => {
+        try {
+          await persist(E.exchangeForMerit(state, 'zel'), 'Exchanged 100,000 Zel for +1,000 Merit!');
+        } catch (err) { toast(err.message); }
+      };
+      const kBtn = el('button', 'bf-btn sm gold', '50k Karma → +1k M');
+      kBtn.type = 'button';
+      kBtn.disabled = (state.karma || 0) < 50000;
+      kBtn.onclick = async () => {
+        try {
+          await persist(E.exchangeForMerit(state, 'karma'), 'Exchanged 50,000 Karma for +1,000 Merit!');
+        } catch (err) { toast(err.message); }
+      };
+      balBtns.append(zBtn, kBtn);
+      balCard.append(balInfo, balBtns);
+      box.append(balCard);
+
+      for (const it of (C.MERIT_SHOP || [])) {
+        const card = el('div', 'town-card');
+        const info = el('div', 'town-card-info');
+        info.append(
+          el('strong', '', '🏅 ' + it.name),
+          el('small', '', it.desc + ' · Cost: ' + num(it.merit) + ' Merit')
+        );
+        const btns = el('div', 'town-card-btns');
+        const bBtn = el('button', 'bf-btn sm gold', 'Redeem');
+        bBtn.type = 'button';
+        bBtn.disabled = (state.merit || 0) < it.merit;
+        bBtn.onclick = async () => {
+          try {
+            playSfx('bb');
+            await persist(E.buyMeritItem(state, it.id), 'Redeemed ' + it.name + '!');
+          } catch (err) { toast(err.message); }
+        };
+        btns.append(bBtn);
+        card.append(info, btns);
+        box.append(card);
+      }
+    } else if (townTab === 'achievements') {
+      const list = E.getAchievementStatus ? E.getAchievementStatus(state) : [];
+      for (const a of list) {
+        const card = el('div', 'town-card');
+        const info = el('div', 'town-card-info');
+        info.append(
+          el('strong', '', (a.claimed ? '✅ ' : a.unlocked ? '🏆 ' : '🔒 ') + a.name),
+          el('small', '', a.desc + ' · Reward: +' + num(a.merit) + ' Merit, +' + a.gems + ' Gems')
+        );
+        const btns = el('div', 'town-card-btns');
+        const cBtn = el('button', 'bf-btn sm ' + (a.unlocked && !a.claimed ? 'gold' : ''), a.claimed ? 'Claimed' : a.unlocked ? 'Claim' : 'Locked');
+        cBtn.type = 'button';
+        cBtn.disabled = !a.unlocked || a.claimed;
+        cBtn.onclick = async () => {
+          try {
+            playSfx('spark');
+            await persist(E.claimAchievement(state, a.id), 'Claimed ' + a.name + ' (+' + num(a.merit) + ' Merit, +' + a.gems + ' Gems)!');
+          } catch (err) { toast(err.message); }
+        };
+        btns.append(cBtn);
         card.append(info, btns);
         box.append(card);
       }
@@ -1640,10 +1718,15 @@
       p.bb = 0;
       const ubbTitle = ubbKit ? ('UBB: ' + ubbKit.name) : ('UBB: ULTIMATE ' + p.bbName);
       battle.cutIn = { unitId: p.unitId, name: p.name, skill: (useUbb ? ubbTitle : useSbb ? ('SBB: SUPER ' + p.bbName) : ('BB: ' + p.bbName)), isSbb: useSbb || useUbb, isUbb: useUbb, element: p.element, life: 1 };
+      battle.screenFlash = { color: useUbb ? '#ff6bf2' : useSbb ? '#ffae42' : '#78d8ff', life: 0.65 };
       playSfx('bb');
     } else {
       p.bb = Math.min(p.maxBb, p.bb + Math.round((38 + (isSpark ? 14 : 0)) * bcMult));
       playSfx(isSpark ? 'spark' : 'slash');
+    }
+    if (isSpark) {
+      battle.sparkCount = (battle.sparkCount || 0) + 1;
+      battle.sparkLife = 1.4;
     }
     const focused = battle.targetSlot !== null ? living.find(e => e.slot === battle.targetSlot) : null;
     const targets = useBb ? living : [focused || living[0]];
@@ -1679,9 +1762,10 @@
       if (useUbb) tags.push('UBB');
       else if (useSbb) tags.push('SBB');
       if (isSpark) tags.push('SPARK');
-      if (elMult >= 1.3) tags.push('WEAK');
-      else if (crit) tags.push('CRIT');
-      const col = useUbb ? '#ff6bf2' : useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : '#fff';
+      if (elMult >= 1.3) tags.push('WEAK!');
+      else if (elMult <= 0.8) tags.push('RESIST');
+      else if (crit) tags.push('CRIT!');
+      const col = useUbb ? '#ff6bf2' : useSbb ? '#ffae42' : isSpark ? '#8ef5ff' : elMult >= 1.3 ? '#ffe878' : elMult <= 0.8 ? '#b0bec5' : '#fff';
       battle.popups.push({ x: ep.x - 16, y: ep.y - 26, text: (tags.length ? tags.join(' ') + ' ' : '') + num(dmg), color: col, life: 1 });
     }
     if (battle.mode === 'fh' && killsThisAction >= 2) {
@@ -2139,6 +2223,34 @@
       ctx.restore();
       ci.life -= 0.024;
       if (ci.life <= 0) battle.cutIn = null;
+    }
+
+    // M20 BB/SBB/UBB Screen Flash
+    if (battle.screenFlash) {
+      ctx.save();
+      ctx.globalAlpha = battle.screenFlash.life * 0.35;
+      ctx.fillStyle = battle.screenFlash.color;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.restore();
+      battle.screenFlash.life -= 0.05;
+      if (battle.screenFlash.life <= 0) battle.screenFlash = null;
+    }
+
+    // M20 Live Spark Counter Banner
+    if (battle.sparkLife > 0 && battle.sparkCount > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, battle.sparkLife);
+      const txt = '⚡ SPARK ×' + battle.sparkCount + '!';
+      ctx.font = '900 18px Georgia,serif';
+      const tw = ctx.measureText(txt).width;
+      const bx = Math.max(12, cv.width - tw - 18);
+      ctx.fillStyle = '#000';
+      ctx.fillText(txt, bx + 2, 84);
+      ctx.fillStyle = '#8ef5ff';
+      ctx.fillText(txt, bx, 82);
+      ctx.restore();
+      battle.sparkLife -= 0.018;
+      if (battle.sparkLife <= 0) battle.sparkCount = 0;
     }
 
     battleAnimId = requestAnimationFrame(drawBattle);

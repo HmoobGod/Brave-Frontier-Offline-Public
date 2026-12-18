@@ -318,6 +318,18 @@
     return '“A native inhabitant encountered across the realms of Grand Gaia and Ishgria.” (' + el + ' · ★' + def.rarity + ')';
   }
 
+  // M20 Randall Capital — Records & Achievements
+  const ACHIEVEMENTS = Object.freeze([
+    { id: 'ach_first_quest', name: 'First Steps in Grand Gaia', desc: 'Clear any 1 Quest',                    merit: 1000, gems: 2,  type: 'clears', count: 1 },
+    { id: 'ach_ten_quests',  name: 'Veteran Summoner',          desc: 'Clear 10 Quests',                      merit: 2500, gems: 5,  type: 'clears', count: 10 },
+    { id: 'ach_maxwell',     name: 'Fall of the Creator',       desc: 'Clear Trial 003: Creator Maxwell',     merit: 3000, gems: 5,  type: 'quest',  questId: 't_maxwell' },
+    { id: 'ach_karna',       name: 'Emperor of Ishgria',        desc: 'Clear Menon: Holy Emperor Karna Masta',merit: 5000, gems: 10, type: 'quest',  questId: 'i_menon' },
+    { id: 'ach_units_20',    name: 'Growing Squad',             desc: 'Own 20 or more Units in Unit Box',     merit: 1500, gems: 3,  type: 'units',  count: 20 },
+    { id: 'ach_merit_1k',    name: 'Randall Patron',            desc: 'Hold 1,000 or more Merit Points',      merit: 1000, gems: 2,  type: 'merit',  count: 1000 }
+  ]);
+  const ACHIEVEMENT_MAP = new Map(ACHIEVEMENTS.map(a => [a.id, a]));
+  function getAchievement(id) { return ACHIEVEMENT_MAP.get(String(id || '')) || null; }
+
   // M17 Elgifs (Equipable 2nd Passive Extra Skills)
   const ELGIFS = Object.freeze([
     { id: 'brave_contemplation', name: 'Brave Contemplation', hp: 0.20, atk: 0.20, def: 0.20, rec: 0.20, spark: 0.25, crit: 0.10, bcTurn: 6,  desc: '+20% All Stats, +25% Spark, +6 BC/turn' },
@@ -721,6 +733,7 @@
     ELGIFS,
     SUMMONER_WEAPONS,
     MERIT_SHOP,
+    ACHIEVEMENTS,
     BATTLE_ITEMS,
     TOWN_FACILITIES,
     SPHERE_RECIPES,
@@ -750,6 +763,7 @@
     getElgif,
     getSummonerWeapon,
     getMeritItem,
+    getAchievement,
     getUnitLore,
     getItem,
     getSpOption,

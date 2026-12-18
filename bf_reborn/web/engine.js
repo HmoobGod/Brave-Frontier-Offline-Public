@@ -657,6 +657,37 @@
     return validateStored(next);
   }
 
+  function getAchievementStatus(s) {
+    const claimed = new Set(Array.isArray(s.claimedAchievements) ? s.claimedAchievements : []);
+    const clears = s.clears || {};
+    const totalClears = Object.values(clears).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    const unitCount = Array.isArray(s.units) ? s.units.length : 0;
+    const merit = Number(s.merit) || 0;
+    return (C.ACHIEVEMENTS || []).map(a => {
+      let unlocked = false;
+      if (a.type === 'clears') unlocked = totalClears >= a.count;
+      else if (a.type === 'quest') unlocked = (Number(clears[a.questId]) || 0) >= 1;
+      else if (a.type === 'units') unlocked = unitCount >= a.count;
+      else if (a.type === 'merit') unlocked = merit >= a.count;
+      return { ...a, unlocked, claimed: claimed.has(a.id) };
+    });
+  }
+
+  function claimAchievement(s, achId) {
+    const list = getAchievementStatus(s);
+    const item = list.find(x => x.id === String(achId));
+    fail(!!item, 'Unknown achievement: ' + achId);
+    fail(item.unlocked, 'Achievement requirements not yet met');
+    fail(!item.claimed, 'Achievement already claimed');
+    const next = clone(s);
+    if (!Array.isArray(next.claimedAchievements)) next.claimedAchievements = [];
+    next.claimedAchievements.push(item.id);
+    next.merit = (next.merit || 0) + (item.merit || 0);
+    next.gems = (next.gems || 0) + (item.gems || 0);
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1077,6 +1108,8 @@
     equipSummonerWeapon,
     exchangeForMerit,
     buyMeritItem,
+    getAchievementStatus,
+    claimAchievement,
     previewEvolution,
     applyEvolution,
     setSummonerName,

@@ -287,4 +287,16 @@ dsState = E.buyMeritItem(dsState, 'merit_imp');
 eq(dsState.merit, 500);
 eq(dsState.units.length, beforeMeritUnits + 2);
 
+// M20: Randall Records & Achievements
+ok(Array.isArray(C.ACHIEVEMENTS) && C.ACHIEVEMENTS.length >= 6, 'M20 Achievements catalog registered');
+dsState.merit = 1200;
+const achList = E.getAchievementStatus(dsState);
+const patron = achList.find(a => a.id === 'ach_merit_1k');
+ok(patron && patron.unlocked && !patron.claimed, 'M20 Randall Patron unlocked at 1,200 Merit');
+const gemsBeforeAch = dsState.gems || 0;
+dsState = E.claimAchievement(dsState, 'ach_merit_1k');
+eq(dsState.merit, 2200);
+eq(dsState.gems, gemsBeforeAch + 2);
+ok(E.getAchievementStatus(dsState).find(a => a.id === 'ach_merit_1k').claimed, 'M20 achievement marked claimed');
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');
