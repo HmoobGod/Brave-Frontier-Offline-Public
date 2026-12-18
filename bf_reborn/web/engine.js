@@ -612,6 +612,15 @@
     return validateStored(next);
   }
 
+  function equipSummonerWeapon(s, weaponId) {
+    const next = clone(s);
+    const w = C.getSummonerWeapon ? C.getSummonerWeapon(weaponId) : null;
+    fail(!!w, 'Unknown Summoner Weapon: ' + weaponId);
+    next.summonerWeapon = w.id;
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1029,6 +1038,7 @@
     unlockDualSphere,
     equipSphere2,
     equipElgif,
+    equipSummonerWeapon,
     previewEvolution,
     applyEvolution,
     setSummonerName,

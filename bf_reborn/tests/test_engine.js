@@ -102,7 +102,7 @@ eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
 // Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 39, '39 total quests across Mistral, Morgan, St. Lamia, Cordelica, Ishgria, Vortex, GGC, Raid, Trial, Endgame');
+ok(C.QUESTS.length === 42, '42 total quests across all regions, GGC, Raid, Trials, Ishgria, FG, Colosseum, Frontier Rift & Guild Raid');
 for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
@@ -270,5 +270,10 @@ const elgHpBefore = E.statsOf(dsU).hp;
 dsState = E.equipElgif(dsState, targetU.id, 'tablet_of_ruin');
 const elgU = dsState.units.find(x => x.id === targetU.id);
 ok(elgU.elgifId === 'tablet_of_ruin' && E.statsOf(elgU).hp > elgHpBefore, 'Elgif equips and boosts unit stats');
+
+// M18: Summoner's Arc (3rd Arc) Weapons & Frontier Rift / Guild Raid
+ok(Array.isArray(C.SUMMONER_WEAPONS) && C.SUMMONER_WEAPONS.length >= 5, 'M18 Summoner Weapons registered');
+dsState = E.equipSummonerWeapon(dsState, 'robe');
+eq(dsState.summonerWeapon, 'robe');
 
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

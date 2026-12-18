@@ -280,8 +280,23 @@
     { id: 'ishgria-4',   region: 'Ishgria',   name: 'Menon: Holy Emperor Karna Masta',  bg: 'dungeon_battle_3000000.jpg',waves: 3, enemyLv: 150, zel: 280000, karma: 95000, exp: 19500, gems: 15,drops: [51317, 50612, 750004], enemies: [50286, 51167, 51317], ailment: 'curse' },
     // M17 Endless Frontier Gate & Colosseum
     { id: 'fg-endless',  region: 'Endgame',   name: 'Endless Frontier Gate (F1–100)',   bg: 'dungeon_battle_40700.jpg', waves: 5, enemyLv: 140, zel: 260000, karma: 88000, exp: 17500, gems: 10,drops: [50612, 750004, 60134], enemies: [30907, 11027, 50525, 51227, 51317], ailment: 'curse' },
-    { id: 'colo-champ',  region: 'Endgame',   name: 'Colosseum: 2-Round Championship',  bg: 'dungeon_battle_2000000.jpg',waves: 2, enemyLv: 132, zel: 240000, karma: 80000, exp: 16000, gems: 8, drops: [50612, 750004, 60134], enemies: [810148, 820148, 850167, 61097], ailment: 'paralysis' }
+    { id: 'colo-champ',  region: 'Endgame',   name: 'Colosseum: 2-Round Championship',  bg: 'dungeon_battle_2000000.jpg',waves: 2, enemyLv: 132, zel: 240000, karma: 80000, exp: 16000, gems: 8, drops: [50612, 750004, 60134], enemies: [810148, 820148, 850167, 61097], ailment: 'paralysis' },
+    // M18 Frontier Rift & Guild Raid Guardians
+    { id: 'rift-enigmatic', region: 'Endgame', name: 'Frontier Rift: The Enigmatic',    bg: 'dungeon_battle_30700.jpg', waves: 4, enemyLv: 145, zel: 295000, karma: 98000,  exp: 21000, gems: 12, drops: [850328, 50612, 750004], enemies: [860167, 850167, 850328], ailment: 'curse' },
+    { id: 'rift-void',      region: 'Endgame', name: 'Frontier Rift: Void Mirage',      bg: 'dungeon_battle_50400.jpg', waves: 4, enemyLv: 148, zel: 310000, karma: 105000, exp: 22500, gems: 12, drops: [860167, 50612, 750004], enemies: [850347, 810898, 860167], ailment: 'paralysis' },
+    { id: 'guild-raid-1',   region: 'Endgame', name: 'Guild Raid: Rift Guardian Boss',  bg: 'dungeon_battle_3000000.jpg',waves: 3, enemyLv: 150, zel: 350000, karma: 120000, exp: 25000, gems: 15, drops: [51317, 50612, 750004],  enemies: [40907, 51167, 51317], ailment: 'curse' }
   ]);
+
+  // M18 Summoner's Arc (3rd Arc) Weapons — grant global party combat bonuses
+  const SUMMONER_WEAPONS = Object.freeze([
+    { id: 'ex_deus', name: 'Ex Deus Gladius (Sword)',  hp: 0.15, atk: 0.25, def: 0.15, spark: 0.20, desc: '+25% Party ATK, +15% HP/DEF, +20% Spark' },
+    { id: 'longbow', name: 'Aether Longbow (Bow)',     hp: 0.10, atk: 0.20, def: 0.10, spark: 0.45, desc: '+45% Party Spark DMG & +20% ATK' },
+    { id: 'spear',   name: 'Valkyrie Spear (Spear)',   hp: 0.20, atk: 0.20, def: 0.20, spark: 0.15, desc: '+20% Party HP/ATK/DEF & +15% Spark' },
+    { id: 'axe',     name: 'Titan Battleaxe (Axe)',    hp: 0.25, atk: 0.30, def: 0.10, spark: 0.10, desc: '+30% Party ATK & +25% HP' },
+    { id: 'robe',    name: "Summoner's Robe (Robe)",   hp: 0.35, atk: 0.15, def: 0.35, spark: 0.25, desc: '+35% Party HP/DEF & +25% Spark' }
+  ]);
+  const WEAPON_MAP = new Map(SUMMONER_WEAPONS.map(w => [w.id, w]));
+  function getSummonerWeapon(id) { return WEAPON_MAP.get(String(id || '')) || SUMMONER_WEAPONS[0]; }
 
   // M17 Elgifs (Equipable 2nd Passive Extra Skills)
   const ELGIFS = Object.freeze([
@@ -684,6 +699,7 @@
     QUESTS,
     SPHERES,
     ELGIFS,
+    SUMMONER_WEAPONS,
     BATTLE_ITEMS,
     TOWN_FACILITIES,
     SPHERE_RECIPES,
@@ -711,6 +727,7 @@
     getUnit,
     getSphere,
     getElgif,
+    getSummonerWeapon,
     getItem,
     getSpOption,
     getArenaRank,

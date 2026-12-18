@@ -986,6 +986,29 @@
       hBar.append(hLbl, hSel);
       list.append(hBar);
     }
+    // M18: Summoner's Arc (3rd Arc) Weapon selector bar
+    if (C.SUMMONER_WEAPONS && E.equipSummonerWeapon) {
+      const curW = C.getSummonerWeapon(state.summonerWeapon);
+      const wBar = el('div', 'formrow');
+      wBar.style.cssText = 'margin:0 0 8px;padding:6px 8px;background:rgba(22,16,38,0.88);border:1px solid #6b4c9a;border-radius:8px;align-items:center;gap:8px;';
+      const wLbl = el('span', 'muted', '⚔️ 3rd Arc Weapon:');
+      wLbl.style.cssText = 'font-size:11px;font-weight:700;white-space:nowrap;color:#d6b4ff;';
+      const wSel = document.createElement('select');
+      wSel.className = 'bf-input';
+      wSel.style.cssText = 'flex:1;font-size:12px;padding:4px 6px;';
+      for (const w of C.SUMMONER_WEAPONS) {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = w.name + ' (' + w.desc + ')';
+        if (curW.id === w.id) opt.selected = true;
+        wSel.append(opt);
+      }
+      wSel.onchange = async () => {
+        try { await persist(E.equipSummonerWeapon(state, wSel.value), 'Equipped ' + C.getSummonerWeapon(wSel.value).name); } catch (_) {}
+      };
+      wBar.append(wLbl, wSel);
+      list.append(wBar);
+    }
     const filtered = questRegion === 'All' ? C.QUESTS : C.QUESTS.filter(q => q.region === questRegion);
     for (const q of filtered) {
       const card = el('div', 'quest-card');
@@ -1247,13 +1270,14 @@
       : null;
     const helperDef = helperObj ? C.getUnit(helperObj.unitId) : null;
     const hls = helperDef ? C.parseLeaderSkill(helperDef) : { hp: 0, atk: 0, def: 0, rec: 0, spark: 0, crit: 0, bcFill: 0, mitigate: 0 };
+    const sw = C.getSummonerWeapon ? C.getSummonerWeapon(state.summonerWeapon) : { hp: 0, atk: 0, def: 0, spark: 0 };
     const ls = {
       name: helperDef ? (baseLs.name + ' + ' + hls.name) : baseLs.name,
-      hp: baseLs.hp + hls.hp,
-      atk: baseLs.atk + hls.atk,
-      def: baseLs.def + hls.def,
+      hp: baseLs.hp + hls.hp + (sw.hp || 0),
+      atk: baseLs.atk + hls.atk + (sw.atk || 0),
+      def: baseLs.def + hls.def + (sw.def || 0),
       rec: baseLs.rec + hls.rec,
-      spark: baseLs.spark + hls.spark,
+      spark: baseLs.spark + hls.spark + (sw.spark || 0),
       crit: baseLs.crit + hls.crit,
       bcFill: baseLs.bcFill + hls.bcFill,
       mitigate: Math.min(0.35, baseLs.mitigate + hls.mitigate)
