@@ -244,7 +244,7 @@
     for (const b of document.querySelectorAll('.nav-btn')) b.classList.toggle('active', b.dataset.nav === name);
     const tk = $('bf-ticker');
     if (tk) tk.textContent = TICKER_TEXT[name] || 'Select a Menu.';
-    if (name !== 'battle') syncBgm('home');
+    if (name !== 'battle') syncBgm(name === 'town' ? 'town' : name === 'summon' ? 'summon' : name === 'arena' ? 'arena' : 'home');
     renderScreen();
   }
 
@@ -935,6 +935,29 @@
     }
     const list = $('quest-list');
     list.replaceChildren();
+    // M13: Friend Helper (Dual Leader Skill) selector bar
+    if (C.FRIEND_HELPERS && C.FRIEND_HELPERS.length) {
+      if (!window.__bfHelperId) window.__bfHelperId = C.FRIEND_HELPERS[0].id;
+      const hBar = el('div', 'formrow');
+      hBar.style.cssText = 'margin:6px 0 8px;padding:6px 8px;background:rgba(15,24,42,0.85);border:1px solid #3c5480;border-radius:8px;align-items:center;gap:8px;';
+      const hLbl = el('span', 'muted', '🤝 Friend Helper (Dual LS):');
+      hLbl.style.cssText = 'font-size:11px;font-weight:700;white-space:nowrap;color:#ffe082;';
+      const hSel = document.createElement('select');
+      hSel.className = 'bf-input';
+      hSel.style.cssText = 'flex:1;font-size:12px;padding:4px 6px;';
+      for (const h of C.FRIEND_HELPERS) {
+        const hd = C.getUnit(h.unitId);
+        if (!hd) continue;
+        const opt = document.createElement('option');
+        opt.value = h.id;
+        opt.textContent = h.friendName + ' · ' + hd.name + ' (' + hd.ls + ')';
+        if (window.__bfHelperId === h.id) opt.selected = true;
+        hSel.append(opt);
+      }
+      hSel.onchange = () => { window.__bfHelperId = hSel.value; };
+      hBar.append(hLbl, hSel);
+      list.append(hBar);
+    }
     const filtered = questRegion === 'All' ? C.QUESTS : C.QUESTS.filter(q => q.region === questRegion);
     for (const q of filtered) {
       const card = el('div', 'quest-card');
@@ -1190,7 +1213,23 @@
     const mode = (opts && opts.mode) || 'quest';
     const leaderUnit = state.squad[0] ? state.units.find(x => x.id === state.squad[0]) : null;
     const leaderDef = leaderUnit ? C.getUnit(leaderUnit.unitId) : null;
-    const ls = C.parseLeaderSkill(leaderDef);
+    const baseLs = C.parseLeaderSkill(leaderDef);
+    const helperObj = (mode === 'quest' && C.FRIEND_HELPERS)
+      ? (C.FRIEND_HELPERS.find(h => h.id === window.__bfHelperId) || C.FRIEND_HELPERS[0])
+      : null;
+    const helperDef = helperObj ? C.getUnit(helperObj.unitId) : null;
+    const hls = helperDef ? C.parseLeaderSkill(helperDef) : { hp: 0, atk: 0, def: 0, rec: 0, spark: 0, crit: 0, bcFill: 0, mitigate: 0 };
+    const ls = {
+      name: helperDef ? (baseLs.name + ' + ' + hls.name) : baseLs.name,
+      hp: baseLs.hp + hls.hp,
+      atk: baseLs.atk + hls.atk,
+      def: baseLs.def + hls.def,
+      rec: baseLs.rec + hls.rec,
+      spark: baseLs.spark + hls.spark,
+      crit: baseLs.crit + hls.crit,
+      bcFill: baseLs.bcFill + hls.bcFill,
+      mitigate: Math.min(0.35, baseLs.mitigate + hls.mitigate)
+    };
 
     const party = state.squad.map((id, slot) => {
       const u = state.units.find(x => x.id === id);
@@ -1401,7 +1440,7 @@
         flash: 0
       });
     }
-    syncBgm(isArena || isBoss || q.region === 'Trial' || battle.mode === 'fh' ? 'boss' : 'battle');
+    syncBgm(q.region === 'Trial' ? 'trial' : isArena ? 'arena' : (isBoss || battle.mode === 'fh') ? 'boss' : 'battle');
     $('battle-wave').textContent = isArena ? 'ARENA' : ('Wave ' + battle.wave + '/' + battle.totalWaves);
     $('battle-log').textContent = isArena ? (q.name + ' — Battle Start!') : ('Wave ' + battle.wave + ' begins!');
   }
@@ -2084,6 +2123,13 @@
       await persist(res.state, 'Summoned ' + count + ' hero(es)!');
       const box = $('summon-results');
       box.replaceChildren();
+      const maxR = Math.max(...res.pulled.map(u => (C.getUnit((u.owned || u).unitId) || { rarity: 5 }).rarity));
+      const gate = maxR >= 8 ? { label: '✦ BLACK OMNI GATE BREAK! (★8)', border: '#d966ff', bg: 'linear-gradient(135deg,#190629,#4b1366)' }
+                 : maxR >= 7 ? { label: '✦ RAINBOW GATE BREAK! (★7)', border: '#66e0ff', bg: 'linear-gradient(135deg,#082038,#1b4f72)' }
+                 : { label: '✦ RED / GOLD GATE! (★6)', border: '#ffd166', bg: 'linear-gradient(135deg,#2e1a05,#6e3b09)' };
+      const banner = el('div', 'summon-gate-banner', gate.label);
+      banner.style.cssText = 'grid-column:1/-1;text-align:center;font-weight:900;font-size:13px;padding:10px 8px;border-radius:10px;color:#fff9d6;text-shadow:0 2px 6px #000;border:2px solid ' + gate.border + ';background:' + (C.SUMMON_GATE_BG ? "url('" + C.SUMMON_GATE_BG + "') center/cover," : '') + gate.bg + ';';
+      box.append(banner);
       for (const p of res.pulled) {
         const card = makeUnitCard(p.owned, 1, () => openUnitDetail(p.owned.id));
         card.classList.add('door-' + p.door);
