@@ -236,4 +236,14 @@ for (const q of C.QUESTS) {
 }
 ok(C.SUMMON_POOL.every(u => u.role !== 'enemy' && u.role !== 'trial'), 'Summon Gate pool excludes quest enemies and trial bosses');
 
+// M10: Exact BF Global unit IDs & transparent legacy save migration
+eq(C.resolveUnitId(50191), 50164); // Blade Queen Sefia
+eq(C.resolveUnitId(30415), 30445); // Thief God Zelnite
+eq(C.resolveUnitId(60435), 60525); // Inferno Goddess Elza
+eq(C.resolveUnitId(50696), 50756); // Virtuous Champion Krantz
+eq(C.resolveUnitId(60085), 60024); // Metal God
+eq(C.getUnit(50191).id, 50164);
+eq(C.portraitPath(50191), 'content/unit_archive/unit_ills_thum_50164.png');
+eq(C.fullArtPath(60435), 'content/unit_full/unit_ills_full_60525.png');
+
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

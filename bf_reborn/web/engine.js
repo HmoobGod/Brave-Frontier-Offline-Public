@@ -147,12 +147,12 @@
     // Reserve units + untouched duplicates to immediately showcase stacking & unlimited fusion
     for (let i = 0; i < 18; i++) units.push(makeOwned(nextId(), 10011, 'Anima'));
     for (let i = 0; i < 12; i++) units.push(makeOwned(nextId(), 20011, 'Breaker'));
-    for (let i = 0; i < 8; i++)  units.push(makeOwned(nextId(), 60435, 'Anima'));
-    units.push(makeOwned(nextId(), 30415, 'Anima', { xp: 1500, bb: 5, favorite: true }));
-    units.push(makeOwned(nextId(), 50696, 'Lord',  { xp: 3000, bb: 7, locked: true }));
+    for (let i = 0; i < 8; i++)  units.push(makeOwned(nextId(), 60525, 'Anima'));
+    units.push(makeOwned(nextId(), 30445, 'Anima', { xp: 1500, bb: 5, favorite: true }));
+    units.push(makeOwned(nextId(), 50756, 'Lord',  { xp: 3000, bb: 7, locked: true }));
 
     // Starter enhancement materials (Crystals, Imps, Omni/Burst Frogs)
-    for (let i = 0; i < 6; i++) units.push(makeOwned(nextId(), 60085, 'Lord'));
+    for (let i = 0; i < 6; i++) units.push(makeOwned(nextId(), 60024, 'Lord'));
     for (let i = 0; i < 4; i++) units.push(makeOwned(nextId(), 50612, 'Lord'));
     for (let i = 0; i < 5; i++) units.push(makeOwned(nextId(), 750003, 'Lord'));
     for (let i = 0; i < 2; i++) units.push(makeOwned(nextId(), 750004, 'Lord'));
