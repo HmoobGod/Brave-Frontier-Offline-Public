@@ -163,7 +163,8 @@
     { id: 50286,  name: 'Oracle Knight Ark',       element: 'light',   rarity: 7, maxLv: 120, hp: 7840, atk: 3080, def: 2920, rec: 2860, bbName: 'Brave Theory',     ls: '+50% All Stats & +100% Spark', role: 'trial' },
     { id: 51227,  name: 'Sacred God Lucius',       element: 'light',   rarity: 8, maxLv: 150, hp: 9320, atk: 3580, def: 3440, rec: 3320, bbName: 'Galaxy Genesis',   ls: '+65% All Stats & +120% BB ATK', role: 'trial' },
     { id: 40907,  name: 'Celestial Plate Beiorg',  element: 'thunder', rarity: 8, maxLv: 150, hp: 9280, atk: 3460, def: 3620, rec: 2840, bbName: 'Thunderous Aegis', ls: '+60% HP/DEF & HoT', role: 'trial' },
-    { id: 51167,  name: 'Glorious Shine Mora',     element: 'light',   rarity: 8, maxLv: 150, hp: 8960, atk: 3420, def: 3340, rec: 3290, bbName: 'Radiant Mirage',   ls: '+60% All Stats & BC on Hit', role: 'trial' }
+    { id: 51167,  name: 'Glorious Shine Mora',     element: 'light',   rarity: 8, maxLv: 150, hp: 8960, atk: 3420, def: 3340, rec: 3290, bbName: 'Radiant Mirage',   ls: '+60% All Stats & BC on Hit', role: 'trial' },
+    { id: 51317,  name: 'Holy Emperor Karna Masta',element: 'light',   rarity: 8, maxLv: 150, hp: 9850, atk: 3920, def: 3680, rec: 3540, bbName: 'End of Creation',  ls: '+75% All Stats, +150% Spark & 20% Mitigation', role: 'trial' }
   ]);
 
   const UNIT_MAP = new Map(UNITS.map(u => [u.id, u]));
@@ -271,8 +272,28 @@
     // M14/M16 Raid Battle (RC1-RC3)
     { id: 'raid-rc1',    region: 'Raid',      name: 'RC1: Mistzug — Shadow of Ishgria', bg: 'dungeon_battle_20700.jpg', waves: 2, enemyLv: 92,  zel: 135000, karma: 42000, exp: 8200, gems: 4, drops: [60134, 50612, 750003], enemies: [60050, 60233], ailment: 'poison' },
     { id: 'raid-rc2',    region: 'Raid',      name: 'RC2: Celestial Plate Beiorg',      bg: 'dungeon_battle_40100.jpg', waves: 2, enemyLv: 110, zel: 165000, karma: 52000, exp: 9800, gems: 5, drops: [40907, 50612, 750004], enemies: [40071, 40907], ailment: 'paralysis' },
-    { id: 'raid-rc3',    region: 'Raid',      name: 'RC3: Glorious Shine Mora',         bg: 'dungeon_battle_3000000.jpg',waves: 2, enemyLv: 125, zel: 205000, karma: 68000, exp: 13000,gems: 6, drops: [51167, 50612, 750004], enemies: [50061, 51167], ailment: 'curse' }
+    { id: 'raid-rc3',    region: 'Raid',      name: 'RC3: Glorious Shine Mora',         bg: 'dungeon_battle_3000000.jpg',waves: 2, enemyLv: 125, zel: 205000, karma: 68000, exp: 13000,gems: 6, drops: [51167, 50612, 750004], enemies: [50061, 51167], ailment: 'curse' },
+    // M17 Ishgria Story Arc (Celgrad, Lem, Beiorg, Menon — Karna Masta)
+    { id: 'ishgria-1',   region: 'Ishgria',   name: 'Celgrad: Demon Frontier',          bg: 'dungeon_battle_20100.jpg', waves: 3, enemyLv: 100, zel: 142000, karma: 44000, exp: 8800,  gems: 3, drops: [10344, 50612, 750003], enemies: [10072, 40071, 30273], ailment: 'poison' },
+    { id: 'ishgria-2',   region: 'Ishgria',   name: 'Lem: Demon Capital',               bg: 'dungeon_battle_30700.jpg', waves: 3, enemyLv: 114, zel: 168000, karma: 54000, exp: 10800, gems: 3, drops: [60334, 50612, 750004], enemies: [60050, 60233, 51167], ailment: 'curse' },
+    { id: 'ishgria-3',   region: 'Ishgria',   name: 'Beiorg: Mechanical Fortress',      bg: 'dungeon_battle_40100.jpg', waves: 3, enemyLv: 128, zel: 196000, karma: 64000, exp: 13200, gems: 4, drops: [40324, 50612, 750004], enemies: [10354, 40071, 40907], ailment: 'paralysis' },
+    { id: 'ishgria-4',   region: 'Ishgria',   name: 'Menon: Holy Emperor Karna Masta',  bg: 'dungeon_battle_3000000.jpg',waves: 3, enemyLv: 150, zel: 280000, karma: 95000, exp: 19500, gems: 15,drops: [51317, 50612, 750004], enemies: [50286, 51167, 51317], ailment: 'curse' },
+    // M17 Endless Frontier Gate & Colosseum
+    { id: 'fg-endless',  region: 'Endgame',   name: 'Endless Frontier Gate (F1–100)',   bg: 'dungeon_battle_40700.jpg', waves: 5, enemyLv: 140, zel: 260000, karma: 88000, exp: 17500, gems: 10,drops: [50612, 750004, 60134], enemies: [30907, 11027, 50525, 51227, 51317], ailment: 'curse' },
+    { id: 'colo-champ',  region: 'Endgame',   name: 'Colosseum: 2-Round Championship',  bg: 'dungeon_battle_2000000.jpg',waves: 2, enemyLv: 132, zel: 240000, karma: 80000, exp: 16000, gems: 8, drops: [50612, 750004, 60134], enemies: [810148, 820148, 850167, 61097], ailment: 'paralysis' }
   ]);
+
+  // M17 Elgifs (Equipable 2nd Passive Extra Skills)
+  const ELGIFS = Object.freeze([
+    { id: 'brave_contemplation', name: 'Brave Contemplation', hp: 0.20, atk: 0.20, def: 0.20, rec: 0.20, spark: 0.25, crit: 0.10, bcTurn: 6,  desc: '+20% All Stats, +25% Spark, +6 BC/turn' },
+    { id: 'raging_blade',        name: 'Raging Blade Lv.5',   hp: 0.15, atk: 0.45, def: 0.00, rec: 0.00, spark: 0.50, crit: 0.25, bcTurn: 4,  desc: '+45% ATK, +15% HP, +50% Spark & +25% Crit' },
+    { id: 'divine_oracle',       name: 'Divine Oracle Lv.3',  hp: 0.30, atk: 0.30, def: 0.30, rec: 0.30, spark: 0.20, crit: 0.15, bcTurn: 8,  desc: '+30% All Stats, +20% Spark & +8 BC/turn' },
+    { id: 'heavenly_bud',        name: 'Heavenly Bud',        hp: 0.10, atk: 0.20, def: 0.10, rec: 0.10, spark: 0.75, crit: 0.10, bcTurn: 6,  desc: '+75% Spark DMG & +20% ATK' },
+    { id: 'demonic_life',        name: 'Demonic Life',        hp: 0.40, atk: 0.15, def: 0.40, rec: 0.25, spark: 0.00, crit: 0.00, bcTurn: 10, statusImmune: true, desc: '+40% HP/DEF, +10 BC/turn & Status Immunity' },
+    { id: 'tablet_of_ruin',      name: 'Tablet of Ruin',      hp: 0.50, atk: 0.50, def: 0.50, rec: 0.50, spark: 0.50, crit: 0.30, bcTurn: 12, statusImmune: true, desc: '+50% All Stats, +50% Spark & Status Immunity' }
+  ]);
+  const ELGIF_MAP = new Map(ELGIFS.map(e => [e.id, e]));
+  function getElgif(id) { return ELGIF_MAP.get(String(id || '')) || null; }
 
   // Iconic Brave Frontier Spheres (base + M5 Town Sphere House + M14 Raid craftables)
   const SPHERES = Object.freeze([
@@ -597,6 +618,10 @@
     'trial-008': {
       turn4: { name: 'Lost Soul',    mult: 2.7, aoe: false, desc: 'Sacred God Lucius casts Lost Soul!' },
       hp50:  { name: 'Galaxy',       mult: 3.1, aoe: true,  desc: 'LUCIUS UNLEASHES GALAXY!' }
+    },
+    'ishgria-4': {
+      turn4: { name: 'End of Creation', mult: 3.0, aoe: true, desc: 'KARNA MASTA CASTS END OF CREATION! (Mitigate!)' },
+      hp50:  { name: "Holy Emperor's Wrath", mult: 3.4, aoe: true, desc: 'KARNA MASTA UNLEASHES HOLY EMPEROR WRATH!' }
     }
   });
 
@@ -658,6 +683,7 @@
     UNIT_ATLAS_MAP,
     QUESTS,
     SPHERES,
+    ELGIFS,
     BATTLE_ITEMS,
     TOWN_FACILITIES,
     SPHERE_RECIPES,
@@ -684,6 +710,7 @@
     resolveUnitId,
     getUnit,
     getSphere,
+    getElgif,
     getItem,
     getSpOption,
     getArenaRank,

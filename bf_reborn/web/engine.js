@@ -59,15 +59,16 @@
     }[u.typing] || [1, 1, 1, 1];
     const sp = C.getSphere(u.sphereId);
     const sp2 = u.dualSphere ? C.getSphere(u.sphereId2) : null;
+    const elg = C.getElgif ? C.getElgif(u.elgifId) : null;
     const spPicks = Array.isArray(u.sp) ? u.sp.map(id => C.getSpOption(id)).filter(Boolean) : [];
-    const spHp  = spPicks.reduce((a, o) => a + (o.hp  || 0), 0);
-    const spAtk = spPicks.reduce((a, o) => a + (o.atk || 0), 0);
-    const spDef = spPicks.reduce((a, o) => a + (o.def || 0), 0);
-    const spRec = spPicks.reduce((a, o) => a + (o.rec || 0), 0);
-    const spSpark = spPicks.reduce((a, o) => a + (o.spark || 0), 0) + (sp2 ? (sp2.spark || 0) : 0);
-    const spCrit  = spPicks.reduce((a, o) => a + (o.crit  || 0), 0);
-    const spBcTurn = spPicks.reduce((a, o) => a + (o.bcTurn || 0), 0) + (sp2 ? (sp2.bcTurn || 0) : 0);
-    const spStatusImmune = spPicks.some(o => !!o.statusImmune) || !!(sp2 && sp2.statusImmune);
+    const spHp  = spPicks.reduce((a, o) => a + (o.hp  || 0), 0) + (elg ? (elg.hp  || 0) : 0);
+    const spAtk = spPicks.reduce((a, o) => a + (o.atk || 0), 0) + (elg ? (elg.atk || 0) : 0);
+    const spDef = spPicks.reduce((a, o) => a + (o.def || 0), 0) + (elg ? (elg.def || 0) : 0);
+    const spRec = spPicks.reduce((a, o) => a + (o.rec || 0), 0) + (elg ? (elg.rec || 0) : 0);
+    const spSpark = spPicks.reduce((a, o) => a + (o.spark || 0), 0) + (sp2 ? (sp2.spark || 0) : 0) + (elg ? (elg.spark || 0) : 0);
+    const spCrit  = spPicks.reduce((a, o) => a + (o.crit  || 0), 0) + (elg ? (elg.crit || 0) : 0);
+    const spBcTurn = spPicks.reduce((a, o) => a + (o.bcTurn || 0), 0) + (sp2 ? (sp2.bcTurn || 0) : 0) + (elg ? (elg.bcTurn || 0) : 0);
+    const spStatusImmune = spPicks.some(o => !!o.statusImmune) || !!(sp2 && sp2.statusImmune) || !!(elg && elg.statusImmune);
     const spSpent = spPicks.reduce((a, o) => a + (o.cost || 0), 0);
     const baseHp  = Math.round(def.hp  * ratio * tMod[0]) + (u.impHp  || 0);
     const baseAtk = Math.round(def.atk * ratio * tMod[1]) + (u.impAtk || 0);
@@ -597,6 +598,20 @@
     return validateStored(next);
   }
 
+  function equipElgif(s, ownedId, elgifId) {
+    const next = clone(s);
+    const u = next.units.find(x => x.id === String(ownedId));
+    fail(!!u, 'Unit not found');
+    if (elgifId) {
+      fail(!!(C.getElgif && C.getElgif(elgifId)), 'Unknown Elgif: ' + elgifId);
+      u.elgifId = String(elgifId);
+    } else {
+      u.elgifId = null;
+    }
+    next.revision = String(BigInt(next.revision) + 1n);
+    return validateStored(next);
+  }
+
   function previewEvolution(s, ownedId) {
     const u = s.units.find(x => x.id === String(ownedId));
     fail(!!u, 'Unit not found');
@@ -1013,6 +1028,7 @@
     equipSphere,
     unlockDualSphere,
     equipSphere2,
+    equipElgif,
     previewEvolution,
     applyEvolution,
     setSummonerName,

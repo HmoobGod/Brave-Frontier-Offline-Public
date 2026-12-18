@@ -83,7 +83,7 @@ assert.throws(() => E.importSave('{bad json'), /Invalid JSON/);
 checks++;
 
 // 10. M4 Expanded Roster, 12 Battle Sprite Atlases, Omni Evolutions & New Quests
-ok(C.UNITS.length === 124, 'expanded roster has 124 units (108 + 16 M14 Legends/Trials/Raid)');
+ok(C.UNITS.length === 125, 'expanded roster has 125 units (124 + Holy Emperor Karna Masta)');
 ok(Object.keys(C.SPRITE_ATLASES).length === 42, '42 verified sprite atlases');
 ok(C.UNITS.every(u => !!C.ELEMENTS[u.element] && u.hp > 0 && u.rarity >= 1), 'all catalog units valid');
 for (const starterId of [10011, 20011, 30011, 40011, 50011, 60011, 10017, 60025]) {
@@ -102,7 +102,7 @@ eq(mxEvo.plan.toDef.id, 51147);
 eq(E.statsOf(mxEvo.state.units.find(u => u.id === '999001')).maxLv, 150);
 
 // Every M4 & M5 quest (Mistral, Morgan, St. Lamia, Cordelica, Vortex, Trials) validates deterministically through validateVictory
-ok(C.QUESTS.length === 33, '33 total quests across Mistral, Morgan, St. Lamia, Cordelica, Vortex, GGC, Raid, Trial');
+ok(C.QUESTS.length === 39, '39 total quests across Mistral, Morgan, St. Lamia, Cordelica, Ishgria, Vortex, GGC, Raid, Trial, Endgame');
 for (const qId of ['morgan-1', 'morgan-2', 'stlamia-1', 'cordelica-2', 'trial-001', 'trial-003', 'trial-004', 'vortex-zel', 'vortex-evo']) {
   const vr = E.applyQuestVictory(s, qId, () => 0.15);
   ok(E.validateVictory(s, vr.state) === vr.state, 'validateVictory passes for ' + qId);
@@ -263,5 +263,12 @@ dsState = E.equipSphere2(dsState, targetU.id, 'malice_jewel');
 const dsU = dsState.units.find(x => x.id === targetU.id);
 ok(dsU.dualSphere && dsU.sphereId === 'dandelga' && dsU.sphereId2 === 'malice_jewel', 'Dual Sphere equips two distinct spheres');
 ok(E.statsOf(dsU).hp > baseHp1, 'Dual Sphere stacks HP bonuses from both spheres');
+
+// M17: Elgifs, Ishgria / Karna Masta, and Endless Frontier Gate / Colosseum
+ok(Array.isArray(C.ELGIFS) && C.ELGIFS.length >= 6 && !!C.getUnit(51317), 'M17 Elgifs and Karna Masta registered');
+const elgHpBefore = E.statsOf(dsU).hp;
+dsState = E.equipElgif(dsState, targetU.id, 'tablet_of_ruin');
+const elgU = dsState.units.find(x => x.id === targetU.id);
+ok(elgU.elgifId === 'tablet_of_ruin' && E.statsOf(elgU).hp > elgHpBefore, 'Elgif equips and boosts unit stats');
 
 console.log('PASS: ' + checks + ' Brave Frontier Unbound engine checks verified');

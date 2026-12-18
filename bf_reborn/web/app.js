@@ -584,6 +584,34 @@
       }
       body.append(dsSec);
 
+      // M17: Elgif (Equipable 2nd Passive Extra Skill)
+      if (C.ELGIFS && E.equipElgif) {
+        const elgSec = el('section', 'sec');
+        elgSec.append(el('h4', '', 'ELGIF (2ND PASSIVE EXTRA SKILL)'));
+        const eSel = document.createElement('select');
+        eSel.className = 'bf-input';
+        const noneE = document.createElement('option');
+        noneE.value = ''; noneE.textContent = '— None —';
+        eSel.append(noneE);
+        for (const eg of C.ELGIFS) {
+          const o = document.createElement('option');
+          o.value = eg.id;
+          o.textContent = eg.name + ' (' + eg.desc + ')';
+          if (u.elgifId === eg.id) o.selected = true;
+          eSel.append(o);
+        }
+        eSel.onchange = async () => {
+          $('dlg-unit-err').textContent = '';
+          try {
+            const next = E.equipElgif(state, u.id, eSel.value || null);
+            await persist(next, eSel.value ? 'Equipped Elgif' : 'Removed Elgif');
+            if ($('dlg-unit').open) openUnitDetail(u.id);
+          } catch (err) { $('dlg-unit-err').textContent = err.message; }
+        };
+        elgSec.append(eSel);
+        body.append(elgSec);
+      }
+
       // M6: Omni SP Enhancements (★8 units)
       if (def.rarity >= 8) {
         const spSec = el('section', 'sec');
@@ -897,7 +925,7 @@
     }
   }
 
-  const QUEST_REGIONS = ['All', 'Mistral', 'Morgan', 'St. Lamia', 'Cordelica', 'Vortex', 'GGC', 'Raid', 'Trial'];
+  const QUEST_REGIONS = ['All', 'Mistral', 'Morgan', 'St. Lamia', 'Cordelica', 'Ishgria', 'Vortex', 'GGC', 'Raid', 'Trial', 'Endgame'];
   const AREA_PLATES = {
     Mistral: 'content/area/area_plate_0001.png',
     Morgan: 'content/area/area_plate_0002.png',
