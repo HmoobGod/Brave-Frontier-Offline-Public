@@ -63,38 +63,39 @@
     };
   }
 
-  function drawSubHeader(ctx, title, showBack) {
+  function drawSubHeader(ctx, state, title, showBack) {
     ctx.save();
-    ctx.fillStyle = "rgba(16, 22, 36, 0.92)";
-    ctx.fillRect(0, 152, WIDTH, 48);
-    ctx.strokeStyle = "#b8964c";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 200);
-    ctx.lineTo(WIDTH, 200);
-    ctx.stroke();
+    if (state.images.headerTitleBase) {
+      ctx.drawImage(state.images.headerTitleBase, (WIDTH - 415) / 2, 150, 415, 58);
+    } else {
+      ctx.fillStyle = "rgba(16, 22, 36, 0.92)";
+      ctx.fillRect(0, 152, WIDTH, 48);
+    }
 
-    ctx.fillStyle = "#ffe08a";
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 3;
+    ctx.fillStyle = "#ffe699";
     ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(title, WIDTH / 2, 176);
+    ctx.strokeText(title, WIDTH / 2, 179);
+    ctx.fillText(title, WIDTH / 2, 179);
 
     if (showBack) {
-      ctx.fillStyle = "#2b3650";
-      ctx.fillRect(14, 160, 88, 32);
-      ctx.strokeStyle = "#d9ad52";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(14, 160, 88, 32);
+      const btnImg = state.unitView.pressedBack ? state.images.headerTitleBtn2 : state.images.headerTitleBtn1;
+      if (btnImg) {
+        ctx.drawImage(btnImg, 12, 153, 84, 54);
+      }
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 15px sans-serif";
-      ctx.fillText("‹ BACK", 58, 176);
+      ctx.strokeText("BACK", 54, 180);
+      ctx.fillText("BACK", 54, 180);
     }
     ctx.restore();
   }
 
   function drawUnitTop(ctx, state) {
-    drawSubHeader(ctx, "UNIT MENU", false);
+    drawSubHeader(ctx, state, "UNIT MENU", false);
     for (const btn of UNIT_TOP_BUTTONS) {
       const key = state.unitView.pressedTopId === btn.id ? btn.imgDown : btn.img;
       const img = state.images[key] || state.images[btn.img];
@@ -103,7 +104,7 @@
   }
 
   function drawUnitGrid(ctx, state, title, selectedId, badgeFn) {
-    drawSubHeader(ctx, title, true);
+    drawSubHeader(ctx, state, title, true);
     const cols = 4, cellW = 136, cellH = 148, startX = 48, startY = 224;
     UNIT_IDS.forEach((uid, idx) => {
       const u = state.unitAssets[uid];
@@ -153,7 +154,7 @@
     const st = computeStats(state, uid);
     if (!u) return;
 
-    drawSubHeader(ctx, u.name + "  " + st.stars, true);
+    drawSubHeader(ctx, state, u.name + "  " + st.stars, true);
 
     if (u.full) {
       const maxW = 540, maxH = 380;
@@ -162,6 +163,9 @@
       const h = u.full.naturalHeight * sc;
       ctx.drawImage(u.full, (WIDTH - w) / 2, 206 + (maxH - h) / 2, w, h);
     }
+
+    if (state.images.arrowL) ctx.drawImage(state.images.arrowL, 12, 360, 36, 72);
+    if (state.images.arrowR) ctx.drawImage(state.images.arrowR, WIDTH - 48, 360, 36, 72);
 
     const preview = state.unitView.preview;
     if (preview && u.cgg && u.sheet) {
@@ -236,7 +240,7 @@
   }
 
   function drawManageSquad(ctx, state) {
-    drawSubHeader(ctx, "MANAGE SQUAD  (SQUAD " + (state.save.squadIndex + 1) + "/3)", true);
+    drawSubHeader(ctx, state, "MANAGE SQUAD  (SQUAD " + (state.save.squadIndex + 1) + "/3)", true);
 
     ctx.save();
     for (let i = 0; i < 3; i++) {
@@ -500,6 +504,7 @@
 
   function handlePointerDown(x, y, state) {
     state.unitView.pressedTopId = null;
+    state.unitView.pressedBack = state.unitView.sub !== "top" && x >= 12 && x <= 98 && y >= 152 && y <= 208;
     if (state.unitView.sub === "top") {
       for (const btn of UNIT_TOP_BUTTONS) {
         if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
@@ -512,9 +517,10 @@
 
   function handleTap(x, y, state, helpers) {
     state.unitView.pressedTopId = null;
+    state.unitView.pressedBack = false;
     const sub = state.unitView.sub;
 
-    if (sub !== "top" && x >= 14 && x <= 102 && y >= 156 && y <= 198) {
+    if (sub !== "top" && x >= 12 && x <= 98 && y >= 152 && y <= 208) {
       state.unitView.sub = sub === "detail" ? "box" : "top";
       helpers.setTicker("Unit Menu");
       return true;
@@ -544,6 +550,14 @@
     }
 
     if (sub === "detail") {
+      if (y >= 330 && y <= 460 && (x <= 72 || x >= WIDTH - 72)) {
+        const curIdx = Math.max(0, UNIT_IDS.indexOf(state.unitView.selectedId || "10011"));
+        const nextIdx = (curIdx + (x <= 72 ? UNIT_IDS.length - 1 : 1)) % UNIT_IDS.length;
+        state.unitView.selectedId = UNIT_IDS[nextIdx];
+        state.unitView.preview = { anim: "idle", stepIdx: 0, tick: 0 };
+        helpers.setTicker(state.unitAssets[UNIT_IDS[nextIdx]].name);
+        return true;
+      }
       if (y >= 200 && y <= 590) {
         state.unitView.preview = { anim: "atk", stepIdx: 0, tick: 0 };
         helpers.setTicker(state.unitAssets[state.unitView.selectedId].name + " — Authentic .cgs Attack!");

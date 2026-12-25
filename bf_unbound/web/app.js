@@ -834,6 +834,9 @@
       const [
         bg,
         header,
+        headerTitleBase,
+        headerTitleBtn1,
+        headerTitleBtn2,
         arenaOrb,
         badge01,
         charFrameBg,
@@ -872,6 +875,9 @@
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
         loadImage("./assets/header/header_ui.png"),
+        loadImage("./assets/header/header_title_base.png"),
+        loadImage("./assets/header/header_title_btn1.png"),
+        loadImage("./assets/header/header_title_btn2.png"),
         loadImage("./assets/header/header_arena_light_01.png"),
         loadImage("./assets/home/home_badge_01.png"),
         loadImage("./assets/home/home_character_frame_bg.png"),
@@ -910,7 +916,8 @@
       ]);
 
       state.images = {
-        bg, header, arenaOrb, badge01, charFrameBg, charFrame,
+        bg, header, headerTitleBase, headerTitleBtn1, headerTitleBtn2,
+        arenaOrb, badge01, charFrameBg, charFrame,
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
