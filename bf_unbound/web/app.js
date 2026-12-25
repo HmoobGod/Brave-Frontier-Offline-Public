@@ -245,8 +245,8 @@
         ctx.fillRect(46, 106, Math.round(138 * enPct), 20);
       }
 
-      // Top 150px metallic header frame over the bars
-      ctx.drawImage(state.images.header, 0, 0, 644, 150, -2, 0, 644, 150);
+      // Top 156px metallic header frame + crest tips over the bars
+      ctx.drawImage(state.images.header, 0, 0, 644, 156, -2, 0, 644, 156);
     }
 
     // 3 Authentic lit Arena Orbs centered inside ARENA orb circles (y=127..149)
@@ -602,9 +602,9 @@
     }
 
     if (state.images.bg) ctx.drawImage(state.images.bg, 0, 0, WIDTH, HEIGHT);
+    drawSquadStage();
     drawHeader();
     drawHomeButtons();
-    drawSquadStage();
     drawModeCarousel();
     drawTickerAndFooter();
     drawModal();
