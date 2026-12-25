@@ -709,10 +709,13 @@
   }
 
   canvas.addEventListener("pointerdown", (e) => {
+    if (canvas.setPointerCapture && e.pointerId !== undefined) {
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
     const pt = toCanvasCoords(e.clientX, e.clientY);
     state.pointerStartX = pt.x;
     state.pointerStartY = pt.y;
-    state.draggingCarousel = !state.activeModal && pt.y >= 620 && pt.y <= 970;
+    state.draggingCarousel = !state.activeModal && pt.y >= 590 && pt.y <= 980;
     state.pressedBtnId = null;
     if (!state.activeModal) {
       for (const btn of HOME_BUTTONS) {
@@ -730,14 +733,15 @@
     state.carouselOffset = pt.x - state.pointerStartX;
   });
 
-  canvas.addEventListener("pointerup", (e) => {
+  function finishPointer(e) {
+    if (state.pointerStartX === null) return;
     const pt = toCanvasCoords(e.clientX, e.clientY);
     state.pressedBtnId = null;
-    const dx = state.pointerStartX !== null ? pt.x - state.pointerStartX : 0;
+    const dx = pt.x - state.pointerStartX;
     const wasDragging = state.draggingCarousel;
     state.draggingCarousel = false;
 
-    if (!state.activeModal && wasDragging && Math.abs(dx) > 48) {
+    if (!state.activeModal && wasDragging && Math.abs(dx) > 40) {
       if (dx < 0) {
         state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
         state.carouselOffset = dx + 480;
@@ -746,7 +750,7 @@
         state.carouselOffset = dx - 480;
       }
       setTicker(MODE_BANNERS[state.modeIndex].label);
-    } else if (!state.activeModal && state.pointerStartY >= 148 && state.pointerStartY <= 502 && Math.abs(dx) > 55) {
+    } else if (!state.activeModal && state.pointerStartY >= 148 && state.pointerStartY <= 502 && Math.abs(dx) > 50) {
       // Swipe Squad Frame to switch between Squads 1-3
       state.save.squadIndex = (state.save.squadIndex + (dx < 0 ? 1 : SQUAD_PRESETS.length - 1)) % SQUAD_PRESETS.length;
       persistSave();
@@ -757,7 +761,10 @@
     }
     state.pointerStartX = null;
     state.pointerStartY = null;
-  });
+  }
+
+  canvas.addEventListener("pointerup", finishPointer);
+  canvas.addEventListener("pointercancel", finishPointer);
 
   async function loadUnitAsset(def) {
     const [sheet, cggText, idleText, atkText] = await Promise.all([
