@@ -875,6 +875,25 @@
     };
   }
 
+  async function loadMonsterAsset(mid, attrIdx) {
+    const [sheet, cggText, idleText, atkText] = await Promise.all([
+      loadImage("./assets/monster/monster_anime_" + mid + ".png"),
+      loadText("./assets/monster/monster_cgg_" + mid + ".csv"),
+      loadText("./assets/monster/monster_idle_cgs_" + mid + ".csv"),
+      loadText("./assets/monster/monster_atk_cgs_" + mid + ".csv"),
+    ]);
+    return {
+      id: "m" + mid,
+      attrIdx,
+      sheet,
+      cgg: window.BFCgsEngine.parseCgg(cggText),
+      anims: {
+        idle: window.BFCgsEngine.parseCgs(idleText),
+        atk: window.BFCgsEngine.parseCgs(atkText),
+      },
+    };
+  }
+
   async function init() {
     try {
       const [
@@ -912,6 +931,7 @@
         redBtn1,
         unitTable,
         costPlate,
+        mistralMap,
         battleBg,
         battleFooter,
         footerBase,
@@ -929,6 +949,7 @@
         uTopSell,
         uTopSell2,
         loadedUnits,
+        loadedMonsters,
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
         loadImage("./assets/common/base.jpg"),
@@ -964,6 +985,7 @@
         loadImage("./assets/common/sub_ss_r_btn1.png"),
         loadImage("./assets/party_edit/unit_table.png"),
         loadImage("./assets/party_edit/plate_total_cost.png"),
+        loadImage("./assets/battle/area_0001_iph5.jpg"),
         loadImage("./assets/battle/dungeon_battle_100100.jpg"),
         loadImage("./assets/battle/battle_footer_base_ip5.png"),
         loadImage("./assets/footer/footer_base.png"),
@@ -981,6 +1003,7 @@
         loadImage("./assets/unit_top/unit_top_sell_btn1.png"),
         loadImage("./assets/unit_top/unit_top_sell_btn2.png"),
         Promise.all(Object.values(UNIT_POOL).map(loadUnitAsset)),
+        Promise.all([loadMonsterAsset("0002", 1), loadMonsterAsset("0003", 2)]),
       ]);
 
       state.images = {
@@ -989,12 +1012,14 @@
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
-        itemFrameBg, skillFrameBg, unitSelectorBg, blueBtn1, blueBtn2, redBtn1, unitTable, costPlate, battleBg, battleFooter,
+        itemFrameBg, skillFrameBg, unitSelectorBg, blueBtn1, blueBtn2, redBtn1, unitTable, costPlate, mistralMap, battleBg, battleFooter,
         footerBase, footerBtn,
         uTopEdit, uTopEdit2, uTopBox, uTopBox2, uTopMix, uTopMix2,
         uTopEvo, uTopEvo2, uTopEqp, uTopEqp2, uTopSell, uTopSell2,
       };
       for (const u of loadedUnits) state.unitAssets[u.id] = u;
+      state.monsterAssets = {};
+      for (const m of loadedMonsters) state.monsterAssets[m.id] = m;
       buildSquadFromPreset(state.save.squadIndex);
 
       state.bgm = new Audio("./assets/bgm/bgm_home_mypage.mp3");

@@ -14,8 +14,8 @@
       karma: 1200,
       exp: 35,
       waves: [
-        [{ uid: "30011", name: "Earth Lance", hp: 900, atk: 140 }],
-        [{ uid: "20011", name: "Ice Selena", hp: 1050, atk: 155 }, { uid: "30011", name: "Earth Lance", hp: 950, atk: 145 }],
+        [{ uid: "m0002", name: "Mistral Slime", hp: 850, atk: 120 }, { uid: "m0003", name: "Forest Slime", hp: 850, atk: 120 }],
+        [{ uid: "m0003", name: "Forest Slime", hp: 1000, atk: 135 }, { uid: "m0002", name: "Mistral Slime", hp: 950, atk: 130 }],
         [{ uid: "10011", name: "Fire Knight Vargas", hp: 1850, atk: 210, isBoss: true }],
       ],
     },
@@ -27,8 +27,8 @@
       karma: 2000,
       exp: 50,
       waves: [
-        [{ uid: "40011", name: "Thunder Eze", hp: 1100, atk: 180 }, { uid: "20011", name: "Ice Selena", hp: 1100, atk: 165 }],
-        [{ uid: "50011", name: "Light Atro", hp: 1250, atk: 185 }, { uid: "30011", name: "Earth Lance", hp: 1250, atk: 175 }],
+        [{ uid: "m0003", name: "Forest Slime", hp: 1100, atk: 155 }, { uid: "m0003", name: "Forest Slime", hp: 1100, atk: 155 }],
+        [{ uid: "m0002", name: "Mistral Slime", hp: 1200, atk: 165 }, { uid: "m0003", name: "Forest Slime", hp: 1200, atk: 165 }],
         [{ uid: "30011", name: "Earth Lance", hp: 2400, atk: 240, isBoss: true }],
       ],
     },
@@ -40,8 +40,8 @@
       karma: 3200,
       exp: 75,
       waves: [
-        [{ uid: "10011", name: "Fire Knight Vargas", hp: 1400, atk: 210 }, { uid: "40011", name: "Thunder Eze", hp: 1350, atk: 220 }],
-        [{ uid: "20011", name: "Ice Selena", hp: 1500, atk: 205 }, { uid: "50011", name: "Light Atro", hp: 1500, atk: 215 }],
+        [{ uid: "m0002", name: "Mistral Slime", hp: 1300, atk: 180 }, { uid: "m0003", name: "Forest Slime", hp: 1300, atk: 180 }],
+        [{ uid: "20011", name: "Ice Selena", hp: 1500, atk: 205 }, { uid: "40011", name: "Thunder Eze", hp: 1450, atk: 215 }],
         [{ uid: "10011", name: "Fire Knight Vargas", hp: 2200, atk: 260, isBoss: true }, { uid: "50011", name: "Light Atro", hp: 2000, atk: 240, isBoss: true }],
       ],
     },
@@ -85,6 +85,7 @@
         attrIdx: u.attrIdx,
         sheet: u.sheet,
         thumb: state.unitAssets[u.id].thumb,
+        full: state.unitAssets[u.id].full,
         cgg: u.cgg,
         anims: u.anims,
         maxHp,
@@ -92,6 +93,7 @@
         atk,
         bb: 50,
         acted: false,
+        guarding: false,
         anim: "idle",
         stepIdx: 0,
         tick: 0,
@@ -102,7 +104,7 @@
     const b = {
       quest,
       waveIdx: 0,
-      phase: "player", // player | enemy | victory | defeat
+      phase: "player",
       heroes,
       enemies: [],
       targetIdx: 0,
@@ -114,6 +116,11 @@
       autoTick: 0,
       enemyTurnTick: 0,
       rewardsGranted: false,
+      itemsOpen: false,
+      items: [
+        { id: "cure", name: "Cure (+400 HP All)", count: 5 },
+        { id: "fujin", name: "Fujin Potion (Full BB All)", count: 2 },
+      ],
     };
     spawnWave(b, state, 0);
     return b;
@@ -125,12 +132,12 @@
     b.targetIdx = 0;
     const waveDef = b.quest.waves[waveIdx];
     b.enemies = waveDef.map((e, idx) => {
-      const asset = state.unitAssets[e.uid] || state.unitAssets["10011"];
+      const asset = (state.monsterAssets && state.monsterAssets[e.uid]) || state.unitAssets[e.uid] || state.unitAssets["10011"];
       return {
         uid: e.uid,
         name: e.name,
         isBoss: Boolean(e.isBoss),
-        attrIdx: asset.attrIdx,
+        attrIdx: asset.attrIdx || 0,
         sheet: asset.sheet,
         cgg: asset.cgg,
         anims: asset.anims,
@@ -143,22 +150,38 @@
         pos: ENEMY_POS[idx % ENEMY_POS.length],
       };
     });
-    for (const h of b.heroes) h.acted = false;
+    for (const h of b.heroes) {
+      h.acted = false;
+      h.guarding = false;
+    }
   }
 
   function addFloat(b, text, x, y, color) {
     b.floats.push({ text, x, y, color: color || "#ffffff", life: 45 });
   }
 
-  function triggerHeroAction(b, heroIdx, isBB) {
+  function triggerHeroAction(b, heroIdx, mode) {
+    // mode: "atk" | "bb" | "guard"
     if (b.phase !== "player") return;
     const h = b.heroes[heroIdx];
     if (!h || h.hp <= 0 || h.acted) return;
+
+    if (mode === "guard") {
+      h.acted = true;
+      h.guarding = true;
+      addFloat(b, "GUARD", h.pos.x, h.pos.y - 36, "#7ce8ff");
+      if (b.heroes.every((u) => u.hp <= 0 || u.acted)) {
+        b.phase = "enemy";
+        b.enemyTurnTick = 28;
+      }
+      return;
+    }
 
     const livingEnemies = b.enemies.filter((e) => e.hp > 0);
     if (livingEnemies.length === 0) return;
 
     h.acted = true;
+    h.guarding = false;
     h.anim = "atk";
     h.stepIdx = 0;
     h.tick = 0;
@@ -168,10 +191,10 @@
     b.lastHitTime = now;
     if (isSpark) b.sparkCount += 1;
 
-    const useBB = isBB && h.bb >= 100;
+    const useBB = mode === "bb" && h.bb >= 100;
     if (useBB) {
       h.bb = 0;
-      b.bbBanner = { text: h.name + " — BRAVE BURST!", life: 60 };
+      b.bbBanner = { text: h.name + " — BRAVE BURST!", full: h.full, life: 54 };
     } else {
       h.bb = Math.min(100, h.bb + 35);
     }
@@ -184,7 +207,6 @@
       if (isSpark) addFloat(b, "SPARK!", t.pos.x, t.pos.y - 72, "#ffeb3b");
     }
 
-    // Check if wave cleared
     if (b.enemies.every((e) => e.hp <= 0)) {
       if (b.waveIdx + 1 < b.quest.waves.length) {
         b.phase = "wave_clear";
@@ -195,7 +217,6 @@
       return;
     }
 
-    // Check if all living heroes acted -> start enemy turn
     if (b.heroes.every((u) => u.hp <= 0 || u.acted)) {
       b.phase = "enemy";
       b.enemyTurnTick = 28;
@@ -203,7 +224,6 @@
   }
 
   function advanceBattle(b, state, helpers) {
-    // Advance hero & enemy .cgs animations
     for (const list of [b.heroes, b.enemies]) {
       for (const u of list) {
         const seq = u.anims[u.anim] || u.anims.idle;
@@ -236,7 +256,7 @@
       if (b.autoTick >= 12) {
         b.autoTick = 0;
         const nextIdx = b.heroes.findIndex((h) => h.hp > 0 && !h.acted);
-        if (nextIdx !== -1) triggerHeroAction(b, nextIdx, b.heroes[nextIdx].bb >= 100);
+        if (nextIdx !== -1) triggerHeroAction(b, nextIdx, b.heroes[nextIdx].bb >= 100 ? "bb" : "atk");
       }
     } else if (b.phase === "wave_clear") {
       b.enemyTurnTick -= 1;
@@ -251,14 +271,18 @@
           e.stepIdx = 0;
           e.tick = 0;
           const target = livingHeroes[Math.floor(Math.random() * livingHeroes.length)];
-          const dmg = Math.round(e.atk * (0.85 + Math.random() * 0.3));
+          const guardMult = target.guarding ? 0.5 : 1.0;
+          const dmg = Math.round(e.atk * guardMult * (0.85 + Math.random() * 0.3));
           target.hp = Math.max(0, target.hp - dmg);
-          addFloat(b, "-" + dmg, target.pos.x, target.pos.y - 36, "#ff7070");
+          addFloat(b, "-" + dmg, target.pos.x, target.pos.y - 36, target.guarding ? "#7ce8ff" : "#ff7070");
         }
         if (b.heroes.every((h) => h.hp <= 0)) {
           b.phase = "defeat";
         } else {
-          for (const h of b.heroes) h.acted = false;
+          for (const h of b.heroes) {
+            h.acted = false;
+            h.guarding = false;
+          }
           b.phase = "player";
         }
       }
@@ -276,9 +300,9 @@
   }
 
   function drawQuestMap(ctx, state) {
-    if (state.images.menuBg) ctx.drawImage(state.images.menuBg, 0, 0, WIDTH, HEIGHT);
+    if (state.images.mistralMap) ctx.drawImage(state.images.mistralMap, 0, 0, WIDTH, HEIGHT);
+    else if (state.images.menuBg) ctx.drawImage(state.images.menuBg, 0, 0, WIDTH, HEIGHT);
 
-    // Authentic left-aligned Back + Mistral title bar
     if (state.images.headerTitleBase) ctx.drawImage(state.images.headerTitleBase, 0, 186, 415, 76);
     if (state.images.headerTitleBtn1) ctx.drawImage(state.images.headerTitleBtn1, 4, 190, 92, 68);
     ctx.save();
@@ -287,11 +311,10 @@
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 22px sans-serif";
-    ctx.strokeText("Mistral — Adventurer's Prairie", 108, 224);
-    ctx.fillText("Mistral — Adventurer's Prairie", 108, 224);
+    ctx.font = "bold 20px sans-serif";
+    ctx.strokeText("Mistral — Prairie", 108, 224);
+    ctx.fillText("Mistral — Prairie", 108, 224);
 
-    // 3 Authentic Mistral Quest Stages
     MISTRAL_QUESTS.forEach((q, idx) => {
       const qy = 296 + idx * 144;
       if (state.images.blueBtn1) ctx.drawImage(state.images.blueBtn1, 36, qy, WIDTH - 72, 124);
@@ -312,12 +335,8 @@
     const b = state.battle;
     advanceBattle(b, state, helpers);
 
-    // Upper Battle Arena (y = 0..640)
-    if (state.images.battleBg) {
-      ctx.drawImage(state.images.battleBg, 0, 0, WIDTH, 640);
-    }
+    if (state.images.battleBg) ctx.drawImage(state.images.battleBg, 0, 0, WIDTH, 640);
 
-    // Wave indicator bar at top
     ctx.save();
     ctx.fillStyle = "rgba(10, 14, 24, 0.78)";
     ctx.fillRect(0, 0, WIDTH, 48);
@@ -329,7 +348,6 @@
     ctx.fillText(waveLabel, WIDTH / 2, 24);
     ctx.restore();
 
-    // Draw Enemies (mirrored facing right)
     b.enemies.forEach((e, idx) => {
       if (e.hp <= 0) return;
       const seq = e.anims[e.anim] || e.anims.idle;
@@ -346,7 +364,6 @@
           ctx.restore();
         }
       }
-      // Enemy HP bar
       const bw = 110, bh = 10, bx = e.pos.x - bw / 2, by = e.pos.y + 36;
       ctx.fillStyle = "#111";
       ctx.fillRect(bx, by, bw, bh);
@@ -359,7 +376,6 @@
       }
     });
 
-    // Draw Player 5-Unit Squad (facing left)
     b.heroes.forEach((h) => {
       if (h.hp <= 0) return;
       const seq = h.anims[h.anim] || h.anims.idle;
@@ -375,7 +391,7 @@
       }
     });
 
-    // Floating Damage & SPARK text
+    // Floating Damage, SPARK, and Full-Art BB Cut-In Portrait
     ctx.save();
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 4;
@@ -388,18 +404,24 @@
       ctx.fillText(f.text, f.x, f.y);
     }
     if (b.bbBanner) {
-      ctx.fillStyle = "rgba(10, 20, 60, 0.85)";
-      ctx.fillRect(0, 250, WIDTH, 60);
+      ctx.fillStyle = "rgba(8, 16, 48, 0.85)";
+      ctx.fillRect(0, 170, WIDTH, 210);
+      if (b.bbBanner.full) {
+        const sc = Math.min(360 / b.bbBanner.full.naturalWidth, 200 / b.bbBanner.full.naturalHeight, 1);
+        const w = b.bbBanner.full.naturalWidth * sc;
+        const h = b.bbBanner.full.naturalHeight * sc;
+        ctx.drawImage(b.bbBanner.full, (WIDTH - w) / 2, 175 + (200 - h) / 2, w, h);
+      }
       ctx.strokeStyle = "#ffd466";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(0, 250, WIDTH, 60);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, 170, WIDTH, 210);
       ctx.fillStyle = "#ffe08a";
       ctx.font = "bold 24px sans-serif";
-      ctx.fillText(b.bbBanner.text, WIDTH / 2, 280);
+      ctx.strokeText(b.bbBanner.text, WIDTH / 2, 355);
+      ctx.fillText(b.bbBanner.text, WIDTH / 2, 355);
     }
     ctx.restore();
 
-    // Lower Battle Command Panel (y = 640..1136)
     ctx.fillStyle = "#111520";
     ctx.fillRect(0, 640, WIDTH, HEIGHT - 640);
     if (state.images.battleFooter) {
@@ -409,10 +431,10 @@
     b.heroes.forEach((h, idx) => {
       const t = CMD_TILES[idx];
       ctx.save();
-      ctx.fillStyle = h.hp <= 0 ? "#1a1111" : (h.acted ? "#1a1f2b" : "#222b3e");
+      ctx.fillStyle = h.hp <= 0 ? "#1a1111" : (h.guarding ? "#162a3a" : (h.acted ? "#1a1f2b" : "#222b3e"));
       ctx.fillRect(t.x, t.y, t.w, t.h);
-      ctx.strokeStyle = h.bb >= 100 && !h.acted ? "#ffd466" : "#8c7a52";
-      ctx.lineWidth = h.bb >= 100 && !h.acted ? 3 : 1.5;
+      ctx.strokeStyle = h.guarding ? "#7ce8ff" : (h.bb >= 100 && !h.acted ? "#ffd466" : "#8c7a52");
+      ctx.lineWidth = (h.guarding || (h.bb >= 100 && !h.acted)) ? 3 : 1.5;
       ctx.strokeRect(t.x, t.y, t.w, t.h);
 
       if (h.thumb) {
@@ -426,11 +448,10 @@
 
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = h.guarding ? "#7ce8ff" : "#ffffff";
       ctx.font = "bold 15px sans-serif";
-      ctx.fillText(h.name.split(" ").pop(), t.x + 114, t.y + 22);
+      ctx.fillText(h.name.split(" ").pop() + (h.guarding ? " [GUARD]" : ""), t.x + 114, t.y + 22);
 
-      // HP Bar
       ctx.fillStyle = "#111";
       ctx.fillRect(t.x + 114, t.y + 40, 174, 16);
       ctx.fillStyle = "#2ecc40";
@@ -439,7 +460,6 @@
       ctx.font = "bold 12px sans-serif";
       ctx.fillText("HP " + h.hp + "/" + h.maxHp, t.x + 118, t.y + 48);
 
-      // BB Gauge
       ctx.fillStyle = "#111";
       ctx.fillRect(t.x + 114, t.y + 68, 174, 16);
       ctx.fillStyle = h.bb >= 100 ? "#ffd466" : "#29b6f6";
@@ -450,24 +470,46 @@
       ctx.restore();
     });
 
-    // Bottom AUTO & RETREAT buttons
-    if (state.images.blueBtn1) ctx.drawImage(state.images.blueBtn1, 324, 900, 146, 112);
-    if (state.images.redBtn1)  ctx.drawImage(state.images.redBtn1,  478, 900, 146, 112);
+    // Bottom ITEMS, AUTO, RETREAT buttons
+    if (state.images.blueBtn1) {
+      ctx.drawImage(state.images.blueBtn1, 324, 900, 96, 112);
+      ctx.drawImage(state.images.blueBtn1, 426, 900, 96, 112);
+    }
+    if (state.images.redBtn1) ctx.drawImage(state.images.redBtn1, 528, 900, 96, 112);
     ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 3;
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillStyle = b.itemsOpen ? "#ffd466" : "#ffffff";
+    ctx.strokeText("ITEMS", 372, 956); ctx.fillText("ITEMS", 372, 956);
     ctx.fillStyle = b.autoBattle ? "#ffd466" : "#ffffff";
-    ctx.font = "bold 20px sans-serif";
-    ctx.strokeText(b.autoBattle ? "AUTO ON" : "AUTO", 397, 956);
-    ctx.fillText(b.autoBattle ? "AUTO ON" : "AUTO", 397, 956);
+    ctx.strokeText(b.autoBattle ? "AUTO" : "AUTO", 474, 956); ctx.fillText(b.autoBattle ? "AUTO" : "AUTO", 474, 956);
     ctx.fillStyle = "#ffffff";
-    ctx.strokeText("RETREAT", 551, 956);
-    ctx.fillText("RETREAT", 551, 956);
+    ctx.strokeText("EXIT", 576, 956); ctx.fillText("EXIT", 576, 956);
     ctx.restore();
 
-    // Victory / Defeat overlay
+    // Battle Items Drawer
+    if (b.itemsOpen) {
+      ctx.save();
+      ctx.fillStyle = "rgba(12, 16, 28, 0.94)";
+      ctx.fillRect(24, 660, WIDTH - 48, 224);
+      ctx.strokeStyle = "#d9ad52";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 660, WIDTH - 48, 224);
+      b.items.forEach((it, idx) => {
+        const iy = 684 + idx * 92;
+        if (state.images.blueBtn1) ctx.drawImage(state.images.blueBtn1, 48, iy, WIDTH - 96, 74);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = it.count > 0 ? "#ffffff" : "#888888";
+        ctx.font = "bold 19px sans-serif";
+        ctx.fillText(it.name + "   (x" + it.count + ")", WIDTH / 2, iy + 37);
+      });
+      ctx.restore();
+    }
+
     if (b.phase === "victory" || b.phase === "defeat") {
       ctx.save();
       ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
@@ -505,7 +547,6 @@
   }
 
   function handleTap(x, y, dy, state, helpers) {
-    // Quest Map
     if (!state.battle) {
       if (x >= 4 && x <= 98 && y >= 186 && y <= 262) {
         state.activeTab = "Home";
@@ -523,7 +564,6 @@
       return false;
     }
 
-    // Active Battle
     const b = state.battle;
     if (b.phase === "victory" || b.phase === "defeat") {
       if (y >= 540 && y <= 660) {
@@ -534,19 +574,34 @@
       return true;
     }
 
-    // AUTO button
-    if (x >= 324 && x <= 470 && y >= 900 && y <= 1012) {
-      b.autoBattle = !b.autoBattle;
-      return true;
+    // ITEMS / AUTO / EXIT
+    if (y >= 900 && y <= 1012) {
+      if (x >= 324 && x <= 420) { b.itemsOpen = !b.itemsOpen; return true; }
+      if (x >= 426 && x <= 522) { b.autoBattle = !b.autoBattle; return true; }
+      if (x >= 528 && x <= 624) { state.battle = null; helpers.switchBgm("home"); return true; }
     }
-    // RETREAT button
-    if (x >= 478 && x <= 624 && y >= 900 && y <= 1012) {
-      state.battle = null;
-      helpers.switchBgm("home");
+
+    if (b.itemsOpen) {
+      b.items.forEach((it, idx) => {
+        const iy = 684 + idx * 92;
+        if (x >= 48 && x <= WIDTH - 48 && y >= iy && y <= iy + 74 && it.count > 0) {
+          it.count -= 1;
+          for (const h of b.heroes) {
+            if (h.hp <= 0) continue;
+            if (it.id === "cure") {
+              h.hp = Math.min(h.maxHp, h.hp + 400);
+              addFloat(b, "+400", h.pos.x, h.pos.y - 36, "#66ff99");
+            } else if (it.id === "fujin") {
+              h.bb = 100;
+              addFloat(b, "BB MAX!", h.pos.x, h.pos.y - 36, "#ffd466");
+            }
+          }
+          b.itemsOpen = false;
+        }
+      });
       return true;
     }
 
-    // Tap enemy to switch target
     if (y < 640) {
       b.enemies.forEach((e, idx) => {
         if (e.hp > 0 && Math.abs(x - e.pos.x) < 70 && Math.abs(y - e.pos.y) < 70) {
@@ -556,12 +611,11 @@
       return true;
     }
 
-    // Tap or Swipe-Up on hero command tile
     for (let idx = 0; idx < CMD_TILES.length; idx++) {
       const t = CMD_TILES[idx];
       if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) {
-        const swipeUp = dy < -35;
-        triggerHeroAction(b, idx, swipeUp);
+        const mode = dy < -35 ? "bb" : (dy > 35 ? "guard" : "atk");
+        triggerHeroAction(b, idx, mode);
         return true;
       }
     }
