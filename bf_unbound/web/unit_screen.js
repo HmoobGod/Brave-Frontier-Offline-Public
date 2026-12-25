@@ -63,17 +63,18 @@
     };
   }
 
-  function drawSubHeader(ctx, state, title) {
+  const UNIT_TYPES = { "10011": "Breaker", "20011": "Anima", "30011": "Guardian", "40011": "Breaker", "50011": "Lord" };
+  const ELEM_COLORS = ["#e53935", "#1e88e5", "#43a047", "#fdd835", "#e0e0e0", "#8e24aa"];
+
+  function drawSubHeader(ctx, state, title, opts) {
+    const o = opts || {};
     ctx.save();
     if (state.images.headerTitleBase) {
       ctx.drawImage(state.images.headerTitleBase, 0, 186, 415, 76);
     }
 
-    // header_title_btn1/2.png already contains the authentic "Back" text
     const btnImg = state.unitView.pressedBack ? state.images.headerTitleBtn2 : state.images.headerTitleBtn1;
-    if (btnImg) {
-      ctx.drawImage(btnImg, 4, 190, 92, 68);
-    }
+    if (btnImg) ctx.drawImage(btnImg, 4, 190, 92, 68);
 
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 4;
@@ -81,16 +82,36 @@
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "left";
     ctx.font = "bold 22px sans-serif";
-    ctx.strokeText(title, 108, 224);
-    ctx.fillText(title, 108, 224);
+    ctx.strokeText(title, 108, o.sortText ? 213 : 224);
+    ctx.fillText(title, 108, o.sortText ? 213 : 224);
+
+    if (o.sortText) {
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillStyle = "#ffe08a";
+      ctx.strokeText(o.sortText, 108, 240);
+      ctx.fillText(o.sortText, 108, 240);
+    }
+
+    if (o.showFilter) {
+      if (state.images.redBtn1) ctx.drawImage(state.images.redBtn1, 424, 192, 104, 66);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 17px sans-serif";
+      ctx.strokeText("Filter", 476, 225);
+      ctx.fillText("Filter", 476, 225);
+
+      ctx.textAlign = "right";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeText(UNIT_IDS.length + "/50", 628, 212);
+      ctx.fillText(UNIT_IDS.length + "/50", 628, 212);
+    }
     ctx.restore();
   }
 
   function drawBlueMarbleButton(ctx, state, x, y, w, h, pressed) {
     const img = pressed ? state.images.blueBtn2 : state.images.blueBtn1;
-    if (img) {
-      ctx.drawImage(img, x, y, w, h);
-    }
+    if (img) ctx.drawImage(img, x, y, w, h);
   }
 
   function drawUnitTop(ctx, state) {
@@ -99,7 +120,6 @@
       const pressed = state.unitView.pressedTopId === btn.id;
       drawBlueMarbleButton(ctx, state, btn.x, btn.y, btn.w, btn.h, pressed);
       if (btn.id === "eqp") {
-        // unit_top_eqp_btn1.png in Drive is a red JP placeholder; render matching EN label
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -119,8 +139,9 @@
   }
 
   function drawUnitGrid(ctx, state, title, selectedId, badgeFn) {
-    drawSubHeader(ctx, state, title);
-    const cols = 4, cellW = 136, cellH = 144, startX = 48, startY = 278;
+    drawSubHeader(ctx, state, title, { sortText: "Sort Level", showFilter: true });
+    const inParty = new Set(state.save.squads[state.save.squadIndex] || []);
+    const cols = 5, cellW = 122, cellH = 126, startX = 18, startY = 278;
     UNIT_IDS.forEach((uid, idx) => {
       const u = state.unitAssets[uid];
       if (!u) return;
@@ -129,42 +150,52 @@
       const x = startX + col * cellW, y = startY + row * cellH;
 
       ctx.save();
-      if (state.images.itemFrameBg) {
-        ctx.drawImage(state.images.itemFrameBg, x, y, 118, 134);
-      } else {
-        ctx.fillStyle = "rgba(14, 18, 30, 0.85)";
-        ctx.fillRect(x, y, 118, 134);
-      }
-      if (selectedId === uid) {
-        ctx.strokeStyle = "#ffd466";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x, y, 118, 134);
+      if (u.thumb) ctx.drawImage(u.thumb, x + 4, y + 4, 104, 104);
+      ctx.strokeStyle = selectedId === uid ? "#ffffff" : (ELEM_COLORS[u.attrIdx] || "#d9ad52");
+      ctx.lineWidth = selectedId === uid ? 4 : 3;
+      ctx.strokeRect(x + 4, y + 4, 104, 104);
+
+      if (state.images.attrMark) {
+        ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, x + 2, y + 2, 24, 24);
       }
 
-      if (u.thumb) ctx.drawImage(u.thumb, x + 8, y + 6, 102, 102);
-      if (state.images.attrMark) {
-        ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, x + 86, y + 84, 24, 24);
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 3;
+      ctx.textBaseline = "middle";
+
+      if (inParty.has(uid)) {
+        ctx.fillStyle = "#ffd466";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeText("PARTY", x + 56, y + 14);
+        ctx.fillText("PARTY", x + 56, y + 14);
       }
 
       if (badgeFn) {
         const b = badgeFn(uid, st);
         if (b) {
-          ctx.fillStyle = "rgba(180, 40, 40, 0.9)";
-          ctx.fillRect(x + 8, y + 6, 102, 22);
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 12px sans-serif";
+          ctx.fillStyle = "rgba(0,0,0,0.65)";
+          ctx.fillRect(x + 4, y + 40, 104, 26);
+          ctx.fillStyle = "#ffe08a";
+          ctx.font = "bold 14px sans-serif";
           ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(b, x + 59, y + 17);
+          ctx.fillText(b, x + 56, y + 53);
         }
       }
 
-      ctx.fillStyle = "#fff5d6";
-      ctx.font = "bold 13px sans-serif";
+      // Unit Type (bottom-left) & Lv (bottom-center) matching Reborn
+      ctx.textAlign = "left";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeText(UNIT_TYPES[uid] || "Lord", x + 8, y + 84);
+      ctx.fillText(UNIT_TYPES[uid] || "Lord", x + 8, y + 84);
+
       ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const shortName = u.name.split(" ").pop();
-      ctx.fillText(shortName + " Lv." + st.lv, x + 59, y + 121);
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillStyle = st.lv >= st.maxLv ? "#ffd466" : "#ffffff";
+      const lvText = st.lv >= st.maxLv ? "Lv.MAX" : "Lv." + st.lv;
+      ctx.strokeText(lvText, x + 56, y + 100);
+      ctx.fillText(lvText, x + 56, y + 100);
       ctx.restore();
     });
   }
@@ -268,34 +299,53 @@
     ctx.restore();
   }
 
+  // 2-1-2 Diamond formation matching Reborn Manage Squad (Back-L, Back-R, Center Leader, Front-L, Front-R)
+  const SQUAD_POSITIONS = [
+    { x: 165, y: 404 },
+    { x: 475, y: 404 },
+    { x: 320, y: 556 },
+    { x: 165, y: 708 },
+    { x: 475, y: 708 },
+  ];
+
   function drawManageSquad(ctx, state) {
     drawSubHeader(ctx, state, "Manage Squad");
 
+    // Top-right Change Leader & Change Position buttons
+    drawBlueMarbleButton(ctx, state, 424, 192, 100, 66, false);
+    drawBlueMarbleButton(ctx, state, 530, 192, 100, 66, false);
     ctx.save();
-    for (let i = 0; i < 3; i++) {
-      const bx = 48 + i * 186;
-      const active = state.save.squadIndex === i;
-      if (state.images.unitSelectorBg) {
-        ctx.globalAlpha = active ? 1 : 0.65;
-        ctx.drawImage(state.images.unitSelectorBg, bx, 268, 172, 44);
-        ctx.globalAlpha = 1;
-      } else {
-        ctx.fillStyle = active ? "#3f4f73" : "#1a2030";
-        ctx.fillRect(bx, 272, 172, 36);
-      }
-      ctx.fillStyle = active ? "#ffd466" : "#cfd6e6";
-      ctx.font = "bold 16px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("SQUAD " + (i + 1), bx + 86, 290);
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 3;
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 14px sans-serif";
+    ctx.strokeText("Change", 474, 215); ctx.fillText("Change", 474, 215);
+    ctx.strokeText("Leader", 474, 235); ctx.fillText("Leader", 474, 235);
+    ctx.strokeText("Swap", 580, 215);   ctx.fillText("Swap", 580, 215);
+    ctx.strokeText("Slot", 580, 235);   ctx.fillText("Slot", 580, 235);
+
+    // Authentic COST plate (plate_total_cost.png)
+    if (state.images.costPlate) {
+      ctx.drawImage(state.images.costPlate, 222, 268, 196, 44);
     }
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillStyle = "#ffe08a";
+    ctx.strokeText("25 / 50", 354, 290);
+    ctx.fillText("25 / 50", 354, 290);
     ctx.restore();
 
-    const frameY = 318;
-    if (state.images.charFrameBg) ctx.drawImage(state.images.charFrameBg, -2, frameY, 644, 354);
-    if (state.images.charFrame) ctx.drawImage(state.images.charFrame, -2, frameY, 644, 354);
-
+    // Draw 5 units on authentic circular magic pedestals (unit_table.png)
     state.squad.forEach((u, idx) => {
+      const pos = SQUAD_POSITIONS[idx];
+      const st = computeStats(state, u.id);
+
+      if (state.images.unitTable) {
+        ctx.drawImage(state.images.unitTable, pos.x - 97, pos.y - 34, 194, 104);
+      }
+
+      // Live .cgs sprite standing on pedestal
       const seq = u.anims[u.currentAnim];
       if (seq && seq.length > 0 && u.cgg && u.sheet) {
         const step = seq[u.stepIdx];
@@ -303,48 +353,90 @@
         if (frame) {
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          global.BFCgsEngine.drawCggFrame(ctx, u.sheet, frame, u.slotX + step.offsetX * 1.5, frameY + 225 + step.offsetY * 1.5, 1.5);
+          global.BFCgsEngine.drawCggFrame(ctx, u.sheet, frame, pos.x + step.offsetX * 1.4, pos.y + 12 + step.offsetY * 1.4, 1.4);
           ctx.restore();
         }
       }
-      if (state.images.attrMark) {
-        ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, u.orbX - 15, frameY + 306, 30, 30);
-      }
+
       if (u.isLeader && state.images.leaderIcon) {
-        ctx.drawImage(state.images.leaderIcon, u.slotX - 42, frameY + 26, 84, 14);
+        ctx.drawImage(state.images.leaderIcon, pos.x - 48, pos.y + 18, 96, 16);
       }
-      if (state.unitView.selectedSlot === idx) {
-        ctx.save();
-        ctx.strokeStyle = "#ffd466";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(idx * 128 + 6, frameY + 10, 116, 334);
-        ctx.restore();
+
+      // Dark stat bar directly under pedestal matching Reborn
+      const bx = pos.x - 134, by = pos.y + 38, bw = 268, bh = 52;
+      ctx.save();
+      ctx.fillStyle = "rgba(16, 18, 26, 0.88)";
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = state.unitView.selectedSlot === idx ? "#ffd466" : "#8c7a52";
+      ctx.lineWidth = state.unitView.selectedSlot === idx ? 3 : 1.5;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      if (state.images.attrMark) {
+        ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, bx - 12, by - 10, 26, 26);
       }
+
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillStyle = "#ffe08a";
+      ctx.textAlign = "left";
+      ctx.fillText("Lv." + st.lv, bx + 20, by + 15);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "right";
+      ctx.fillText("HP " + st.hp, bx + bw - 12, by + 15);
+
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = "#dde3f0";
+      ctx.textAlign = "center";
+      ctx.fillText("ATK " + st.atk + "   DEF " + st.def + "   REC " + st.rec, bx + bw / 2, by + 37);
+      ctx.restore();
     });
 
-    ctx.save();
-    drawPanelBg(ctx, state, 24, 682, WIDTH - 48, 282);
+    // Left / right arrows to switch Squads 1-3
+    if (state.images.arrowL) ctx.drawImage(state.images.arrowL, 8, 520, 38, 76);
+    if (state.images.arrowR) ctx.drawImage(state.images.arrowR, WIDTH - 46, 520, 38, 76);
 
-    ctx.fillStyle = "#ffe08a";
+    // Squad dots + Squad pill
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(WIDTH / 2 + (i - 1) * 26, 822, i === state.save.squadIndex ? 6 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = i === state.save.squadIndex ? "#ffffff" : "rgba(255,255,255,0.35)";
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(18, 22, 34, 0.9)";
+    ctx.fillRect(WIDTH - 134, 804, 122, 36);
+    ctx.strokeStyle = "#b8964c";
+    ctx.strokeRect(WIDTH - 134, 804, 122, 36);
+    ctx.fillStyle = "#ffffff";
     ctx.font = "bold 16px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const slotLabel = state.unitView.selectedSlot === 2 ? "LEADER (Slot 3)" : "Slot " + (state.unitView.selectedSlot + 1);
-    ctx.fillText("Tap a slot above, then tap a unit for " + slotLabel, WIDTH / 2, 712);
+    ctx.fillText("Squad " + (state.save.squadIndex + 1), WIDTH - 73, 822);
 
-    UNIT_IDS.forEach((uid, idx) => {
-      const u = state.unitAssets[uid];
-      if (!u) return;
-      const st = computeStats(state, uid);
-      const x = 44 + idx * 112, y = 744;
-      if (u.thumb) ctx.drawImage(u.thumb, x, y, 100, 100);
-      if (state.images.attrMark) {
-        ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, x + 74, y + 74, 24, 24);
-      }
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(u.name.split(" ").pop() + " Lv." + st.lv, x + 50, y + 118);
-    });
+    // Authentic Leader Skill bar above ticker
+    const leader = state.squad[2];
+    const lsSt = leader ? computeStats(state, leader.id) : computeStats(state, "10011");
+    ctx.fillStyle = "rgba(10, 12, 18, 0.92)";
+    ctx.fillRect(0, 846, WIDTH, 118);
+    ctx.strokeStyle = "#8c7a52";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 846); ctx.lineTo(WIDTH, 846); ctx.stroke();
+
+    ctx.fillStyle = "#c62828";
+    ctx.fillRect(10, 854, 146, 28);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Leader Skill", 83, 868);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 17px sans-serif";
+    const parts = lsSt.ls.split(":");
+    ctx.fillText(parts[0] || "Leader Skill", 170, 868);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText((parts[1] || lsSt.ls).trim(), 16, 906);
     ctx.restore();
   }
 
@@ -509,11 +601,11 @@
   }
 
   function hitGridUnit(x, y) {
-    const cols = 4, cellW = 136, cellH = 144, startX = 48, startY = 278;
+    const cols = 5, cellW = 122, cellH = 126, startX = 18, startY = 278;
     for (let idx = 0; idx < UNIT_IDS.length; idx++) {
       const col = idx % cols, row = Math.floor(idx / cols);
       const bx = startX + col * cellW, by = startY + row * cellH;
-      if (x >= bx && x <= bx + 118 && y >= by && y <= by + 134) return UNIT_IDS[idx];
+      if (x >= bx && x <= bx + 112 && y >= by && y <= by + 112) return UNIT_IDS[idx];
     }
     return null;
   }
@@ -588,29 +680,30 @@
     }
 
     if (sub === "squad") {
-      if (y >= 272 && y <= 310) {
-        for (let i = 0; i < 3; i++) {
-          const bx = 48 + i * 186;
-          if (x >= bx && x <= bx + 172) {
-            state.save.squadIndex = i;
-            helpers.persistSave();
-            helpers.rebuildSquad();
-            helpers.setTicker("Editing Squad " + (i + 1));
-            return true;
-          }
-        }
-      }
-      if (y >= 318 && y <= 672) {
-        state.unitView.selectedSlot = Math.max(0, Math.min(4, Math.floor(x / (WIDTH / 5))));
+      // Left / right arrows switch Squads 1-3
+      if (y >= 500 && y <= 620 && (x <= 60 || x >= WIDTH - 60)) {
+        state.save.squadIndex = (state.save.squadIndex + (x <= 60 ? 2 : 1)) % 3;
+        helpers.persistSave();
+        helpers.rebuildSquad();
+        helpers.setTicker("Squad " + (state.save.squadIndex + 1));
         return true;
       }
-      if (y >= 744 && y <= 864) {
-        for (let idx = 0; idx < UNIT_IDS.length; idx++) {
-          const ux = 44 + idx * 112;
-          if (x >= ux && x <= ux + 100) {
-            helpers.assignSquadSlot(state.unitView.selectedSlot, UNIT_IDS[idx]);
-            return true;
+      // Change Leader button -> select center slot (2)
+      if (x >= 424 && x <= 524 && y >= 192 && y <= 258) {
+        state.unitView.selectedSlot = 2;
+        helpers.setTicker("Tap any pedestal to set as LEADER");
+        return true;
+      }
+      // Tap any of the 5 pedestals -> swap with selectedSlot
+      for (let i = 0; i < SQUAD_POSITIONS.length; i++) {
+        const p = SQUAD_POSITIONS[i];
+        if (Math.abs(x - p.x) <= 120 && Math.abs(y - (p.y + 20)) <= 70) {
+          if (state.unitView.selectedSlot !== i) {
+            const targetUid = state.squad[i].id;
+            helpers.assignSquadSlot(state.unitView.selectedSlot, targetUid);
           }
+          state.unitView.selectedSlot = i;
+          return true;
         }
       }
       return false;
