@@ -85,7 +85,7 @@
     ctx.fillText("Back", 50, 224);
 
     ctx.textAlign = "left";
-    ctx.font = "bold 24px sans-serif";
+    ctx.font = "bold 22px sans-serif";
     ctx.strokeText(title, 108, 224);
     ctx.fillText(title, 108, 224);
     ctx.restore();
@@ -101,8 +101,8 @@
   }
 
   function drawUnitGrid(ctx, state, title, selectedId, badgeFn) {
-    drawSubHeader(ctx, state, title, true);
-    const cols = 4, cellW = 136, cellH = 148, startX = 48, startY = 224;
+    drawSubHeader(ctx, state, title);
+    const cols = 4, cellW = 136, cellH = 144, startX = 48, startY = 278;
     UNIT_IDS.forEach((uid, idx) => {
       const u = state.unitAssets[uid];
       if (!u) return;
@@ -151,18 +151,18 @@
     const st = computeStats(state, uid);
     if (!u) return;
 
-    drawSubHeader(ctx, state, u.name + "  " + st.stars, true);
+    drawSubHeader(ctx, state, "Unit Details");
 
     if (u.full) {
-      const maxW = 540, maxH = 380;
+      const maxW = 500, maxH = 326;
       const sc = Math.min(maxW / u.full.naturalWidth, maxH / u.full.naturalHeight, 1);
       const w = u.full.naturalWidth * sc;
       const h = u.full.naturalHeight * sc;
-      ctx.drawImage(u.full, (WIDTH - w) / 2, 206 + (maxH - h) / 2, w, h);
+      ctx.drawImage(u.full, (WIDTH - w) / 2, 268 + (maxH - h) / 2, w, h);
     }
 
-    if (state.images.arrowL) ctx.drawImage(state.images.arrowL, 12, 360, 36, 72);
-    if (state.images.arrowR) ctx.drawImage(state.images.arrowR, WIDTH - 48, 360, 36, 72);
+    if (state.images.arrowL) ctx.drawImage(state.images.arrowL, 12, 396, 36, 72);
+    if (state.images.arrowR) ctx.drawImage(state.images.arrowR, WIDTH - 48, 396, 36, 72);
 
     const preview = state.unitView.preview;
     if (preview && u.cgg && u.sheet) {
@@ -173,19 +173,19 @@
         if (frame) {
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          global.BFCgsEngine.drawCggFrame(ctx, u.sheet, frame, 520 + step.offsetX * 1.4, 515 + step.offsetY * 1.4, 1.4);
+          global.BFCgsEngine.drawCggFrame(ctx, u.sheet, frame, 520 + step.offsetX * 1.35, 530 + step.offsetY * 1.35, 1.35);
           ctx.restore();
         }
       }
     }
 
-    const py = 596;
+    const py = 604;
     ctx.save();
     ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
-    ctx.fillRect(24, py, WIDTH - 48, 366);
+    ctx.fillRect(24, py, WIDTH - 48, 358);
     ctx.strokeStyle = "#d9ad52";
     ctx.lineWidth = 2;
-    ctx.strokeRect(24, py, WIDTH - 48, 366);
+    ctx.strokeRect(24, py, WIDTH - 48, 358);
 
     if (state.images.attrMark) {
       ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, 40, py + 16, 28, 28);
@@ -202,10 +202,10 @@
     ctx.fillText("Lv. " + st.lv + "/" + st.maxLv + "   •   Sphere: " + spLabel, 42, py + 64);
 
     const stats = [
-      { k: "HP", v: st.hp, x: 42, y: py + 108 },
-      { k: "ATK", v: st.atk, x: 332, y: py + 108 },
-      { k: "DEF", v: st.def, x: 42, y: py + 146 },
-      { k: "REC", v: st.rec, x: 332, y: py + 146 },
+      { k: "HP", v: st.hp, x: 42, y: py + 106 },
+      { k: "ATK", v: st.atk, x: 332, y: py + 106 },
+      { k: "DEF", v: st.def, x: 42, y: py + 144 },
+      { k: "REC", v: st.rec, x: 332, y: py + 144 },
     ];
     for (const item of stats) {
       ctx.fillStyle = "rgba(255,255,255,0.06)";
@@ -222,41 +222,41 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#ffe08a";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText("LEADER SKILL", 42, py + 198);
+    ctx.fillText("LEADER SKILL", 42, py + 194);
     ctx.fillStyle = "#e6ecfa";
     ctx.font = "15px sans-serif";
-    ctx.fillText(st.ls, 42, py + 224);
+    ctx.fillText(st.ls, 42, py + 220);
 
     ctx.fillStyle = "#7ce8ff";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText("BRAVE BURST", 42, py + 266);
+    ctx.fillText("BRAVE BURST", 42, py + 262);
     ctx.fillStyle = "#e6ecfa";
     ctx.font = "15px sans-serif";
-    ctx.fillText(st.bb, 42, py + 292);
+    ctx.fillText(st.bb, 42, py + 288);
     ctx.restore();
   }
 
   function drawManageSquad(ctx, state) {
-    drawSubHeader(ctx, state, "MANAGE SQUAD  (SQUAD " + (state.save.squadIndex + 1) + "/3)", true);
+    drawSubHeader(ctx, state, "Manage Squad");
 
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const bx = 48 + i * 186;
       const active = state.save.squadIndex === i;
       ctx.fillStyle = active ? "#3f4f73" : "#1a2030";
-      ctx.fillRect(bx, 214, 172, 38);
+      ctx.fillRect(bx, 272, 172, 36);
       ctx.strokeStyle = active ? "#ffd466" : "#6c7690";
       ctx.lineWidth = active ? 2 : 1;
-      ctx.strokeRect(bx, 214, 172, 38);
+      ctx.strokeRect(bx, 272, 172, 36);
       ctx.fillStyle = active ? "#ffd466" : "#cfd6e6";
       ctx.font = "bold 16px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("SQUAD " + (i + 1), bx + 86, 233);
+      ctx.fillText("SQUAD " + (i + 1), bx + 86, 290);
     }
     ctx.restore();
 
-    const frameY = 264;
+    const frameY = 318;
     if (state.images.charFrameBg) ctx.drawImage(state.images.charFrameBg, -2, frameY, 644, 354);
     if (state.images.charFrame) ctx.drawImage(state.images.charFrame, -2, frameY, 644, 354);
 
@@ -288,24 +288,24 @@
     });
 
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.9)";
-    ctx.fillRect(24, 636, WIDTH - 48, 326);
+    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
+    ctx.fillRect(24, 682, WIDTH - 48, 282);
     ctx.strokeStyle = "#d9ad52";
     ctx.lineWidth = 2;
-    ctx.strokeRect(24, 636, WIDTH - 48, 326);
+    ctx.strokeRect(24, 682, WIDTH - 48, 282);
 
     ctx.fillStyle = "#ffe08a";
-    ctx.font = "bold 17px sans-serif";
+    ctx.font = "bold 16px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const slotLabel = state.unitView.selectedSlot === 2 ? "LEADER (Slot 3)" : "Slot " + (state.unitView.selectedSlot + 1);
-    ctx.fillText("Tap a slot above, then tap a unit to assign to " + slotLabel, WIDTH / 2, 668);
+    ctx.fillText("Tap a slot above, then tap a unit for " + slotLabel, WIDTH / 2, 712);
 
     UNIT_IDS.forEach((uid, idx) => {
       const u = state.unitAssets[uid];
       if (!u) return;
       const st = computeStats(state, uid);
-      const x = 44 + idx * 112, y = 706;
+      const x = 44 + idx * 112, y = 744;
       if (u.thumb) ctx.drawImage(u.thumb, x, y, 100, 100);
       if (state.images.attrMark) {
         ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, x + 74, y + 74, 24, 24);
@@ -490,7 +490,7 @@
   }
 
   function hitGridUnit(x, y) {
-    const cols = 4, cellW = 136, cellH = 148, startX = 48, startY = 224;
+    const cols = 4, cellW = 136, cellH = 144, startX = 48, startY = 278;
     for (let idx = 0; idx < UNIT_IDS.length; idx++) {
       const col = idx % cols, row = Math.floor(idx / cols);
       const bx = startX + col * cellW, by = startY + row * cellH;
@@ -552,7 +552,7 @@
     }
 
     if (sub === "detail") {
-      if (y >= 330 && y <= 460 && (x <= 72 || x >= WIDTH - 72)) {
+      if (y >= 360 && y <= 490 && (x <= 72 || x >= WIDTH - 72)) {
         const curIdx = Math.max(0, UNIT_IDS.indexOf(state.unitView.selectedId || "10011"));
         const nextIdx = (curIdx + (x <= 72 ? UNIT_IDS.length - 1 : 1)) % UNIT_IDS.length;
         state.unitView.selectedId = UNIT_IDS[nextIdx];
@@ -560,7 +560,7 @@
         helpers.setTicker(state.unitAssets[UNIT_IDS[nextIdx]].name);
         return true;
       }
-      if (y >= 200 && y <= 590) {
+      if (y >= 265 && y <= 600) {
         state.unitView.preview = { anim: "atk", stepIdx: 0, tick: 0 };
         helpers.setTicker(state.unitAssets[state.unitView.selectedId].name + " — Authentic .cgs Attack!");
         return true;
@@ -569,7 +569,7 @@
     }
 
     if (sub === "squad") {
-      if (y >= 214 && y <= 252) {
+      if (y >= 272 && y <= 310) {
         for (let i = 0; i < 3; i++) {
           const bx = 48 + i * 186;
           if (x >= bx && x <= bx + 172) {
@@ -581,11 +581,11 @@
           }
         }
       }
-      if (y >= 264 && y <= 618) {
+      if (y >= 318 && y <= 672) {
         state.unitView.selectedSlot = Math.max(0, Math.min(4, Math.floor(x / (WIDTH / 5))));
         return true;
       }
-      if (y >= 706 && y <= 826) {
+      if (y >= 744 && y <= 864) {
         for (let idx = 0; idx < UNIT_IDS.length; idx++) {
           const ux = 44 + idx * 112;
           if (x >= ux && x <= ux + 100) {
