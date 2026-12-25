@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.bravefrontier.reborn"
-    android:versionCode="60"
-    android:versionName="0.1.2-fresh-m1.2">
+    android:versionCode="61"
+    android:versionName="0.2.0-fresh-m2">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 

@@ -7,35 +7,53 @@
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
 
+  const SQUAD_DEFS = [
+    { id: "20011", name: "Ice Selena", slotX: 66 },
+    { id: "30011", name: "Earth Lance", slotX: 193 },
+    { id: "10011", name: "Fire Knight Vargas", slotX: 320 },
+    { id: "40011", name: "Thunder Eze", slotX: 447 },
+    { id: "50011", name: "Light Atro", slotX: 574 },
+  ];
+
+  const MODE_BANNERS = [
+    { id: "quest", img: "winQuest", label: "Quest — Grand Gaia" },
+    { id: "vortex", img: "winGate", label: "Vortex Gate" },
+    { id: "arena", img: "winArena", label: "Arena" },
+    { id: "randall", img: "winRandall", label: "Imperial Capital Randall" },
+  ];
+
+  // Exact Cocos2d plist coordinates from footer_base.plist & footer_btn.plist
+  const FOOTER_BASE_FRAME = { x: 2, y: 2, w: 640, h: 114, rotated: true };
+  const FOOTER_TABS = [
+    { id: "Home",   off: { x: 111, y: 2,   w: 107, h: 104, rot: false }, on: { x: 2,   y: 2,   w: 107, h: 104, rot: false } },
+    { id: "Unit",   off: { x: 108, y: 108, w: 106, h: 104, rot: false }, on: { x: 2,   y: 324, w: 106, h: 104, rot: true  } },
+    { id: "Town",   off: { x: 2,   y: 216, w: 106, h: 104, rot: true  }, on: { x: 2,   y: 108, w: 106, h: 104, rot: true  } },
+    { id: "Shop",   off: { x: 324, y: 108, w: 106, h: 104, rot: false }, on: { x: 216, y: 108, w: 106, h: 104, rot: false } },
+    { id: "Summon", off: { x: 108, y: 322, w: 106, h: 104, rot: true  }, on: { x: 108, y: 214, w: 106, h: 104, rot: true  } },
+    { id: "Social", off: { x: 329, y: 2,   w: 107, h: 104, rot: false }, on: { x: 220, y: 2,   w: 107, h: 104, rot: false } },
+  ];
+
+  const HOME_BUTTONS = [
+    { id: "box",  img: "btnBox",  x: 16,  y: 164, w: 177, h: 75, label: "Present Box" },
+    { id: "mail", img: "btnMail", x: 234, y: 172, w: 173, h: 58, label: "News / Mail" },
+    { id: "menu", img: "btnMenu", x: 447, y: 164, w: 177, h: 75, label: "Menu" },
+  ];
+
   const state = {
     ready: false,
     error: null,
     images: {},
-    unit: {
-      id: "10011",
-      name: "Fire Knight Vargas",
-      cgg: null,
-      anims: { idle: [], atk: [], move: [] },
-      currentAnim: "idle",
-      stepIdx: 0,
-      tickInStep: 0,
-    },
+    squad: [],
+    modeIndex: 0,
+    activeTab: "Home",
     bgm: null,
     bgmMuted: false,
     bgmStarted: false,
-    toast: "Tap Vargas to play authentic .cgs Attack animation",
+    toast: "Tap any hero to attack • Swipe banners to switch modes",
     toastTimer: 300,
-    activeTab: "Home",
+    pointerStartX: null,
+    pointerStartY: null,
   };
-
-  const TABS = ["Home", "Unit", "Town", "Shop", "Summon", "Social"];
-
-  const BUTTONS = [
-    { id: "box", img: "btnBox", x: 16, y: 206, w: 177, h: 75, label: "Present Box" },
-    { id: "mail", img: "btnMail", x: 234, y: 214, w: 173, h: 58, label: "News / Mail" },
-    { id: "menu", img: "btnMenu", x: 447, y: 206, w: 177, h: 75, label: "Menu" },
-    { id: "randall", img: "randall", x: 95, y: 658, w: 450, h: 316, label: "Imperial Capital Randall" },
-  ];
 
   function loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -68,149 +86,164 @@
     });
   }
 
-  function triggerAnim(animName) {
-    if (!state.unit.anims[animName] || state.unit.anims[animName].length === 0) return;
-    state.unit.currentAnim = animName;
-    state.unit.stepIdx = 0;
-    state.unit.tickInStep = 0;
+  function drawPlistSprite(img, f, dx, dy, dw, dh) {
+    if (!img) return;
+    ctx.save();
+    if (f.rot || f.rotated) {
+      // Cocos2d rotated sprite is stored rotated 90 deg CW in atlas (srcW = h, srcH = w)
+      ctx.translate(dx + dw / 2, dy + dh / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.drawImage(img, f.x, f.y, f.h, f.w, -dh / 2, -dw / 2, dh, dw);
+    } else {
+      ctx.drawImage(img, f.x, f.y, f.w, f.h, dx, dy, dw, dh);
+    }
+    ctx.restore();
   }
 
-  function advanceUnitAnim() {
-    const seq = state.unit.anims[state.unit.currentAnim];
-    if (!seq || seq.length === 0) return;
-
-    const step = seq[state.unit.stepIdx];
-    const duration = Math.max(1, step.ticks || 4);
-    state.unit.tickInStep += 1;
-
-    if (state.unit.tickInStep >= duration) {
-      state.unit.tickInStep = 0;
-      state.unit.stepIdx += 1;
-      if (state.unit.stepIdx >= seq.length) {
-        if (state.unit.currentAnim === "atk") {
-          state.unit.currentAnim = "idle";
+  function advanceSquadAnims() {
+    for (const u of state.squad) {
+      const seq = u.anims[u.currentAnim];
+      if (!seq || seq.length === 0) continue;
+      const step = seq[u.stepIdx];
+      const duration = Math.max(1, step.ticks || 4);
+      u.tickInStep += 1;
+      if (u.tickInStep >= duration) {
+        u.tickInStep = 0;
+        u.stepIdx += 1;
+        if (u.stepIdx >= seq.length) {
+          if (u.currentAnim === "atk") u.currentAnim = "idle";
+          u.stepIdx = 0;
         }
-        state.unit.stepIdx = 0;
       }
     }
   }
 
   function drawHeader() {
     if (state.images.header) {
-      ctx.drawImage(state.images.header, -2, 0, 644, 206);
+      // Top 150px of header_ui.png is the authentic metallic header frame
+      ctx.drawImage(state.images.header, 0, 0, 644, 150, -2, 0, 644, 150);
+      // Orange EXP bar fill (from bottom strip of header_ui.png)
+      ctx.drawImage(state.images.header, 0, 156, 110, 20, 48, 66, 98, 16);
+      // Green Energy bar fill
+      ctx.drawImage(state.images.header, 146, 156, 130, 20, 48, 98, 128, 16);
     }
 
     ctx.save();
-    ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 3;
-    ctx.font = "bold 20px sans-serif";
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "left";
-    ctx.strokeText("Lv. 1", 28, 42);
-    ctx.fillText("Lv. 1", 28, 42);
+    ctx.strokeText("1", 46, 51);
+    ctx.fillText("1", 46, 51);
+    ctx.strokeText("1", 142, 51);
+    ctx.fillText("1", 142, 51);
 
-    ctx.font = "bold 22px sans-serif";
-    ctx.strokeText("Summoner", 118, 42);
-    ctx.fillText("Summoner", 118, 42);
+    ctx.textAlign = "right";
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillStyle = "#ffe6ff";
+    ctx.strokeText("5", 622, 46);
+    ctx.fillText("5", 622, 46);
 
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillStyle = "#ffe066";
-    ctx.strokeText("Zel 10,000", 28, 174);
-    ctx.fillText("Zel 10,000", 28, 174);
+    ctx.fillStyle = "#ffe680";
+    ctx.strokeText("10,000", 622, 76);
+    ctx.fillText("10,000", 622, 76);
 
-    ctx.fillStyle = "#7ce8ff";
-    ctx.strokeText("Karma 5,000", 224, 174);
-    ctx.fillText("Karma 5,000", 224, 174);
-
-    ctx.fillStyle = "#ff99cc";
-    ctx.strokeText("Gems 5", 460, 174);
-    ctx.fillText("Gems 5", 460, 174);
+    ctx.fillStyle = "#8ce8ff";
+    ctx.strokeText("5,000", 622, 106);
+    ctx.fillText("5,000", 622, 106);
     ctx.restore();
   }
 
   function drawSquadStage() {
+    const frameY = 252;
     if (state.images.charFrame) {
-      ctx.drawImage(state.images.charFrame, -2, 286, 644, 354);
+      ctx.drawImage(state.images.charFrame, -2, frameY, 644, 354);
     }
 
-    const seq = state.unit.anims[state.unit.currentAnim];
-    if (seq && seq.length > 0 && state.unit.cgg && state.images.unitSheet) {
-      const step = seq[state.unit.stepIdx];
-      const frame = state.unit.cgg[step.frameIdx];
-      if (frame) {
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        window.BFCgsEngine.drawCggFrame(
-          ctx,
-          state.images.unitSheet,
-          frame,
-          320 + step.offsetX * 2,
-          500 + step.offsetY * 2,
-          2.0
-        );
-        ctx.restore();
-      }
+    for (const u of state.squad) {
+      const seq = u.anims[u.currentAnim];
+      if (!seq || seq.length === 0 || !u.cgg || !u.sheet) continue;
+      const step = seq[u.stepIdx];
+      const frame = u.cgg[step.frameIdx];
+      if (!frame) continue;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      window.BFCgsEngine.drawCggFrame(
+        ctx,
+        u.sheet,
+        frame,
+        u.slotX + step.offsetX * 1.5,
+        frameY + 225 + step.offsetY * 1.5,
+        1.5
+      );
+      ctx.restore();
+    }
+  }
+
+  function drawHomeButtons() {
+    for (const btn of HOME_BUTTONS) {
+      const img = state.images[btn.img];
+      if (img) ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
+    }
+  }
+
+  function drawModeCarousel() {
+    const mode = MODE_BANNERS[state.modeIndex];
+    const img = state.images[mode.img];
+    const y = 636;
+    if (img) {
+      const maxW = 460;
+      const maxH = 316;
+      const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
+      const w = img.naturalWidth * scale;
+      const h = img.naturalHeight * scale;
+      ctx.drawImage(img, (WIDTH - w) / 2, y + (maxH - h) / 2, w, h);
     }
 
-    // Authentic unit nameplate
+    // Left / right carousel arrows
     ctx.save();
-    ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
-    ctx.fillRect(170, 586, 300, 34);
-    ctx.strokeStyle = "rgba(255, 210, 110, 0.7)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(170, 586, 300, 34);
-    ctx.fillStyle = "#fff5d6";
-    ctx.font = "bold 18px sans-serif";
+    ctx.fillStyle = "rgba(15, 20, 32, 0.72)";
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(46, y + 158, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(WIDTH - 46, y + 158, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 28px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(
-      state.unit.name + " [" + state.unit.currentAnim.toUpperCase() + "]",
-      320,
-      609
-    );
+    ctx.fillText("‹", 46, y + 168);
+    ctx.fillText("›", WIDTH - 46, y + 168);
+
+    // Carousel dots
+    MODE_BANNERS.forEach((_, idx) => {
+      ctx.beginPath();
+      ctx.arc(WIDTH / 2 + (idx - 1.5) * 22, y + 332, idx === state.modeIndex ? 6 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = idx === state.modeIndex ? "#ffd466" : "rgba(255,255,255,0.35)";
+      ctx.fill();
+    });
     ctx.restore();
   }
 
-  function drawButtons() {
-    for (const btn of BUTTONS) {
-      const img = state.images[btn.img];
-      if (img) {
-        ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
-      }
-    }
-  }
-
   function drawFooter() {
-    const barY = HEIGHT - 104;
-    const grad = ctx.createLinearGradient(0, barY, 0, HEIGHT);
-    grad.addColorStop(0, "#242834");
-    grad.addColorStop(1, "#0f1118");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, barY, WIDTH, 104);
-
-    ctx.strokeStyle = "#b8964c";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, barY);
-    ctx.lineTo(WIDTH, barY);
-    ctx.stroke();
-
-    const tabW = WIDTH / TABS.length;
-    TABS.forEach((tab, idx) => {
-      const x = idx * tabW;
-      const isActive = state.activeTab === tab;
-      if (isActive) {
-        ctx.fillStyle = "rgba(255, 196, 70, 0.2)";
-        ctx.fillRect(x + 2, barY + 2, tabW - 4, 100);
-      }
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x, barY, tabW, 104);
-
-      ctx.fillStyle = isActive ? "#ffd466" : "#d8dce8";
-      ctx.font = "bold 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(tab, x + tabW / 2, barY + 60);
-    });
+    const barY = HEIGHT - 114;
+    if (state.images.footerBase) {
+      drawPlistSprite(state.images.footerBase, FOOTER_BASE_FRAME, 0, barY, 640, 114);
+    }
+    if (state.images.footerBtn) {
+      const tabW = WIDTH / FOOTER_TABS.length;
+      FOOTER_TABS.forEach((tab, idx) => {
+        const isActive = state.activeTab === tab.id;
+        const frame = isActive ? tab.on : tab.off;
+        drawPlistSprite(state.images.footerBtn, frame, idx * tabW, barY + 6, tabW, 104);
+      });
+    }
   }
 
   function drawToast() {
@@ -219,15 +252,15 @@
     const alpha = Math.min(1, state.toastTimer / 30);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = "rgba(10, 14, 24, 0.85)";
-    ctx.fillRect(40, HEIGHT - 162, WIDTH - 80, 44);
+    ctx.fillStyle = "rgba(10, 14, 24, 0.86)";
+    ctx.fillRect(36, HEIGHT - 166, WIDTH - 72, 42);
     ctx.strokeStyle = "#d9ad52";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(40, HEIGHT - 162, WIDTH - 80, 44);
+    ctx.strokeRect(36, HEIGHT - 166, WIDTH - 72, 42);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "17px sans-serif";
+    ctx.font = "16px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(state.toast, WIDTH / 2, HEIGHT - 134);
+    ctx.fillText(state.toast, WIDTH / 2, HEIGHT - 139);
     ctx.restore();
   }
 
@@ -257,44 +290,67 @@
       return;
     }
 
-    if (state.images.bg) {
-      ctx.drawImage(state.images.bg, 0, 0, WIDTH, HEIGHT);
-    }
-
+    if (state.images.bg) ctx.drawImage(state.images.bg, 0, 0, WIDTH, HEIGHT);
     drawHeader();
+    drawHomeButtons();
     drawSquadStage();
-    drawButtons();
+    drawModeCarousel();
     drawFooter();
     drawToast();
 
-    advanceUnitAnim();
+    advanceSquadAnims();
     requestAnimationFrame(render);
   }
 
-  function handlePointer(clientX, clientY) {
-    startBgmIfNeeded();
+  function toCanvasCoords(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * WIDTH;
-    const y = ((clientY - rect.top) / rect.height) * HEIGHT;
+    return {
+      x: ((clientX - rect.left) / rect.width) * WIDTH,
+      y: ((clientY - rect.top) / rect.height) * HEIGHT,
+    };
+  }
+
+  function handleTap(x, y) {
+    startBgmIfNeeded();
 
     // Footer tabs
-    if (y >= HEIGHT - 104) {
-      const idx = Math.floor(x / (WIDTH / TABS.length));
-      const tab = TABS[Math.max(0, Math.min(TABS.length - 1, idx))];
-      state.activeTab = tab;
-      showToast(tab === "Home" ? "Home Screen (Authentic Fresh M1)" : tab + " screen queued for upcoming milestone");
+    if (y >= HEIGHT - 114) {
+      const idx = Math.floor(x / (WIDTH / FOOTER_TABS.length));
+      const tab = FOOTER_TABS[Math.max(0, Math.min(FOOTER_TABS.length - 1, idx))];
+      state.activeTab = tab.id;
+      showToast(tab.id === "Home" ? "Home — Authentic Fresh M2" : tab.id + " screen queued for upcoming milestone");
       return;
     }
 
-    // Squad stage tap -> trigger authentic Vargas attack animation
-    if (y >= 286 && y <= 640) {
-      triggerAnim("atk");
-      showToast("Fire Knight Vargas — Authentic .cgs Attack!");
+    // Squad stage (5 hero slots)
+    if (y >= 252 && y <= 606) {
+      const slotIdx = Math.max(0, Math.min(state.squad.length - 1, Math.floor(x / (WIDTH / 5))));
+      const hero = state.squad[slotIdx];
+      if (hero) {
+        hero.currentAnim = "atk";
+        hero.stepIdx = 0;
+        hero.tickInStep = 0;
+        showToast(hero.name + " — Authentic .cgs Attack!");
+      }
       return;
     }
 
-    // Home UI buttons
-    for (const btn of BUTTONS) {
+    // Mode carousel arrows & banner
+    if (y >= 636 && y <= 980) {
+      if (x < 96) {
+        state.modeIndex = (state.modeIndex + MODE_BANNERS.length - 1) % MODE_BANNERS.length;
+        showToast(MODE_BANNERS[state.modeIndex].label);
+      } else if (x > WIDTH - 96) {
+        state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
+        showToast(MODE_BANNERS[state.modeIndex].label);
+      } else {
+        showToast(MODE_BANNERS[state.modeIndex].label + " (Authentic Drive Banner)");
+      }
+      return;
+    }
+
+    // Home top buttons
+    for (const btn of HOME_BUTTONS) {
       if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
         if (btn.id === "menu" && state.bgm) {
           state.bgmMuted = !state.bgmMuted;
@@ -309,8 +365,49 @@
   }
 
   canvas.addEventListener("pointerdown", (e) => {
-    handlePointer(e.clientX, e.clientY);
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+    state.pointerStartX = pt.x;
+    state.pointerStartY = pt.y;
   });
+
+  canvas.addEventListener("pointerup", (e) => {
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+    if (state.pointerStartX !== null && Math.abs(pt.x - state.pointerStartX) > 48 && state.pointerStartY >= 620 && state.pointerStartY <= 980) {
+      if (pt.x < state.pointerStartX) {
+        state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
+      } else {
+        state.modeIndex = (state.modeIndex + MODE_BANNERS.length - 1) % MODE_BANNERS.length;
+      }
+      showToast(MODE_BANNERS[state.modeIndex].label);
+    } else {
+      handleTap(pt.x, pt.y);
+    }
+    state.pointerStartX = null;
+    state.pointerStartY = null;
+  });
+
+  async function loadHero(def) {
+    const [sheet, cggText, idleText, atkText] = await Promise.all([
+      loadImage("./assets/unit/unit_anime_" + def.id + ".png"),
+      loadText("./assets/unit/unit_cgg_" + def.id + ".csv"),
+      loadText("./assets/unit/unit_idle_cgs_" + def.id + ".csv"),
+      loadText("./assets/unit/unit_atk_cgs_" + def.id + ".csv"),
+    ]);
+    return {
+      id: def.id,
+      name: def.name,
+      slotX: def.slotX,
+      sheet,
+      cgg: window.BFCgsEngine.parseCgg(cggText),
+      anims: {
+        idle: window.BFCgsEngine.parseCgs(idleText),
+        atk: window.BFCgsEngine.parseCgs(atkText),
+      },
+      currentAnim: "idle",
+      stepIdx: 0,
+      tickInStep: 0,
+    };
+  }
 
   async function init() {
     try {
@@ -321,12 +418,13 @@
         btnBox,
         btnMail,
         btnMenu,
-        randall,
-        unitSheet,
-        cggText,
-        idleText,
-        atkText,
-        moveText,
+        winQuest,
+        winGate,
+        winArena,
+        winRandall,
+        footerBase,
+        footerBtn,
+        squad,
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
         loadImage("./assets/header/header_ui.png"),
@@ -334,20 +432,21 @@
         loadImage("./assets/home/home_btn_box1.png"),
         loadImage("./assets/home/home_btn_mail1.png"),
         loadImage("./assets/home/home_btn_menu1.png"),
+        loadImage("./assets/home/home_win_quest.png"),
+        loadImage("./assets/home/home_win_gate.png"),
+        loadImage("./assets/home/home_win_arena.png"),
         loadImage("./assets/home/en_home_win_randall.png"),
-        loadImage("./assets/unit/unit_anime_10011.png"),
-        loadText("./assets/unit/unit_cgg_10011.csv"),
-        loadText("./assets/unit/unit_idle_cgs_10011.csv"),
-        loadText("./assets/unit/unit_atk_cgs_10011.csv"),
-        loadText("./assets/unit/unit_move_cgs_10011.csv"),
+        loadImage("./assets/footer/footer_base.png"),
+        loadImage("./assets/footer/footer_btn.png"),
+        Promise.all(SQUAD_DEFS.map(loadHero)),
       ]);
 
-      state.images = { bg, header, charFrame, btnBox, btnMail, btnMenu, randall, unitSheet };
-      state.unit.cgg = window.BFCgsEngine.parseCgg(cggText);
-      state.unit.anims.idle = window.BFCgsEngine.parseCgs(idleText);
-      state.unit.anims.atk = window.BFCgsEngine.parseCgs(atkText);
-      state.unit.anims.move = window.BFCgsEngine.parseCgs(moveText);
-
+      state.images = {
+        bg, header, charFrame, btnBox, btnMail, btnMenu,
+        winQuest, winGate, winArena, winRandall,
+        footerBase, footerBtn,
+      };
+      state.squad = squad;
       state.bgm = new Audio("./assets/bgm/bgm_home_mypage.mp3");
       state.ready = true;
     } catch (err) {
