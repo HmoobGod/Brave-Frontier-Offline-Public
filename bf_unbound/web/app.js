@@ -3,18 +3,28 @@
 
   const WIDTH = 640;
   const HEIGHT = 1136;
+  const SAVE_KEY = "bf_unbound_fresh_save_v1";
 
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
 
   // attrIdx matches attribute_mark.png (156x26): 0=Fire, 1=Water, 2=Earth, 3=Thunder, 4=Light, 5=Dark
-  const SQUAD_DEFS = [
-    { id: "20011", name: "Ice Selena",         slotX: 66,  attrIdx: 1, orbX: 100 },
-    { id: "30011", name: "Earth Lance",        slotX: 193, attrIdx: 2, orbX: 227 },
-    { id: "10011", name: "Fire Knight Vargas", slotX: 320, attrIdx: 0, orbX: 354, isLeader: true },
-    { id: "40011", name: "Thunder Eze",        slotX: 447, attrIdx: 3, orbX: 481 },
-    { id: "50011", name: "Light Atro",         slotX: 574, attrIdx: 4, orbX: 608 },
+  const UNIT_POOL = {
+    "10011": { id: "10011", name: "Fire Knight Vargas", attrIdx: 0 },
+    "20011": { id: "20011", name: "Ice Selena",         attrIdx: 1 },
+    "30011": { id: "30011", name: "Earth Lance",        attrIdx: 2 },
+    "40011": { id: "40011", name: "Thunder Eze",        attrIdx: 3 },
+    "50011": { id: "50011", name: "Light Atro",         attrIdx: 4 },
+  };
+
+  const SQUAD_PRESETS = [
+    ["20011", "30011", "10011", "40011", "50011"], // Squad 1 — Vargas Leader
+    ["10011", "30011", "20011", "40011", "50011"], // Squad 2 — Selena Leader
+    ["10011", "20011", "50011", "30011", "40011"], // Squad 3 — Atro Leader
   ];
+
+  const SLOT_XS = [66, 193, 320, 447, 574];
+  const ORB_XS = [100, 227, 354, 481, 608];
 
   const MODE_BANNERS = [
     { id: "quest",   img: "winQuest",   label: "Quest — Grand Gaia" },
@@ -23,6 +33,18 @@
     { id: "raid",    img: "winRaid",    label: "Raid Battle" },
     { id: "lab",     img: "winLab",     label: "Summoner's Research Lab" },
     { id: "randall", img: "winRandall", label: "Imperial Capital Randall" },
+  ];
+
+  const STARTER_GIFTS = [
+    { id: "gift_gems_1",  title: "Summoner's Welcome Gift", rewardText: "5 Gems",      type: "gems",  amount: 5 },
+    { id: "gift_zel_1",   title: "Grand Gaia Treasury",     rewardText: "50,000 Zel",  type: "zel",   amount: 50000 },
+    { id: "gift_karma_1", title: "Akras Hall Supply",       rewardText: "25,000 Karma", type: "karma", amount: 25000 },
+  ];
+
+  const NOTICES = [
+    { title: "Welcome to Brave Frontier Unbound", body: "Authentic offline Grand Gaia rebuild using original .cgg/.cgs animations and assets." },
+    { title: "Home Screen Controls", body: "Tap any hero to attack • Swipe the Squad Frame to switch Squads 1-3 • Swipe banners to browse modes." },
+    { title: "Present Box Gifts Available", body: "Open your Present Box to claim your starter Gems, Zel, and Karma." },
   ];
 
   // Exact Cocos2d plist coordinates from footer_base.plist & footer_btn.plist
@@ -43,23 +65,91 @@
     { id: "menu", img: "btnMenu", imgDown: "btnMenu2", x: 447, y: 164, w: 177, h: 75, label: "Menu" },
   ];
 
+  function defaultSave() {
+    return {
+      name: "Summoner",
+      id: "0001-2026",
+      arenaRank: "Novice",
+      lv: 1,
+      rc: 1,
+      exp: 60,
+      maxExp: 100,
+      energy: 12,
+      maxEnergy: 12,
+      gems: 5,
+      zel: 10000,
+      karma: 5000,
+      arenaOrbs: 3,
+      squadIndex: 0,
+      claimedGiftIds: [],
+      bgmMuted: false,
+    };
+  }
+
+  function loadSave() {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SAVE_KEY) : null;
+      if (!raw) return defaultSave();
+      return Object.assign(defaultSave(), JSON.parse(raw));
+    } catch (_) {
+      return defaultSave();
+    }
+  }
+
+  function persistSave() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state.save));
+      }
+    } catch (_) {}
+  }
+
   const state = {
     ready: false,
     error: null,
+    save: loadSave(),
     images: {},
+    unitAssets: {},
     squad: [],
     modeIndex: 0,
+    carouselOffset: 0,
     activeTab: "Home",
+    activeModal: null, // null | "box" | "mail" | "menu"
     pressedBtnId: null,
     bgm: null,
-    bgmMuted: false,
     bgmStarted: false,
-    tickerText: "Welcome to Grand Gaia — Tap any hero to attack • Swipe banners to switch modes",
+    tickerText: "Welcome to Grand Gaia — Tap any hero to attack • Swipe Squads or Banners",
     tickerX: WIDTH,
     tick: 0,
     pointerStartX: null,
     pointerStartY: null,
+    draggingCarousel: false,
   };
+
+  function getUnclaimedGifts() {
+    return STARTER_GIFTS.filter((g) => !state.save.claimedGiftIds.includes(g.id));
+  }
+
+  function buildSquadFromPreset(idx) {
+    const preset = SQUAD_PRESETS[idx % SQUAD_PRESETS.length];
+    state.squad = preset.map((uid, i) => {
+      const asset = state.unitAssets[uid];
+      return {
+        id: uid,
+        name: asset.name,
+        attrIdx: asset.attrIdx,
+        slotX: SLOT_XS[i],
+        orbX: ORB_XS[i],
+        isLeader: i === 2,
+        sheet: asset.sheet,
+        cgg: asset.cgg,
+        anims: asset.anims,
+        currentAnim: "idle",
+        stepIdx: 0,
+        tickInStep: 0,
+      };
+    });
+  }
 
   function loadImage(src) {
     return new Promise((resolve, reject) => {
@@ -87,6 +177,7 @@
     state.bgmStarted = true;
     state.bgm.loop = true;
     state.bgm.volume = 0.45;
+    state.bgm.muted = Boolean(state.save.bgmMuted);
     state.bgm.play().catch(() => {
       state.bgmStarted = false;
     });
@@ -124,44 +215,106 @@
   }
 
   function drawHeader() {
+    const s = state.save;
     if (state.images.header) {
+      // Draw EXP & Energy fill bars BEHIND header_ui.png so they sit flush inside the transparent cutouts
+      const expPct = Math.max(0, Math.min(1, s.exp / Math.max(1, s.maxExp)));
+      const enPct = Math.max(0, Math.min(1, s.energy / Math.max(1, s.maxEnergy)));
+
+      // Dark backing behind transparent pill tracks
+      ctx.fillStyle = "#161920";
+      ctx.fillRect(46, 76, 138, 19);
+      ctx.fillRect(46, 106, 138, 20);
+
+      // Orange EXP bar (y=76..95)
+      if (expPct > 0) {
+        ctx.drawImage(state.images.header, 4, 152, 134, 48, 46, 76, Math.round(138 * expPct), 19);
+      }
+      // Green Energy bar (y=106..126)
+      if (enPct > 0) {
+        ctx.drawImage(state.images.header, 148, 152, 134, 48, 46, 106, Math.round(138 * enPct), 20);
+      }
+
+      // Top 150px metallic header frame over the bars
       ctx.drawImage(state.images.header, 0, 0, 644, 150, -2, 0, 644, 150);
-      ctx.drawImage(state.images.header, 0, 156, 110, 20, 48, 73, 102, 15);
-      ctx.drawImage(state.images.header, 146, 156, 130, 20, 48, 104, 130, 15);
     }
 
+    // 3 Authentic lit Arena Orbs centered inside ARENA orb circles (y=127..149)
     if (state.images.arenaOrb) {
       const orbXs = [548, 574, 600];
-      for (const ox of orbXs) {
-        ctx.drawImage(state.images.arenaOrb, ox, 125, 22, 22);
+      for (let i = 0; i < Math.min(3, s.arenaOrbs); i++) {
+        ctx.drawImage(state.images.arenaOrb, orbXs[i], 128, 22, 22);
       }
     }
 
     ctx.save();
+    ctx.textBaseline = "middle";
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 3;
+
+    // Top-left Summoner Name & Top-right Arena Rank
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillStyle = "#eef2ff";
+    ctx.textAlign = "left";
+    ctx.strokeText(s.name, 16, 20);
+    ctx.fillText(s.name, 16, 20);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffe08a";
+    ctx.strokeText(s.arenaRank, 624, 20);
+    ctx.fillText(s.arenaRank, 624, 20);
+
+    // Lv & RC dead-center inside their dark pills (y = 55)
     ctx.font = "bold 18px sans-serif";
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "left";
-    ctx.strokeText("1", 48, 56);
-    ctx.fillText("1", 48, 56);
-    ctx.strokeText("1", 145, 56);
-    ctx.fillText("1", 145, 56);
+    ctx.strokeText(String(s.lv), 50, 55);
+    ctx.fillText(String(s.lv), 50, 55);
+    ctx.strokeText(String(s.rc), 146, 55);
+    ctx.fillText(String(s.rc), 146, 55);
 
+    // Energy numeric readout inside Energy track (y = 116)
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeText(s.energy + "/" + s.maxEnergy, 115, 116);
+    ctx.fillText(s.energy + "/" + s.maxEnergy, 115, 116);
+
+    // Gems, Zel, Karma dead-center inside their 3 right-hand dark pills (y = 55, 85, 115)
     ctx.textAlign = "right";
     ctx.font = "bold 18px sans-serif";
     ctx.fillStyle = "#ffe6ff";
-    ctx.strokeText("5", 622, 54);
-    ctx.fillText("5", 622, 54);
+    ctx.strokeText(s.gems.toLocaleString(), 622, 55);
+    ctx.fillText(s.gems.toLocaleString(), 622, 55);
 
     ctx.fillStyle = "#ffe680";
-    ctx.strokeText("10,000", 622, 84);
-    ctx.fillText("10,000", 622, 84);
+    ctx.strokeText(s.zel.toLocaleString(), 622, 85);
+    ctx.fillText(s.zel.toLocaleString(), 622, 85);
 
     ctx.fillStyle = "#8ce8ff";
-    ctx.strokeText("5,000", 622, 114);
-    ctx.fillText("5,000", 622, 114);
+    ctx.strokeText(s.karma.toLocaleString(), 622, 115);
+    ctx.fillText(s.karma.toLocaleString(), 622, 115);
     ctx.restore();
+  }
+
+  function drawHomeButtons() {
+    const unclaimed = getUnclaimedGifts().length;
+    for (const btn of HOME_BUTTONS) {
+      const key = state.pressedBtnId === btn.id ? btn.imgDown : btn.img;
+      const img = state.images[key] || state.images[btn.img];
+      if (img) ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
+
+      // Authentic red notification badge on Present Box when gifts are unclaimed
+      if (btn.id === "box" && unclaimed > 0 && state.images.badge01) {
+        ctx.drawImage(state.images.badge01, btn.x + btn.w - 36, btn.y - 4, 34, 34);
+        ctx.save();
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "center";
+        ctx.font = "bold 17px sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(String(unclaimed), btn.x + btn.w - 19, btn.y + 13);
+        ctx.restore();
+      }
+    }
   }
 
   function drawSquadStage() {
@@ -193,7 +346,6 @@
         }
       }
 
-      // Authentic element icon inside each slot's bottom-right circular socket
       if (state.images.attrMark) {
         ctx.drawImage(
           state.images.attrMark,
@@ -202,35 +354,57 @@
         );
       }
 
-      // Authentic LEADER badge on center leader slot
       if (u.isLeader && state.images.leaderIcon) {
         ctx.drawImage(state.images.leaderIcon, u.slotX - 54, frameY + 28, 108, 17);
       }
     }
-  }
 
-  function drawHomeButtons() {
-    for (const btn of HOME_BUTTONS) {
-      const key = state.pressedBtnId === btn.id ? btn.imgDown : btn.img;
-      const img = state.images[key] || state.images[btn.img];
-      if (img) ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
-    }
+    // Subtle Squad indicator pill at top-left of squad frame
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 14, 24, 0.72)";
+    ctx.fillRect(14, frameY + 8, 96, 22);
+    ctx.strokeStyle = "#b8964c";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(14, frameY + 8, 96, 22);
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SQUAD " + (state.save.squadIndex + 1) + "/3", 62, frameY + 19);
+    ctx.restore();
   }
 
   function drawModeCarousel() {
-    const mode = MODE_BANNERS[state.modeIndex];
-    const img = state.images[mode.img];
     const y = 626;
-    if (img) {
-      const maxW = 460;
-      const maxH = 310;
-      const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
-      const w = img.naturalWidth * scale;
-      const h = img.naturalHeight * scale;
-      ctx.drawImage(img, (WIDTH - w) / 2, y + (maxH - h) / 2, w, h);
+    const maxW = 460;
+    const maxH = 310;
+
+    // Smoothly ease carouselOffset back to 0 when not dragging
+    if (!state.draggingCarousel) {
+      state.carouselOffset *= 0.78;
+      if (Math.abs(state.carouselOffset) < 0.5) state.carouselOffset = 0;
     }
 
-    // Authentic Drive left/right page feed arrows with subtle pulse
+    // Draw prev, current, next banners with smooth horizontal slide
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, y - 10, WIDTH, maxH + 20);
+    ctx.clip();
+
+    for (const rel of [-1, 0, 1]) {
+      const idx = (state.modeIndex + rel + MODE_BANNERS.length) % MODE_BANNERS.length;
+      const mode = MODE_BANNERS[idx];
+      const img = state.images[mode.img];
+      if (!img) continue;
+      const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1) * (rel === 0 ? 1 : 0.82);
+      const w = img.naturalWidth * scale;
+      const h = img.naturalHeight * scale;
+      const cx = WIDTH / 2 + rel * 480 + state.carouselOffset;
+      ctx.globalAlpha = rel === 0 ? 1 : 0.45;
+      ctx.drawImage(img, cx - w / 2, y + (maxH - h) / 2, w, h);
+    }
+    ctx.restore();
+
     const pulse = Math.sin(state.tick * 0.08) * 3;
     if (state.images.arrowL) {
       ctx.drawImage(state.images.arrowL, 18 - pulse, y + 115, 40, 80);
@@ -239,7 +413,6 @@
       ctx.drawImage(state.images.arrowR, WIDTH - 58 + pulse, y + 115, 40, 80);
     }
 
-    // Carousel dots
     ctx.save();
     const startX = WIDTH / 2 - ((MODE_BANNERS.length - 1) * 20) / 2;
     MODE_BANNERS.forEach((_, idx) => {
@@ -260,7 +433,6 @@
       drawPlistSprite(state.images.footerBase, FOOTER_BASE_FRAME, 0, barY, 640, 114);
     }
 
-    // Smooth horizontal scrolling marquee clipped inside ticker_base
     ctx.save();
     ctx.beginPath();
     ctx.rect(14, tickerY + 2, WIDTH - 28, 34);
@@ -268,12 +440,11 @@
     ctx.fillStyle = "#fff5d6";
     ctx.font = "bold 16px sans-serif";
     ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
     const textW = ctx.measureText ? ctx.measureText(state.tickerText).width : state.tickerText.length * 9;
     state.tickerX -= 1.3;
-    if (state.tickerX < -textW - 20) {
-      state.tickerX = WIDTH;
-    }
-    ctx.fillText(state.tickerText, state.tickerX, tickerY + 25);
+    if (state.tickerX < -textW - 20) state.tickerX = WIDTH;
+    ctx.fillText(state.tickerText, state.tickerX, tickerY + 19);
     ctx.restore();
 
     if (state.images.footerBtn) {
@@ -284,6 +455,127 @@
         drawPlistSprite(state.images.footerBtn, frame, idx * tabW, barY + 6, tabW, 104);
       });
     }
+  }
+
+  function drawModal() {
+    if (!state.activeModal) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const mx = 44, my = 210, mw = WIDTH - 88, mh = 620;
+    const grad = ctx.createLinearGradient(0, my, 0, my + mh);
+    grad.addColorStop(0, "#1d2436");
+    grad.addColorStop(1, "#0f131d");
+    ctx.fillStyle = grad;
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(mx, my, mw, mh);
+
+    // Header bar
+    ctx.fillStyle = "#2b344d";
+    ctx.fillRect(mx + 2, my + 2, mw - 4, 54);
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const titles = { box: "PRESENT BOX", mail: "NEWS & NOTICES", menu: "MENU" };
+    ctx.fillText(titles[state.activeModal], WIDTH / 2, my + 29);
+
+    if (state.activeModal === "box") {
+      const gifts = getUnclaimedGifts();
+      if (gifts.length === 0) {
+        ctx.fillStyle = "#cfd6e6";
+        ctx.font = "18px sans-serif";
+        ctx.fillText("All gifts have been claimed!", WIDTH / 2, my + 240);
+      } else {
+        gifts.forEach((g, idx) => {
+          const gy = my + 78 + idx * 104;
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillRect(mx + 20, gy, mw - 40, 88);
+          ctx.strokeStyle = "rgba(217,173,82,0.5)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(mx + 20, gy, mw - 40, 88);
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 18px sans-serif";
+          ctx.fillText(g.title, mx + 36, gy + 30);
+          ctx.fillStyle = "#ffe08a";
+          ctx.font = "bold 16px sans-serif";
+          ctx.fillText(g.rewardText, mx + 36, gy + 60);
+
+          // Claim button
+          ctx.fillStyle = "#2e7d32";
+          ctx.fillRect(mx + mw - 140, gy + 22, 106, 44);
+          ctx.strokeStyle = "#a5d6a7";
+          ctx.strokeRect(mx + mw - 140, gy + 22, 106, 44);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 16px sans-serif";
+          ctx.fillText("CLAIM", mx + mw - 87, gy + 44);
+        });
+      }
+    } else if (state.activeModal === "mail") {
+      NOTICES.forEach((n, idx) => {
+        const ny = my + 78 + idx * 136;
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        ctx.fillRect(mx + 20, ny, mw - 40, 120);
+        ctx.strokeStyle = "rgba(217,173,82,0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(mx + 20, ny, mw - 40, 120);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#ffe08a";
+        ctx.font = "bold 17px sans-serif";
+        ctx.fillText(n.title, mx + 34, ny + 28);
+        ctx.fillStyle = "#dde3f0";
+        ctx.font = "15px sans-serif";
+        ctx.fillText(n.body.slice(0, 52), mx + 34, ny + 62);
+        if (n.body.length > 52) ctx.fillText(n.body.slice(52), mx + 34, ny + 86);
+      });
+    } else if (state.activeModal === "menu") {
+      const s = state.save;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffe08a";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("PLAYER INFO", mx + 30, my + 90);
+      ctx.fillStyle = "#e6ecfa";
+      ctx.font = "16px sans-serif";
+      ctx.fillText("Summoner: " + s.name + "   ID: " + s.id, mx + 30, my + 124);
+      ctx.fillText("Lv. " + s.lv + "  |  RC " + s.rc + "  |  Arena: " + s.arenaRank, mx + 30, my + 154);
+
+      // BGM Toggle button
+      ctx.fillStyle = s.bgmMuted ? "#5a2a2a" : "#25523b";
+      ctx.fillRect(mx + 30, my + 200, mw - 60, 56);
+      ctx.strokeStyle = "#d9ad52";
+      ctx.strokeRect(mx + 30, my + 200, mw - 60, 56);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("Home BGM: " + (s.bgmMuted ? "OFF" : "ON"), WIDTH / 2, my + 228);
+
+      // Reset Save button
+      ctx.fillStyle = "#6b2222";
+      ctx.fillRect(mx + 30, my + 280, mw - 60, 56);
+      ctx.strokeStyle = "#ff9999";
+      ctx.strokeRect(mx + 30, my + 280, mw - 60, 56);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("Reset Local Save", WIDTH / 2, my + 308);
+    }
+
+    // Close button
+    ctx.fillStyle = "#3a4563";
+    ctx.fillRect(WIDTH / 2 - 90, my + mh - 74, 180, 50);
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(WIDTH / 2 - 90, my + mh - 74, 180, 50);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("CLOSE", WIDTH / 2, my + mh - 49);
+    ctx.restore();
   }
 
   function render() {
@@ -319,6 +611,7 @@
     drawSquadStage();
     drawModeCarousel();
     drawTickerAndFooter();
+    drawModal();
 
     advanceSquadAnims();
     requestAnimationFrame(render);
@@ -332,8 +625,49 @@
     };
   }
 
+  function handleModalTap(x, y) {
+    const mx = 44, my = 210, mw = WIDTH - 88, mh = 620;
+    // Close button or outside modal
+    if (
+      (x >= WIDTH / 2 - 90 && x <= WIDTH / 2 + 90 && y >= my + mh - 74 && y <= my + mh - 24) ||
+      x < mx || x > mx + mw || y < my || y > my + mh
+    ) {
+      state.activeModal = null;
+      return;
+    }
+
+    if (state.activeModal === "box") {
+      const gifts = getUnclaimedGifts();
+      gifts.forEach((g, idx) => {
+        const gy = my + 78 + idx * 104;
+        if (x >= mx + mw - 140 && x <= mx + mw - 34 && y >= gy + 22 && y <= gy + 66) {
+          state.save.claimedGiftIds.push(g.id);
+          state.save[g.type] += g.amount;
+          persistSave();
+          setTicker("Claimed " + g.rewardText + "!");
+        }
+      });
+    } else if (state.activeModal === "menu") {
+      if (x >= mx + 30 && x <= mx + mw - 30 && y >= my + 200 && y <= my + 256) {
+        state.save.bgmMuted = !state.save.bgmMuted;
+        if (state.bgm) state.bgm.muted = state.save.bgmMuted;
+        persistSave();
+        setTicker(state.save.bgmMuted ? "Home BGM Muted" : "Home BGM Enabled");
+      } else if (x >= mx + 30 && x <= mx + mw - 30 && y >= my + 280 && y <= my + 336) {
+        state.save = defaultSave();
+        persistSave();
+        buildSquadFromPreset(0);
+        setTicker("Local save reset to default");
+      }
+    }
+  }
+
   function handleTap(x, y) {
     startBgmIfNeeded();
+    if (state.activeModal) {
+      handleModalTap(x, y);
+      return;
+    }
 
     if (y >= HEIGHT - 114) {
       const idx = Math.floor(x / (WIDTH / FOOTER_TABS.length));
@@ -358,9 +692,11 @@
     if (y >= 626 && y <= 965) {
       if (x < 96) {
         state.modeIndex = (state.modeIndex + MODE_BANNERS.length - 1) % MODE_BANNERS.length;
+        state.carouselOffset = -220;
         setTicker(MODE_BANNERS[state.modeIndex].label);
       } else if (x > WIDTH - 96) {
         state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
+        state.carouselOffset = 220;
         setTicker(MODE_BANNERS[state.modeIndex].label);
       } else {
         setTicker(MODE_BANNERS[state.modeIndex].label);
@@ -370,13 +706,7 @@
 
     for (const btn of HOME_BUTTONS) {
       if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
-        if (btn.id === "menu" && state.bgm) {
-          state.bgmMuted = !state.bgmMuted;
-          state.bgm.muted = state.bgmMuted;
-          setTicker(state.bgmMuted ? "BGM Muted" : "BGM Playing — bgm_home_mypage");
-        } else {
-          setTicker(btn.label);
-        }
+        state.activeModal = btn.id;
         return;
       }
     }
@@ -386,25 +716,46 @@
     const pt = toCanvasCoords(e.clientX, e.clientY);
     state.pointerStartX = pt.x;
     state.pointerStartY = pt.y;
+    state.draggingCarousel = !state.activeModal && pt.y >= 620 && pt.y <= 970;
     state.pressedBtnId = null;
-    for (const btn of HOME_BUTTONS) {
-      if (pt.x >= btn.x && pt.x <= btn.x + btn.w && pt.y >= btn.y && pt.y <= btn.y + btn.h) {
-        state.pressedBtnId = btn.id;
-        break;
+    if (!state.activeModal) {
+      for (const btn of HOME_BUTTONS) {
+        if (pt.x >= btn.x && pt.x <= btn.x + btn.w && pt.y >= btn.y && pt.y <= btn.y + btn.h) {
+          state.pressedBtnId = btn.id;
+          break;
+        }
       }
     }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.draggingCarousel || state.pointerStartX === null) return;
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+    state.carouselOffset = pt.x - state.pointerStartX;
   });
 
   canvas.addEventListener("pointerup", (e) => {
     const pt = toCanvasCoords(e.clientX, e.clientY);
     state.pressedBtnId = null;
-    if (state.pointerStartX !== null && Math.abs(pt.x - state.pointerStartX) > 48 && state.pointerStartY >= 620 && state.pointerStartY <= 970) {
-      if (pt.x < state.pointerStartX) {
+    const dx = state.pointerStartX !== null ? pt.x - state.pointerStartX : 0;
+    const wasDragging = state.draggingCarousel;
+    state.draggingCarousel = false;
+
+    if (!state.activeModal && wasDragging && Math.abs(dx) > 48) {
+      if (dx < 0) {
         state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
+        state.carouselOffset = dx + 480;
       } else {
         state.modeIndex = (state.modeIndex + MODE_BANNERS.length - 1) % MODE_BANNERS.length;
+        state.carouselOffset = dx - 480;
       }
       setTicker(MODE_BANNERS[state.modeIndex].label);
+    } else if (!state.activeModal && state.pointerStartY >= 252 && state.pointerStartY <= 606 && Math.abs(dx) > 55) {
+      // Swipe Squad Frame to switch between Squads 1-3
+      state.save.squadIndex = (state.save.squadIndex + (dx < 0 ? 1 : SQUAD_PRESETS.length - 1)) % SQUAD_PRESETS.length;
+      persistSave();
+      buildSquadFromPreset(state.save.squadIndex);
+      setTicker("Switched to Squad " + (state.save.squadIndex + 1));
     } else {
       handleTap(pt.x, pt.y);
     }
@@ -412,7 +763,7 @@
     state.pointerStartY = null;
   });
 
-  async function loadHero(def) {
+  async function loadUnitAsset(def) {
     const [sheet, cggText, idleText, atkText] = await Promise.all([
       loadImage("./assets/unit/unit_anime_" + def.id + ".png"),
       loadText("./assets/unit/unit_cgg_" + def.id + ".csv"),
@@ -422,19 +773,13 @@
     return {
       id: def.id,
       name: def.name,
-      slotX: def.slotX,
       attrIdx: def.attrIdx,
-      orbX: def.orbX,
-      isLeader: Boolean(def.isLeader),
       sheet,
       cgg: window.BFCgsEngine.parseCgg(cggText),
       anims: {
         idle: window.BFCgsEngine.parseCgs(idleText),
         atk: window.BFCgsEngine.parseCgs(atkText),
       },
-      currentAnim: "idle",
-      stepIdx: 0,
-      tickInStep: 0,
     };
   }
 
@@ -444,6 +789,7 @@
         bg,
         header,
         arenaOrb,
+        badge01,
         charFrameBg,
         charFrame,
         btnBox,
@@ -464,11 +810,12 @@
         arrowR,
         footerBase,
         footerBtn,
-        squad,
+        loadedUnits,
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
         loadImage("./assets/header/header_ui.png"),
         loadImage("./assets/header/header_arena_light_01.png"),
+        loadImage("./assets/home/home_badge_01.png"),
         loadImage("./assets/home/home_character_frame_bg.png"),
         loadImage("./assets/home/character_frame.png"),
         loadImage("./assets/home/home_btn_box1.png"),
@@ -489,17 +836,19 @@
         loadImage("./assets/common/page_feed_arrow_r.png"),
         loadImage("./assets/footer/footer_base.png"),
         loadImage("./assets/footer/footer_btn.png"),
-        Promise.all(SQUAD_DEFS.map(loadHero)),
+        Promise.all(Object.values(UNIT_POOL).map(loadUnitAsset)),
       ]);
 
       state.images = {
-        bg, header, arenaOrb, charFrameBg, charFrame,
+        bg, header, arenaOrb, badge01, charFrameBg, charFrame,
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
         footerBase, footerBtn,
       };
-      state.squad = squad;
+      for (const u of loadedUnits) state.unitAssets[u.id] = u;
+      buildSquadFromPreset(state.save.squadIndex);
+
       state.bgm = new Audio("./assets/bgm/bgm_home_mypage.mp3");
       state.ready = true;
     } catch (err) {
