@@ -122,6 +122,7 @@
     activeModal: null, // null | "box" | "mail" | "menu"
     unitView: { sub: "top", selectedId: "10011", selectedSlot: 2, preview: { anim: "idle", stepIdx: 0, tick: 0 } },
     battle: null,
+    modes: { summon: { result: null }, arenaMsg: "" },
     pressedBtnId: null,
     bgm: null,
     bgmBattle: null,
@@ -637,7 +638,10 @@
       return;
     }
 
-    if (state.activeTab === "Unit" && window.BFUnitScreen) {
+    if ((state.activeTab === "Summon" || state.activeTab === "Town" || state.activeTab === "Shop" || state.activeTab === "Arena") && window.BFModesScreen) {
+      window.BFModesScreen.render(ctx, state);
+      drawHeader();
+    } else if (state.activeTab === "Unit" && window.BFUnitScreen) {
       if (state.images.menuBg) ctx.drawImage(state.images.menuBg, 0, 0, WIDTH, HEIGHT);
       window.BFUnitScreen.render(ctx, state);
       drawHeader();
@@ -731,6 +735,11 @@
       return;
     }
 
+    if ((state.activeTab === "Summon" || state.activeTab === "Town" || state.activeTab === "Shop" || state.activeTab === "Arena") && window.BFModesScreen) {
+      window.BFModesScreen.handleTap(x, y, state, { setTicker, persistSave });
+      return;
+    }
+
     if (state.activeTab === "Unit" && window.BFUnitScreen) {
       window.BFUnitScreen.handleTap(x, y, state, {
         setTicker,
@@ -776,6 +785,9 @@
         state.activeTab = "Quest";
         state.battle = null;
         setTicker("Mistral — Adventurer's Prairie");
+      } else if (MODE_BANNERS[state.modeIndex].id === "arena") {
+        state.activeTab = "Arena";
+        setTicker("Arena — Battle Opponents");
       } else {
         setTicker(MODE_BANNERS[state.modeIndex].label);
       }
@@ -934,6 +946,10 @@
         mistralMap,
         battleBg,
         battleFooter,
+        gachaBg,
+        gachaDoor,
+        townBg,
+        arenaBg,
         footerBase,
         footerBtn,
         uTopEdit,
@@ -988,6 +1004,10 @@
         loadImage("./assets/battle/area_0001_iph5.jpg"),
         loadImage("./assets/battle/dungeon_battle_100100.jpg"),
         loadImage("./assets/battle/battle_footer_base_ip5.png"),
+        loadImage("./assets/modes/gacha_rare_bg_img.png"),
+        loadImage("./assets/modes/gacha_normal_door.png"),
+        loadImage("./assets/modes/mytown_base.jpg"),
+        loadImage("./assets/modes/arena_base.jpg"),
         loadImage("./assets/footer/footer_base.png"),
         loadImage("./assets/footer/footer_btn.png"),
         loadImage("./assets/unit_top/unit_top_edit_btn1.png"),
@@ -1012,7 +1032,7 @@
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
-        itemFrameBg, skillFrameBg, unitSelectorBg, blueBtn1, blueBtn2, redBtn1, unitTable, costPlate, mistralMap, battleBg, battleFooter,
+        itemFrameBg, skillFrameBg, unitSelectorBg, blueBtn1, blueBtn2, redBtn1, unitTable, costPlate, mistralMap, battleBg, battleFooter, gachaBg, gachaDoor, townBg, arenaBg,
         footerBase, footerBtn,
         uTopEdit, uTopEdit2, uTopBox, uTopBox2, uTopMix, uTopMix2,
         uTopEvo, uTopEvo2, uTopEqp, uTopEqp2, uTopSell, uTopSell2,
