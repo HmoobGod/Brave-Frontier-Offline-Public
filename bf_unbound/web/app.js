@@ -754,6 +754,9 @@
     state.pointerStartY = pt.y;
     state.draggingCarousel = !state.activeModal && state.activeTab === "Home" && pt.y >= 590 && pt.y <= 980;
     state.pressedBtnId = null;
+    if (!state.activeModal && state.activeTab === "Unit" && window.BFUnitScreen && window.BFUnitScreen.handlePointerDown) {
+      window.BFUnitScreen.handlePointerDown(pt.x, pt.y, state);
+    }
     if (!state.activeModal && state.activeTab === "Home") {
       for (const btn of HOME_BUTTONS) {
         if (pt.x >= btn.x && pt.x <= btn.x + btn.w && pt.y >= btn.y && pt.y <= btn.y + btn.h) {
@@ -854,11 +857,17 @@
         footerBase,
         footerBtn,
         uTopEdit,
+        uTopEdit2,
         uTopBox,
+        uTopBox2,
         uTopMix,
+        uTopMix2,
         uTopEvo,
+        uTopEvo2,
         uTopEqp,
+        uTopEqp2,
         uTopSell,
+        uTopSell2,
         loadedUnits,
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
@@ -886,11 +895,17 @@
         loadImage("./assets/footer/footer_base.png"),
         loadImage("./assets/footer/footer_btn.png"),
         loadImage("./assets/unit_top/unit_top_edit_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_edit_btn2.png"),
         loadImage("./assets/unit_top/unit_top_box_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_box_btn2.png"),
         loadImage("./assets/unit_top/unit_top_mix_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_mix_btn2.png"),
         loadImage("./assets/unit_top/unit_top_evo_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_evo_btn2.png"),
         loadImage("./assets/unit_top/unit_top_eqp_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_eqp_btn2.png"),
         loadImage("./assets/unit_top/unit_top_sell_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_sell_btn2.png"),
         Promise.all(Object.values(UNIT_POOL).map(loadUnitAsset)),
       ]);
 
@@ -900,7 +915,8 @@
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
         footerBase, footerBtn,
-        uTopEdit, uTopBox, uTopMix, uTopEvo, uTopEqp, uTopSell,
+        uTopEdit, uTopEdit2, uTopBox, uTopBox2, uTopMix, uTopMix2,
+        uTopEvo, uTopEvo2, uTopEqp, uTopEqp2, uTopSell, uTopSell2,
       };
       for (const u of loadedUnits) state.unitAssets[u.id] = u;
       buildSquadFromPreset(state.save.squadIndex);

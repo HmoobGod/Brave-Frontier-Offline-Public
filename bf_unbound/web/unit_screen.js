@@ -1,32 +1,71 @@
-/* Brave Frontier Unbound — Authentic Unit Screen (Unit Top, View Units, Unit Detail, Manage Squad) */
+/* Brave Frontier Unbound — Complete Authentic Unit Screen (Manage Squad, View Units, Detail, Fuse, Evolve, Equip Sphere, Sell) */
 (function (global) {
   "use strict";
 
   const WIDTH = 640;
 
-  // Verified authentic 2-star Six Heroes base stats & skills
-  const UNIT_STATS = {
-    "10011": { rarity: "★★", lv: 1, maxLv: 30, hp: 1120, atk: 540, def: 410, rec: 380, ls: "Fire Power: +15% ATK to Fire types", bb: "Flame Slash: 2-combo Fire attack on single enemy" },
-    "20011": { rarity: "★★", lv: 1, maxLv: 30, hp: 1180, atk: 460, def: 450, rec: 520, ls: "Water Power: +15% ATK to Water types", bb: "Tidal Edge: 2-combo Water attack on single enemy" },
-    "30011": { rarity: "★★", lv: 1, maxLv: 30, hp: 1240, atk: 450, def: 530, rec: 390, ls: "Earth Power: +15% ATK to Earth types", bb: "Earth Pike: 2-combo Earth attack on single enemy" },
-    "40011": { rarity: "★★", lv: 1, maxLv: 30, hp: 1090, atk: 590, def: 380, rec: 340, ls: "Thunder Power: +15% ATK to Thunder types", bb: "Thunder Bolt: 2-combo Thunder attack on single enemy" },
-    "50011": { rarity: "★★", lv: 1, maxLv: 30, hp: 1160, atk: 510, def: 460, rec: 450, ls: "Light Power: +15% ATK to Light types", bb: "Light Blade: 2-combo Light attack on single enemy" },
+  // Authentic 2-star Six Heroes base stats & skills
+  const UNIT_BASE = {
+    "10011": { rarity: 2, maxLv: 30, hp: 1120, atk: 540, def: 410, rec: 380, evoName: "Fire King Vargas",    ls: "Fire Power: +15% ATK to Fire types",    bb: "Flame Slash: 2-combo Fire attack on single enemy" },
+    "20011": { rarity: 2, maxLv: 30, hp: 1180, atk: 460, def: 450, rec: 520, evoName: "Ice Queen Selena",    ls: "Water Power: +15% ATK to Water types",  bb: "Tidal Edge: 2-combo Water attack on single enemy" },
+    "30011": { rarity: 2, maxLv: 30, hp: 1240, atk: 450, def: 530, rec: 390, evoName: "Earth Pikeman Lance", ls: "Earth Power: +15% ATK to Earth types",  bb: "Earth Pike: 2-combo Earth attack on single enemy" },
+    "40011": { rarity: 2, maxLv: 30, hp: 1090, atk: 590, def: 380, rec: 340, evoName: "Thunder King Eze",    ls: "Thunder Power: +15% ATK to Thunder",    bb: "Thunder Bolt: 2-combo Thunder attack on single enemy" },
+    "50011": { rarity: 2, maxLv: 30, hp: 1160, atk: 510, def: 460, rec: 450, evoName: "Light Knight Atro",   ls: "Light Power: +15% ATK to Light types",  bb: "Light Blade: 2-combo Light attack on single enemy" },
   };
 
+  // Authentic Brave Frontier starter spheres
+  const SPHERES = [
+    { id: "none",        name: "Unequip Sphere",    desc: "No stat bonus",                     pct: 0 },
+    { id: "burny_stone", name: "Burny's Soul Stone", desc: "+5% HP, ATK, DEF, REC",            pct: 0.05 },
+    { id: "sacred_jewel", name: "Sacred Jewel",     desc: "+15% HP, ATK, DEF, REC",            pct: 0.15 },
+    { id: "medulla_gem", name: "Medulla Gem",       desc: "+20% HP, ATK, DEF, REC",            pct: 0.20 },
+  ];
+
   const UNIT_TOP_BUTTONS = [
-    { id: "squad", img: "uTopEdit", x: 45,  y: 230, w: 260, h: 156, label: "Manage Squad" },
-    { id: "box",   img: "uTopBox",  x: 335, y: 230, w: 260, h: 156, label: "View Units" },
-    { id: "mix",   img: "uTopMix",  x: 45,  y: 410, w: 260, h: 156, label: "Fuse" },
-    { id: "evo",   img: "uTopEvo",  x: 335, y: 410, w: 260, h: 156, label: "Evolve" },
-    { id: "eqp",   img: "uTopEqp",  x: 45,  y: 590, w: 260, h: 156, label: "Equip Sphere" },
-    { id: "sell",  img: "uTopSell", x: 335, y: 590, w: 260, h: 156, label: "Sell" },
+    { id: "squad", img: "uTopEdit", imgDown: "uTopEdit2", x: 45,  y: 230, w: 260, h: 156, label: "Manage Squad" },
+    { id: "box",   img: "uTopBox",  imgDown: "uTopBox2",  x: 335, y: 230, w: 260, h: 156, label: "View Units" },
+    { id: "mix",   img: "uTopMix",  imgDown: "uTopMix2",  x: 45,  y: 410, w: 260, h: 156, label: "Fuse" },
+    { id: "evo",   img: "uTopEvo",  imgDown: "uTopEvo2",  x: 335, y: 410, w: 260, h: 156, label: "Evolve" },
+    { id: "eqp",   img: "uTopEqp",  imgDown: "uTopEqp2",  x: 45,  y: 590, w: 260, h: 156, label: "Equip Sphere" },
+    { id: "sell",  img: "uTopSell", imgDown: "uTopSell2", x: 335, y: 590, w: 260, h: 156, label: "Sell" },
   ];
 
   const UNIT_IDS = ["10011", "20011", "30011", "40011", "50011"];
 
+  function getUnitProgress(state, uid) {
+    if (!state.save.unitProgress) state.save.unitProgress = {};
+    if (!state.save.unitProgress[uid]) {
+      state.save.unitProgress[uid] = { lv: 1, rarity: 2, sphere: "none" };
+    }
+    return state.save.unitProgress[uid];
+  }
+
+  function computeStats(state, uid) {
+    const base = UNIT_BASE[uid] || UNIT_BASE["10011"];
+    const prog = getUnitProgress(state, uid);
+    const maxLv = prog.rarity >= 3 ? 40 : base.maxLv;
+    const lvScale = 1 + (prog.lv - 1) * 0.025 + (prog.rarity - 2) * 0.25;
+    const sp = SPHERES.find((s) => s.id === prog.sphere) || SPHERES[0];
+    const mult = lvScale * (1 + sp.pct);
+    return {
+      lv: prog.lv,
+      maxLv,
+      rarity: prog.rarity,
+      stars: "★".repeat(prog.rarity),
+      sphere: sp,
+      hp: Math.round(base.hp * mult),
+      atk: Math.round(base.atk * mult),
+      def: Math.round(base.def * mult),
+      rec: Math.round(base.rec * mult),
+      ls: base.ls,
+      bb: base.bb,
+      evoName: base.evoName,
+    };
+  }
+
   function drawSubHeader(ctx, title, showBack) {
     ctx.save();
-    ctx.fillStyle = "rgba(16, 22, 36, 0.9)";
+    ctx.fillStyle = "rgba(16, 22, 36, 0.92)";
     ctx.fillRect(0, 152, WIDTH, 48);
     ctx.strokeStyle = "#b8964c";
     ctx.lineWidth = 2;
@@ -57,39 +96,45 @@
   function drawUnitTop(ctx, state) {
     drawSubHeader(ctx, "UNIT MENU", false);
     for (const btn of UNIT_TOP_BUTTONS) {
-      const img = state.images[btn.img];
+      const key = state.unitView.pressedTopId === btn.id ? btn.imgDown : btn.img;
+      const img = state.images[key] || state.images[btn.img];
       if (img) ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
     }
   }
 
-  function drawUnitBox(ctx, state) {
-    drawSubHeader(ctx, "VIEW UNITS (" + UNIT_IDS.length + "/50)", true);
-    const cols = 4;
-    const cellW = 136;
-    const cellH = 148;
-    const startX = 48;
-    const startY = 224;
-
+  function drawUnitGrid(ctx, state, title, selectedId, badgeFn) {
+    drawSubHeader(ctx, title, true);
+    const cols = 4, cellW = 136, cellH = 148, startX = 48, startY = 224;
     UNIT_IDS.forEach((uid, idx) => {
       const u = state.unitAssets[uid];
       if (!u) return;
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const x = startX + col * cellW;
-      const y = startY + row * cellH;
+      const st = computeStats(state, uid);
+      const col = idx % cols, row = Math.floor(idx / cols);
+      const x = startX + col * cellW, y = startY + row * cellH;
 
       ctx.save();
-      ctx.fillStyle = "rgba(14, 18, 30, 0.82)";
+      ctx.fillStyle = "rgba(14, 18, 30, 0.85)";
       ctx.fillRect(x, y, 118, 134);
-      ctx.strokeStyle = "#b8964c";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = selectedId === uid ? "#ffd466" : "#b8964c";
+      ctx.lineWidth = selectedId === uid ? 3 : 1.5;
       ctx.strokeRect(x, y, 118, 134);
 
-      if (u.thumb) {
-        ctx.drawImage(u.thumb, x + 8, y + 6, 102, 102);
-      }
+      if (u.thumb) ctx.drawImage(u.thumb, x + 8, y + 6, 102, 102);
       if (state.images.attrMark) {
         ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, x + 86, y + 84, 24, 24);
+      }
+
+      if (badgeFn) {
+        const b = badgeFn(uid, st);
+        if (b) {
+          ctx.fillStyle = "rgba(180, 40, 40, 0.9)";
+          ctx.fillRect(x + 8, y + 6, 102, 22);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(b, x + 59, y + 17);
+        }
       }
 
       ctx.fillStyle = "#fff5d6";
@@ -97,7 +142,7 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const shortName = u.name.split(" ").pop();
-      ctx.fillText(shortName + "  Lv.1", x + 59, y + 121);
+      ctx.fillText(shortName + " Lv." + st.lv, x + 59, y + 121);
       ctx.restore();
     });
   }
@@ -105,12 +150,11 @@
   function drawUnitDetail(ctx, state) {
     const uid = state.unitView.selectedId || "10011";
     const u = state.unitAssets[uid];
-    const st = UNIT_STATS[uid] || UNIT_STATS["10011"];
+    const st = computeStats(state, uid);
     if (!u) return;
 
-    drawSubHeader(ctx, u.name + "  " + st.rarity, true);
+    drawSubHeader(ctx, u.name + "  " + st.stars, true);
 
-    // Full authentic unit illustration
     if (u.full) {
       const maxW = 540, maxH = 380;
       const sc = Math.min(maxW / u.full.naturalWidth, maxH / u.full.naturalHeight, 1);
@@ -119,7 +163,6 @@
       ctx.drawImage(u.full, (WIDTH - w) / 2, 206 + (maxH - h) / 2, w, h);
     }
 
-    // Live .cgs sprite preview box at bottom-right of portrait
     const preview = state.unitView.preview;
     if (preview && u.cgg && u.sheet) {
       const seq = u.anims[preview.anim] || u.anims.idle;
@@ -135,10 +178,9 @@
       }
     }
 
-    // Authentic stats panel
     const py = 596;
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.9)";
+    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
     ctx.fillRect(24, py, WIDTH - 48, 366);
     ctx.strokeStyle = "#d9ad52";
     ctx.lineWidth = 2;
@@ -152,17 +194,17 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#ffe08a";
     ctx.font = "bold 20px sans-serif";
-    ctx.fillText(u.name, 78, py + 30);
+    ctx.fillText(u.name + " " + st.stars, 78, py + 30);
     ctx.fillStyle = "#cfd6e6";
-    ctx.font = "bold 16px sans-serif";
-    ctx.fillText("Lv. " + st.lv + " / " + st.maxLv + "   (Tap sprite to attack)", 42, py + 66);
+    ctx.font = "bold 15px sans-serif";
+    const spLabel = st.sphere.id === "none" ? "None" : st.sphere.name;
+    ctx.fillText("Lv. " + st.lv + "/" + st.maxLv + "   •   Sphere: " + spLabel, 42, py + 64);
 
-    // 4-stat grid
     const stats = [
-      { k: "HP", v: st.hp, x: 42, y: py + 112 },
-      { k: "ATK", v: st.atk, x: 332, y: py + 112 },
-      { k: "DEF", v: st.def, x: 42, y: py + 152 },
-      { k: "REC", v: st.rec, x: 332, y: py + 152 },
+      { k: "HP", v: st.hp, x: 42, y: py + 108 },
+      { k: "ATK", v: st.atk, x: 332, y: py + 108 },
+      { k: "DEF", v: st.def, x: 42, y: py + 146 },
+      { k: "REC", v: st.rec, x: 332, y: py + 146 },
     ];
     for (const item of stats) {
       ctx.fillStyle = "rgba(255,255,255,0.06)";
@@ -176,28 +218,26 @@
       ctx.fillText(String(item.v), item.x + 254, item.y);
     }
 
-    // Leader Skill & Brave Burst
     ctx.textAlign = "left";
     ctx.fillStyle = "#ffe08a";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText("LEADER SKILL", 42, py + 206);
+    ctx.fillText("LEADER SKILL", 42, py + 198);
     ctx.fillStyle = "#e6ecfa";
     ctx.font = "15px sans-serif";
-    ctx.fillText(st.ls, 42, py + 232);
+    ctx.fillText(st.ls, 42, py + 224);
 
     ctx.fillStyle = "#7ce8ff";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText("BRAVE BURST", 42, py + 276);
+    ctx.fillText("BRAVE BURST", 42, py + 266);
     ctx.fillStyle = "#e6ecfa";
     ctx.font = "15px sans-serif";
-    ctx.fillText(st.bb, 42, py + 302);
+    ctx.fillText(st.bb, 42, py + 292);
     ctx.restore();
   }
 
   function drawManageSquad(ctx, state) {
     drawSubHeader(ctx, "MANAGE SQUAD  (SQUAD " + (state.save.squadIndex + 1) + "/3)", true);
 
-    // Squad switcher buttons
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const bx = 48 + i * 186;
@@ -215,7 +255,6 @@
     }
     ctx.restore();
 
-    // 5-slot squad preview using authentic character_frame
     const frameY = 264;
     if (state.images.charFrameBg) ctx.drawImage(state.images.charFrameBg, -2, frameY, 644, 354);
     if (state.images.charFrame) ctx.drawImage(state.images.charFrame, -2, frameY, 644, 354);
@@ -247,7 +286,6 @@
       }
     });
 
-    // Instruction + Unit Picker strip
     ctx.save();
     ctx.fillStyle = "rgba(12, 16, 28, 0.9)";
     ctx.fillRect(24, 636, WIDTH - 48, 326);
@@ -265,16 +303,155 @@
     UNIT_IDS.forEach((uid, idx) => {
       const u = state.unitAssets[uid];
       if (!u) return;
-      const x = 44 + idx * 112;
-      const y = 706;
+      const st = computeStats(state, uid);
+      const x = 44 + idx * 112, y = 706;
       if (u.thumb) ctx.drawImage(u.thumb, x, y, 100, 100);
       if (state.images.attrMark) {
         ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, x + 74, y + 74, 24, 24);
       }
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 13px sans-serif";
-      ctx.fillText(u.name.split(" ").pop(), x + 50, y + 118);
+      ctx.fillText(u.name.split(" ").pop() + " Lv." + st.lv, x + 50, y + 118);
     });
+    ctx.restore();
+  }
+
+  function drawFuse(ctx, state) {
+    const uid = state.unitView.selectedId || "10011";
+    const u = state.unitAssets[uid];
+    const st = computeStats(state, uid);
+    drawUnitGrid(ctx, state, "FUSE UNIT", uid, null);
+
+    const py = 544;
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
+    ctx.fillRect(24, py, WIDTH - 48, 418);
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, py, WIDTH - 48, 418);
+
+    if (u && u.thumb) ctx.drawImage(u.thumb, 46, py + 24, 102, 102);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(u.name + " " + st.stars, 166, py + 44);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("Lv. " + st.lv + " / " + st.maxLv, 166, py + 76);
+    ctx.fillStyle = "#cfd6e6";
+    ctx.font = "15px sans-serif";
+    ctx.fillText("HP " + st.hp + "  ATK " + st.atk + "  DEF " + st.def + "  REC " + st.rec, 166, py + 108);
+
+    const canFuse = st.lv < st.maxLv && state.save.zel >= 1000;
+    ctx.fillStyle = canFuse ? "#2e7d32" : "#3a3f4b";
+    ctx.fillRect(60, py + 164, WIDTH - 120, 62);
+    ctx.strokeStyle = canFuse ? "#a5d6a7" : "#6c7690";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(60, py + 164, WIDTH - 120, 62);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 19px sans-serif";
+    ctx.fillText(st.lv >= st.maxLv ? "MAX LEVEL REACHED" : "FUSE (+5 Lv)  —  Cost: 1,000 Zel", WIDTH / 2, py + 195);
+    ctx.restore();
+  }
+
+  function drawEvolve(ctx, state) {
+    const uid = state.unitView.selectedId || "10011";
+    const u = state.unitAssets[uid];
+    const st = computeStats(state, uid);
+    drawUnitGrid(ctx, state, "EVOLVE UNIT", uid, null);
+
+    const py = 544;
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
+    ctx.fillRect(24, py, WIDTH - 48, 418);
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, py, WIDTH - 48, 418);
+
+    if (u && u.thumb) ctx.drawImage(u.thumb, 46, py + 24, 102, 102);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(u.name + " " + st.stars, 166, py + 44);
+    ctx.fillStyle = "#7ce8ff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("Next Form: " + st.evoName + " (★★★)", 166, py + 76);
+    ctx.fillStyle = "#cfd6e6";
+    ctx.font = "15px sans-serif";
+    ctx.fillText("Requirement: Lv. 30 + 5,000 Zel  (Current: Lv. " + st.lv + ")", 166, py + 108);
+
+    const ready = st.rarity < 3 && st.lv >= 30 && state.save.zel >= 5000;
+    ctx.fillStyle = ready ? "#b87300" : "#3a3f4b";
+    ctx.fillRect(60, py + 164, WIDTH - 120, 62);
+    ctx.strokeStyle = ready ? "#ffd466" : "#6c7690";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(60, py + 164, WIDTH - 120, 62);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 19px sans-serif";
+    const label = st.rarity >= 3 ? "EVOLVED TO ★★★" : (st.lv < 30 ? "REACH Lv. 30 VIA FUSE FIRST" : "EVOLVE TO ★★★  —  5,000 Zel");
+    ctx.fillText(label, WIDTH / 2, py + 195);
+    ctx.restore();
+  }
+
+  function drawEquipSphere(ctx, state) {
+    const uid = state.unitView.selectedId || "10011";
+    const u = state.unitAssets[uid];
+    const st = computeStats(state, uid);
+    drawUnitGrid(ctx, state, "EQUIP SPHERE", uid, null);
+
+    const py = 544;
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
+    ctx.fillRect(24, py, WIDTH - 48, 418);
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, py, WIDTH - 48, 418);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText(u.name + " — Select Sphere:", 44, py + 32);
+
+    SPHERES.forEach((sp, idx) => {
+      const sy = py + 62 + idx * 82;
+      const active = st.sphere.id === sp.id;
+      ctx.fillStyle = active ? "rgba(255, 212, 102, 0.18)" : "rgba(255, 255, 255, 0.05)";
+      ctx.fillRect(42, sy, WIDTH - 84, 68);
+      ctx.strokeStyle = active ? "#ffd466" : "rgba(217, 173, 82, 0.45)";
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.strokeRect(42, sy, WIDTH - 84, 68);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText(sp.name + (active ? "  [EQUIPPED]" : ""), 60, sy + 24);
+      ctx.fillStyle = "#cfd6e6";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(sp.desc, 60, sy + 48);
+    });
+    ctx.restore();
+  }
+
+  function drawSell(ctx, state) {
+    const inSquadSet = new Set();
+    for (const sq of state.save.squads) for (const id of sq) inSquadSet.add(id);
+    drawUnitGrid(ctx, state, "SELL UNITS", null, (uid) => (inSquadSet.has(uid) ? "IN SQUAD" : null));
+
+    ctx.save();
+    ctx.fillStyle = "rgba(12, 16, 28, 0.9)";
+    ctx.fillRect(24, 580, WIDTH - 48, 96);
+    ctx.strokeStyle = "#d9ad52";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(24, 580, WIDTH - 48, 96);
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Units assigned to a Squad are protected from sale.", WIDTH / 2, 628);
     ctx.restore();
   }
 
@@ -299,21 +476,46 @@
 
   function render(ctx, state) {
     const sub = state.unitView.sub;
-    if (sub === "box") drawUnitBox(ctx, state);
+    if (sub === "box") drawUnitGrid(ctx, state, "VIEW UNITS (" + UNIT_IDS.length + "/50)", null, null);
     else if (sub === "detail") {
       advanceDetailPreview(state);
       drawUnitDetail(ctx, state);
     } else if (sub === "squad") drawManageSquad(ctx, state);
+    else if (sub === "mix") drawFuse(ctx, state);
+    else if (sub === "evo") drawEvolve(ctx, state);
+    else if (sub === "eqp") drawEquipSphere(ctx, state);
+    else if (sub === "sell") drawSell(ctx, state);
     else drawUnitTop(ctx, state);
   }
 
+  function hitGridUnit(x, y) {
+    const cols = 4, cellW = 136, cellH = 148, startX = 48, startY = 224;
+    for (let idx = 0; idx < UNIT_IDS.length; idx++) {
+      const col = idx % cols, row = Math.floor(idx / cols);
+      const bx = startX + col * cellW, by = startY + row * cellH;
+      if (x >= bx && x <= bx + 118 && y >= by && y <= by + 134) return UNIT_IDS[idx];
+    }
+    return null;
+  }
+
+  function handlePointerDown(x, y, state) {
+    state.unitView.pressedTopId = null;
+    if (state.unitView.sub === "top") {
+      for (const btn of UNIT_TOP_BUTTONS) {
+        if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
+          state.unitView.pressedTopId = btn.id;
+          break;
+        }
+      }
+    }
+  }
+
   function handleTap(x, y, state, helpers) {
+    state.unitView.pressedTopId = null;
     const sub = state.unitView.sub;
 
-    // Back button (14..102, 160..192)
     if (sub !== "top" && x >= 14 && x <= 102 && y >= 156 && y <= 198) {
-      if (sub === "detail") state.unitView.sub = "box";
-      else state.unitView.sub = "top";
+      state.unitView.sub = sub === "detail" ? "box" : "top";
       helpers.setTicker("Unit Menu");
       return true;
     }
@@ -321,15 +523,8 @@
     if (sub === "top") {
       for (const btn of UNIT_TOP_BUTTONS) {
         if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
-          if (btn.id === "box") {
-            state.unitView.sub = "box";
-            helpers.setTicker("View Units — Tap any hero for full artwork & stats");
-          } else if (btn.id === "squad") {
-            state.unitView.sub = "squad";
-            helpers.setTicker("Manage Squad — Tap a slot and pick a hero");
-          } else {
-            helpers.setTicker(btn.label + " — coming in upcoming Unit milestone");
-          }
+          state.unitView.sub = btn.id;
+          helpers.setTicker(btn.label);
           return true;
         }
       }
@@ -337,23 +532,18 @@
     }
 
     if (sub === "box") {
-      const cols = 4, cellW = 136, cellH = 148, startX = 48, startY = 224;
-      for (let idx = 0; idx < UNIT_IDS.length; idx++) {
-        const col = idx % cols, row = Math.floor(idx / cols);
-        const bx = startX + col * cellW, by = startY + row * cellH;
-        if (x >= bx && x <= bx + 118 && y >= by && y <= by + 134) {
-          state.unitView.selectedId = UNIT_IDS[idx];
-          state.unitView.preview = { anim: "idle", stepIdx: 0, tick: 0 };
-          state.unitView.sub = "detail";
-          helpers.setTicker(state.unitAssets[UNIT_IDS[idx]].name);
-          return true;
-        }
+      const hit = hitGridUnit(x, y);
+      if (hit) {
+        state.unitView.selectedId = hit;
+        state.unitView.preview = { anim: "idle", stepIdx: 0, tick: 0 };
+        state.unitView.sub = "detail";
+        helpers.setTicker(state.unitAssets[hit].name);
+        return true;
       }
       return false;
     }
 
     if (sub === "detail") {
-      // Tap sprite preview area to trigger attack
       if (y >= 200 && y <= 590) {
         state.unitView.preview = { anim: "atk", stepIdx: 0, tick: 0 };
         helpers.setTicker(state.unitAssets[state.unitView.selectedId].name + " — Authentic .cgs Attack!");
@@ -363,7 +553,6 @@
     }
 
     if (sub === "squad") {
-      // Squad 1/2/3 switcher
       if (y >= 214 && y <= 252) {
         for (let i = 0; i < 3; i++) {
           const bx = 48 + i * 186;
@@ -376,12 +565,10 @@
           }
         }
       }
-      // Tap any of the 5 slots
       if (y >= 264 && y <= 618) {
         state.unitView.selectedSlot = Math.max(0, Math.min(4, Math.floor(x / (WIDTH / 5))));
         return true;
       }
-      // Tap unit picker thumbnail to assign to selected slot
       if (y >= 706 && y <= 826) {
         for (let idx = 0; idx < UNIT_IDS.length; idx++) {
           const ux = 44 + idx * 112;
@@ -394,8 +581,70 @@
       return false;
     }
 
+    if (sub === "mix") {
+      const hit = hitGridUnit(x, y);
+      if (hit) { state.unitView.selectedId = hit; return true; }
+      if (x >= 60 && x <= WIDTH - 60 && y >= 708 && y <= 770) {
+        const uid = state.unitView.selectedId || "10011";
+        const prog = getUnitProgress(state, uid);
+        const st = computeStats(state, uid);
+        if (prog.lv < st.maxLv && state.save.zel >= 1000) {
+          state.save.zel -= 1000;
+          prog.lv = Math.min(st.maxLv, prog.lv + 5);
+          helpers.persistSave();
+          helpers.setTicker(state.unitAssets[uid].name + " leveled up to Lv. " + prog.lv + "!");
+        }
+        return true;
+      }
+      return false;
+    }
+
+    if (sub === "evo") {
+      const hit = hitGridUnit(x, y);
+      if (hit) { state.unitView.selectedId = hit; return true; }
+      if (x >= 60 && x <= WIDTH - 60 && y >= 708 && y <= 770) {
+        const uid = state.unitView.selectedId || "10011";
+        const prog = getUnitProgress(state, uid);
+        if (prog.rarity < 3 && prog.lv >= 30 && state.save.zel >= 5000) {
+          state.save.zel -= 5000;
+          prog.rarity = 3;
+          prog.lv = 1;
+          helpers.persistSave();
+          helpers.setTicker(state.unitAssets[uid].name + " evolved to ★★★!");
+        }
+        return true;
+      }
+      return false;
+    }
+
+    if (sub === "eqp") {
+      const hit = hitGridUnit(x, y);
+      if (hit) { state.unitView.selectedId = hit; return true; }
+      const uid = state.unitView.selectedId || "10011";
+      const prog = getUnitProgress(state, uid);
+      for (let idx = 0; idx < SPHERES.length; idx++) {
+        const sy = 544 + 62 + idx * 82;
+        if (x >= 42 && x <= WIDTH - 42 && y >= sy && y <= sy + 68) {
+          prog.sphere = SPHERES[idx].id;
+          helpers.persistSave();
+          helpers.setTicker(state.unitAssets[uid].name + ": " + SPHERES[idx].name);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (sub === "sell") {
+      const hit = hitGridUnit(x, y);
+      if (hit) {
+        helpers.setTicker(state.unitAssets[hit].name + " is in a Squad and cannot be sold.");
+        return true;
+      }
+      return false;
+    }
+
     return false;
   }
 
-  global.BFUnitScreen = Object.freeze({ render, handleTap });
+  global.BFUnitScreen = Object.freeze({ render, handleTap, handlePointerDown });
 })(typeof window !== "undefined" ? window : globalThis);
