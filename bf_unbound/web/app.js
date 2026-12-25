@@ -60,9 +60,9 @@
   ];
 
   const HOME_BUTTONS = [
-    { id: "box",  img: "btnBox",  imgDown: "btnBox2",  x: 16,  y: 164, w: 177, h: 75, label: "Present Box" },
-    { id: "mail", img: "btnMail", imgDown: "btnMail2", x: 234, y: 172, w: 173, h: 58, label: "News / Mail" },
-    { id: "menu", img: "btnMenu", imgDown: "btnMenu2", x: 447, y: 164, w: 177, h: 75, label: "Menu" },
+    { id: "menu", img: "btnMenu", imgDown: "btnMenu2", x: 16,  y: 508, w: 177, h: 75, label: "Menu" },
+    { id: "mail", img: "btnMail", imgDown: "btnMail2", x: 234, y: 516, w: 173, h: 58, label: "News / Mail" },
+    { id: "box",  img: "btnBox",  imgDown: "btnBox2",  x: 447, y: 508, w: 177, h: 75, label: "Present Box" },
   ];
 
   function defaultSave() {
@@ -228,11 +228,21 @@
 
       // Orange EXP bar (y=76..95)
       if (expPct > 0) {
-        ctx.drawImage(state.images.header, 4, 152, 134, 48, 46, 76, Math.round(138 * expPct), 19);
+        const expGrad = ctx.createLinearGradient(0, 76, 0, 95);
+        expGrad.addColorStop(0, "#ffb84d");
+        expGrad.addColorStop(0.5, "#ff7b00");
+        expGrad.addColorStop(1, "#cc4400");
+        ctx.fillStyle = expGrad;
+        ctx.fillRect(46, 76, Math.round(138 * expPct), 19);
       }
       // Green Energy bar (y=106..126)
       if (enPct > 0) {
-        ctx.drawImage(state.images.header, 148, 152, 134, 48, 46, 106, Math.round(138 * enPct), 20);
+        const enGrad = ctx.createLinearGradient(0, 106, 0, 126);
+        enGrad.addColorStop(0, "#8cff66");
+        enGrad.addColorStop(0.5, "#2ecc40");
+        enGrad.addColorStop(1, "#147a22");
+        ctx.fillStyle = enGrad;
+        ctx.fillRect(46, 106, Math.round(138 * enPct), 20);
       }
 
       // Top 150px metallic header frame over the bars
@@ -318,7 +328,7 @@
   }
 
   function drawSquadStage() {
-    const frameY = 252;
+    const frameY = 148;
     if (state.images.charFrameBg) {
       ctx.drawImage(state.images.charFrameBg, -2, frameY, 644, 354);
     }
@@ -355,23 +365,9 @@
       }
 
       if (u.isLeader && state.images.leaderIcon) {
-        ctx.drawImage(state.images.leaderIcon, u.slotX - 54, frameY + 28, 108, 17);
+        ctx.drawImage(state.images.leaderIcon, u.slotX - 42, frameY + 26, 84, 14);
       }
     }
-
-    // Subtle Squad indicator pill at top-left of squad frame
-    ctx.save();
-    ctx.fillStyle = "rgba(10, 14, 24, 0.72)";
-    ctx.fillRect(14, frameY + 8, 96, 22);
-    ctx.strokeStyle = "#b8964c";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(14, frameY + 8, 96, 22);
-    ctx.fillStyle = "#ffe08a";
-    ctx.font = "bold 13px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("SQUAD " + (state.save.squadIndex + 1) + "/3", 62, frameY + 19);
-    ctx.restore();
   }
 
   function drawModeCarousel() {
@@ -677,7 +673,7 @@
       return;
     }
 
-    if (y >= 252 && y <= 606) {
+    if (y >= 148 && y <= 502) {
       const slotIdx = Math.max(0, Math.min(state.squad.length - 1, Math.floor(x / (WIDTH / 5))));
       const hero = state.squad[slotIdx];
       if (hero) {
@@ -750,7 +746,7 @@
         state.carouselOffset = dx - 480;
       }
       setTicker(MODE_BANNERS[state.modeIndex].label);
-    } else if (!state.activeModal && state.pointerStartY >= 252 && state.pointerStartY <= 606 && Math.abs(dx) > 55) {
+    } else if (!state.activeModal && state.pointerStartY >= 148 && state.pointerStartY <= 502 && Math.abs(dx) > 55) {
       // Swipe Squad Frame to switch between Squads 1-3
       state.save.squadIndex = (state.save.squadIndex + (dx < 0 ? 1 : SQUAD_PRESETS.length - 1)) % SQUAD_PRESETS.length;
       persistSave();
