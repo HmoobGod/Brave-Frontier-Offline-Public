@@ -7,18 +7,21 @@
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
 
+  // attrIdx matches attribute_mark.png (156x26): 0=Fire, 1=Water, 2=Earth, 3=Thunder, 4=Light, 5=Dark
   const SQUAD_DEFS = [
-    { id: "20011", name: "Ice Selena", slotX: 66 },
-    { id: "30011", name: "Earth Lance", slotX: 193 },
-    { id: "10011", name: "Fire Knight Vargas", slotX: 320 },
-    { id: "40011", name: "Thunder Eze", slotX: 447 },
-    { id: "50011", name: "Light Atro", slotX: 574 },
+    { id: "20011", name: "Ice Selena",         slotX: 66,  attrIdx: 1, orbX: 100 },
+    { id: "30011", name: "Earth Lance",        slotX: 193, attrIdx: 2, orbX: 227 },
+    { id: "10011", name: "Fire Knight Vargas", slotX: 320, attrIdx: 0, orbX: 354, isLeader: true },
+    { id: "40011", name: "Thunder Eze",        slotX: 447, attrIdx: 3, orbX: 481 },
+    { id: "50011", name: "Light Atro",         slotX: 574, attrIdx: 4, orbX: 608 },
   ];
 
   const MODE_BANNERS = [
-    { id: "quest", img: "winQuest", label: "Quest — Grand Gaia" },
-    { id: "vortex", img: "winGate", label: "Vortex Gate" },
-    { id: "arena", img: "winArena", label: "Arena" },
+    { id: "quest",   img: "winQuest",   label: "Quest — Grand Gaia" },
+    { id: "vortex",  img: "winGate",    label: "Vortex Gate" },
+    { id: "arena",   img: "winArena",   label: "Arena" },
+    { id: "raid",    img: "winRaid",    label: "Raid Battle" },
+    { id: "lab",     img: "winLab",     label: "Summoner's Research Lab" },
     { id: "randall", img: "winRandall", label: "Imperial Capital Randall" },
   ];
 
@@ -51,7 +54,9 @@
     bgm: null,
     bgmMuted: false,
     bgmStarted: false,
-    tickerText: "Welcome to Grand Gaia — Tap any hero to attack, swipe banners to switch modes",
+    tickerText: "Welcome to Grand Gaia — Tap any hero to attack • Swipe banners to switch modes",
+    tickerX: WIDTH,
+    tick: 0,
     pointerStartX: null,
     pointerStartY: null,
   };
@@ -74,6 +79,7 @@
 
   function setTicker(msg) {
     state.tickerText = msg;
+    state.tickerX = WIDTH;
   }
 
   function startBgmIfNeeded() {
@@ -119,15 +125,11 @@
 
   function drawHeader() {
     if (state.images.header) {
-      // Top 150px of header_ui.png is the authentic metallic header frame
       ctx.drawImage(state.images.header, 0, 0, 644, 150, -2, 0, 644, 150);
-      // Orange EXP bar fill aligned inside EXP track
       ctx.drawImage(state.images.header, 0, 156, 110, 20, 48, 73, 102, 15);
-      // Green Energy bar fill aligned inside Energy track
       ctx.drawImage(state.images.header, 146, 156, 130, 20, 48, 104, 130, 15);
     }
 
-    // 3 Authentic lit Arena Orbs inside the ARENA orb circles
     if (state.images.arenaOrb) {
       const orbXs = [548, 574, 600];
       for (const ox of orbXs) {
@@ -146,7 +148,6 @@
     ctx.strokeText("1", 145, 56);
     ctx.fillText("1", 145, 56);
 
-    // Gems, Zel, Karma centered vertically inside their dark metallic slots
     ctx.textAlign = "right";
     ctx.font = "bold 18px sans-serif";
     ctx.fillStyle = "#ffe6ff";
@@ -174,21 +175,37 @@
 
     for (const u of state.squad) {
       const seq = u.anims[u.currentAnim];
-      if (!seq || seq.length === 0 || !u.cgg || !u.sheet) continue;
-      const step = seq[u.stepIdx];
-      const frame = u.cgg[step.frameIdx];
-      if (!frame) continue;
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      window.BFCgsEngine.drawCggFrame(
-        ctx,
-        u.sheet,
-        frame,
-        u.slotX + step.offsetX * 1.5,
-        frameY + 225 + step.offsetY * 1.5,
-        1.5
-      );
-      ctx.restore();
+      if (seq && seq.length > 0 && u.cgg && u.sheet) {
+        const step = seq[u.stepIdx];
+        const frame = u.cgg[step.frameIdx];
+        if (frame) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          window.BFCgsEngine.drawCggFrame(
+            ctx,
+            u.sheet,
+            frame,
+            u.slotX + step.offsetX * 1.5,
+            frameY + 225 + step.offsetY * 1.5,
+            1.5
+          );
+          ctx.restore();
+        }
+      }
+
+      // Authentic element icon inside each slot's bottom-right circular socket
+      if (state.images.attrMark) {
+        ctx.drawImage(
+          state.images.attrMark,
+          u.attrIdx * 26, 0, 26, 26,
+          u.orbX - 15, frameY + 306, 30, 30
+        );
+      }
+
+      // Authentic LEADER badge on center leader slot
+      if (u.isLeader && state.images.leaderIcon) {
+        ctx.drawImage(state.images.leaderIcon, u.slotX - 54, frameY + 28, 108, 17);
+      }
     }
   }
 
@@ -213,28 +230,21 @@
       ctx.drawImage(img, (WIDTH - w) / 2, y + (maxH - h) / 2, w, h);
     }
 
+    // Authentic Drive left/right page feed arrows with subtle pulse
+    const pulse = Math.sin(state.tick * 0.08) * 3;
+    if (state.images.arrowL) {
+      ctx.drawImage(state.images.arrowL, 18 - pulse, y + 115, 40, 80);
+    }
+    if (state.images.arrowR) {
+      ctx.drawImage(state.images.arrowR, WIDTH - 58 + pulse, y + 115, 40, 80);
+    }
+
+    // Carousel dots
     ctx.save();
-    ctx.fillStyle = "rgba(15, 20, 32, 0.72)";
-    ctx.strokeStyle = "#d9ad52";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(46, y + 155, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(WIDTH - 46, y + 155, 28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#ffe08a";
-    ctx.font = "bold 28px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("‹", 46, y + 165);
-    ctx.fillText("›", WIDTH - 46, y + 165);
-
+    const startX = WIDTH / 2 - ((MODE_BANNERS.length - 1) * 20) / 2;
     MODE_BANNERS.forEach((_, idx) => {
       ctx.beginPath();
-      ctx.arc(WIDTH / 2 + (idx - 1.5) * 22, y + 324, idx === state.modeIndex ? 6 : 4, 0, Math.PI * 2);
+      ctx.arc(startX + idx * 20, y + 324, idx === state.modeIndex ? 5.5 : 3.5, 0, Math.PI * 2);
       ctx.fillStyle = idx === state.modeIndex ? "#ffd466" : "rgba(255,255,255,0.35)";
       ctx.fill();
     });
@@ -250,11 +260,20 @@
       drawPlistSprite(state.images.footerBase, FOOTER_BASE_FRAME, 0, barY, 640, 114);
     }
 
+    // Smooth horizontal scrolling marquee clipped inside ticker_base
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(14, tickerY + 2, WIDTH - 28, 34);
+    ctx.clip();
     ctx.fillStyle = "#fff5d6";
     ctx.font = "bold 16px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(state.tickerText, WIDTH / 2, tickerY + 25);
+    ctx.textAlign = "left";
+    const textW = ctx.measureText ? ctx.measureText(state.tickerText).width : state.tickerText.length * 9;
+    state.tickerX -= 1.3;
+    if (state.tickerX < -textW - 20) {
+      state.tickerX = WIDTH;
+    }
+    ctx.fillText(state.tickerText, state.tickerX, tickerY + 25);
     ctx.restore();
 
     if (state.images.footerBtn) {
@@ -268,6 +287,7 @@
   }
 
   function render() {
+    state.tick += 1;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
     if (state.error) {
@@ -403,6 +423,9 @@
       id: def.id,
       name: def.name,
       slotX: def.slotX,
+      attrIdx: def.attrIdx,
+      orbX: def.orbX,
+      isLeader: Boolean(def.isLeader),
       sheet,
       cgg: window.BFCgsEngine.parseCgg(cggText),
       anims: {
@@ -432,7 +455,13 @@
         winQuest,
         winGate,
         winArena,
+        winRaid,
+        winLab,
         winRandall,
+        attrMark,
+        leaderIcon,
+        arrowL,
+        arrowR,
         footerBase,
         footerBtn,
         squad,
@@ -451,7 +480,13 @@
         loadImage("./assets/home/home_win_quest.png"),
         loadImage("./assets/home/home_win_gate.png"),
         loadImage("./assets/home/home_win_arena.png"),
+        loadImage("./assets/home/home_win_raid.png"),
+        loadImage("./assets/home/home_win_smn_lab.png"),
         loadImage("./assets/home/en_home_win_randall.png"),
+        loadImage("./assets/common/attribute_mark.png"),
+        loadImage("./assets/common/leader_skill_icon.png"),
+        loadImage("./assets/common/page_feed_arrow_l.png"),
+        loadImage("./assets/common/page_feed_arrow_r.png"),
         loadImage("./assets/footer/footer_base.png"),
         loadImage("./assets/footer/footer_btn.png"),
         Promise.all(SQUAD_DEFS.map(loadHero)),
@@ -460,7 +495,8 @@
       state.images = {
         bg, header, arenaOrb, charFrameBg, charFrame,
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
-        winQuest, winGate, winArena, winRandall,
+        winQuest, winGate, winArena, winRaid, winLab, winRandall,
+        attrMark, leaderIcon, arrowL, arrowR,
         footerBase, footerBtn,
       };
       state.squad = squad;
