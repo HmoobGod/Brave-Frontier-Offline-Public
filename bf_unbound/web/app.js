@@ -121,8 +121,10 @@
     activeTab: "Home",
     activeModal: null, // null | "box" | "mail" | "menu"
     unitView: { sub: "top", selectedId: "10011", selectedSlot: 2, preview: { anim: "idle", stepIdx: 0, tick: 0 } },
+    battle: null,
     pressedBtnId: null,
     bgm: null,
+    bgmBattle: null,
     bgmStarted: false,
     tickerText: "Welcome to Grand Gaia — Tap any hero to attack • Swipe Squads or Banners",
     tickerX: WIDTH,
@@ -187,6 +189,24 @@
     state.bgm.play().catch(() => {
       state.bgmStarted = false;
     });
+  }
+
+  function switchBgm(mode) {
+    if (!state.bgm || !state.bgmBattle) return;
+    try {
+      if (mode === "battle") {
+        state.bgm.pause();
+        state.bgmBattle.loop = true;
+        state.bgmBattle.volume = 0.45;
+        state.bgmBattle.muted = Boolean(state.save.bgmMuted);
+        state.bgmBattle.currentTime = 0;
+        state.bgmBattle.play().catch(() => {});
+      } else {
+        state.bgmBattle.pause();
+        state.bgm.muted = Boolean(state.save.bgmMuted);
+        state.bgm.play().catch(() => {});
+      }
+    } catch (_) {}
   }
 
   function drawPlistSprite(img, f, dx, dy, dw, dh) {
@@ -607,6 +627,16 @@
       return;
     }
 
+    if (state.activeTab === "Quest" && window.BFBattleScreen) {
+      window.BFBattleScreen.render(ctx, state, { persistSave, setTicker, switchBgm });
+      if (!state.battle) {
+        drawHeader();
+        drawTickerAndFooter();
+      }
+      requestAnimationFrame(render);
+      return;
+    }
+
     if (state.activeTab === "Unit" && window.BFUnitScreen) {
       if (state.images.menuBg) ctx.drawImage(state.images.menuBg, 0, 0, WIDTH, HEIGHT);
       window.BFUnitScreen.render(ctx, state);
@@ -670,11 +700,22 @@
     }
   }
 
-  function handleTap(x, y) {
+  function handleTap(x, y, dy) {
     startBgmIfNeeded();
     if (state.activeModal) {
       handleModalTap(x, y);
       return;
+    }
+
+    if (state.activeTab === "Quest" && window.BFBattleScreen) {
+      if (state.battle) {
+        window.BFBattleScreen.handleTap(x, y, dy || 0, state, { setTicker, switchBgm, persistSave });
+        return;
+      }
+      if (y < HEIGHT - 114) {
+        window.BFBattleScreen.handleTap(x, y, dy || 0, state, { setTicker, switchBgm, persistSave });
+        return;
+      }
     }
 
     if (y >= HEIGHT - 114) {
@@ -699,7 +740,6 @@
           const sq = state.save.squads[state.save.squadIndex];
           const existingIdx = sq.indexOf(uid);
           if (existingIdx !== -1 && existingIdx !== slotIdx) {
-            // Swap positions so each hero stays unique in the squad
             sq[existingIdx] = sq[slotIdx];
           }
           sq[slotIdx] = uid;
@@ -732,6 +772,10 @@
         state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
         state.carouselOffset = 220;
         setTicker(MODE_BANNERS[state.modeIndex].label);
+      } else if (MODE_BANNERS[state.modeIndex].id === "quest") {
+        state.activeTab = "Quest";
+        state.battle = null;
+        setTicker("Mistral — Adventurer's Prairie");
       } else {
         setTicker(MODE_BANNERS[state.modeIndex].label);
       }
@@ -779,6 +823,7 @@
     const pt = toCanvasCoords(e.clientX, e.clientY);
     state.pressedBtnId = null;
     const dx = pt.x - state.pointerStartX;
+    const dy = pt.y - state.pointerStartY;
     const wasDragging = state.draggingCarousel;
     state.draggingCarousel = false;
 
@@ -797,7 +842,7 @@
       buildSquadFromPreset(state.save.squadIndex);
       setTicker("Switched to Squad " + (state.save.squadIndex + 1));
     } else {
-      handleTap(pt.x, pt.y);
+      handleTap(pt.x, pt.y, dy);
     }
     state.pointerStartX = null;
     state.pointerStartY = null;
@@ -867,6 +912,8 @@
         redBtn1,
         unitTable,
         costPlate,
+        battleBg,
+        battleFooter,
         footerBase,
         footerBtn,
         uTopEdit,
@@ -917,6 +964,8 @@
         loadImage("./assets/common/sub_ss_r_btn1.png"),
         loadImage("./assets/party_edit/unit_table.png"),
         loadImage("./assets/party_edit/plate_total_cost.png"),
+        loadImage("./assets/battle/dungeon_battle_100100.jpg"),
+        loadImage("./assets/battle/battle_footer_base_ip5.png"),
         loadImage("./assets/footer/footer_base.png"),
         loadImage("./assets/footer/footer_btn.png"),
         loadImage("./assets/unit_top/unit_top_edit_btn1.png"),
@@ -940,7 +989,7 @@
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
-        itemFrameBg, skillFrameBg, unitSelectorBg, blueBtn1, blueBtn2, redBtn1, unitTable, costPlate,
+        itemFrameBg, skillFrameBg, unitSelectorBg, blueBtn1, blueBtn2, redBtn1, unitTable, costPlate, battleBg, battleFooter,
         footerBase, footerBtn,
         uTopEdit, uTopEdit2, uTopBox, uTopBox2, uTopMix, uTopMix2,
         uTopEvo, uTopEvo2, uTopEqp, uTopEqp2, uTopSell, uTopSell2,
@@ -949,6 +998,7 @@
       buildSquadFromPreset(state.save.squadIndex);
 
       state.bgm = new Audio("./assets/bgm/bgm_home_mypage.mp3");
+      state.bgmBattle = new Audio("./assets/bgm/bgm_battle.mp3");
       state.ready = true;
     } catch (err) {
       state.error = err && err.message ? err.message : String(err);
