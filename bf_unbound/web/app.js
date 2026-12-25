@@ -81,6 +81,7 @@
       karma: 5000,
       arenaOrbs: 3,
       squadIndex: 0,
+      squads: SQUAD_PRESETS.map((p) => p.slice()),
       claimedGiftIds: [],
       bgmMuted: false,
     };
@@ -90,7 +91,11 @@
     try {
       const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SAVE_KEY) : null;
       if (!raw) return defaultSave();
-      return Object.assign(defaultSave(), JSON.parse(raw));
+      const merged = Object.assign(defaultSave(), JSON.parse(raw));
+      if (!Array.isArray(merged.squads) || merged.squads.length < 3) {
+        merged.squads = SQUAD_PRESETS.map((p) => p.slice());
+      }
+      return merged;
     } catch (_) {
       return defaultSave();
     }
@@ -115,6 +120,7 @@
     carouselOffset: 0,
     activeTab: "Home",
     activeModal: null, // null | "box" | "mail" | "menu"
+    unitView: { sub: "top", selectedId: "10011", selectedSlot: 2, preview: { anim: "idle", stepIdx: 0, tick: 0 } },
     pressedBtnId: null,
     bgm: null,
     bgmStarted: false,
@@ -131,7 +137,7 @@
   }
 
   function buildSquadFromPreset(idx) {
-    const preset = SQUAD_PRESETS[idx % SQUAD_PRESETS.length];
+    const preset = state.save.squads[idx % state.save.squads.length] || SQUAD_PRESETS[0];
     state.squad = preset.map((uid, i) => {
       const asset = state.unitAssets[uid];
       return {
@@ -602,10 +608,15 @@
     }
 
     if (state.images.bg) ctx.drawImage(state.images.bg, 0, 0, WIDTH, HEIGHT);
-    drawSquadStage();
-    drawHeader();
-    drawHomeButtons();
-    drawModeCarousel();
+    if (state.activeTab === "Unit" && window.BFUnitScreen) {
+      window.BFUnitScreen.render(ctx, state);
+      drawHeader();
+    } else {
+      drawSquadStage();
+      drawHeader();
+      drawHomeButtons();
+      drawModeCarousel();
+    }
     drawTickerAndFooter();
     drawModal();
 
@@ -669,7 +680,33 @@
       const idx = Math.floor(x / (WIDTH / FOOTER_TABS.length));
       const tab = FOOTER_TABS[Math.max(0, Math.min(FOOTER_TABS.length - 1, idx))];
       state.activeTab = tab.id;
-      setTicker(tab.id === "Home" ? "Home Screen — Brave Frontier Unbound" : tab.id + " tab selected");
+      if (tab.id === "Unit") {
+        state.unitView.sub = "top";
+        setTicker("Unit Menu — Manage Squad or View Units");
+      } else {
+        setTicker(tab.id === "Home" ? "Home Screen — Brave Frontier Unbound" : tab.id + " tab selected");
+      }
+      return;
+    }
+
+    if (state.activeTab === "Unit" && window.BFUnitScreen) {
+      window.BFUnitScreen.handleTap(x, y, state, {
+        setTicker,
+        persistSave,
+        rebuildSquad: () => buildSquadFromPreset(state.save.squadIndex),
+        assignSquadSlot: (slotIdx, uid) => {
+          const sq = state.save.squads[state.save.squadIndex];
+          const existingIdx = sq.indexOf(uid);
+          if (existingIdx !== -1 && existingIdx !== slotIdx) {
+            // Swap positions so each hero stays unique in the squad
+            sq[existingIdx] = sq[slotIdx];
+          }
+          sq[slotIdx] = uid;
+          persistSave();
+          buildSquadFromPreset(state.save.squadIndex);
+          setTicker("Assigned " + state.unitAssets[uid].name + " to " + (slotIdx === 2 ? "LEADER" : "Slot " + (slotIdx + 1)));
+        },
+      });
       return;
     }
 
@@ -715,9 +752,9 @@
     const pt = toCanvasCoords(e.clientX, e.clientY);
     state.pointerStartX = pt.x;
     state.pointerStartY = pt.y;
-    state.draggingCarousel = !state.activeModal && pt.y >= 590 && pt.y <= 980;
+    state.draggingCarousel = !state.activeModal && state.activeTab === "Home" && pt.y >= 590 && pt.y <= 980;
     state.pressedBtnId = null;
-    if (!state.activeModal) {
+    if (!state.activeModal && state.activeTab === "Home") {
       for (const btn of HOME_BUTTONS) {
         if (pt.x >= btn.x && pt.x <= btn.x + btn.w && pt.y >= btn.y && pt.y <= btn.y + btn.h) {
           state.pressedBtnId = btn.id;
@@ -741,7 +778,7 @@
     const wasDragging = state.draggingCarousel;
     state.draggingCarousel = false;
 
-    if (!state.activeModal && wasDragging && Math.abs(dx) > 40) {
+    if (!state.activeModal && state.activeTab === "Home" && wasDragging && Math.abs(dx) > 40) {
       if (dx < 0) {
         state.modeIndex = (state.modeIndex + 1) % MODE_BANNERS.length;
         state.carouselOffset = dx + 480;
@@ -750,8 +787,7 @@
         state.carouselOffset = dx - 480;
       }
       setTicker(MODE_BANNERS[state.modeIndex].label);
-    } else if (!state.activeModal && state.pointerStartY >= 148 && state.pointerStartY <= 502 && Math.abs(dx) > 50) {
-      // Swipe Squad Frame to switch between Squads 1-3
+    } else if (!state.activeModal && state.activeTab === "Home" && state.pointerStartY >= 148 && state.pointerStartY <= 502 && Math.abs(dx) > 50) {
       state.save.squadIndex = (state.save.squadIndex + (dx < 0 ? 1 : SQUAD_PRESETS.length - 1)) % SQUAD_PRESETS.length;
       persistSave();
       buildSquadFromPreset(state.save.squadIndex);
@@ -767,8 +803,10 @@
   canvas.addEventListener("pointercancel", finishPointer);
 
   async function loadUnitAsset(def) {
-    const [sheet, cggText, idleText, atkText] = await Promise.all([
+    const [sheet, thumb, full, cggText, idleText, atkText] = await Promise.all([
       loadImage("./assets/unit/unit_anime_" + def.id + ".png"),
+      loadImage("./assets/unit/unit_ills_thum_" + def.id + ".png"),
+      loadImage("./assets/unit/unit_ills_full_" + def.id + ".png"),
       loadText("./assets/unit/unit_cgg_" + def.id + ".csv"),
       loadText("./assets/unit/unit_idle_cgs_" + def.id + ".csv"),
       loadText("./assets/unit/unit_atk_cgs_" + def.id + ".csv"),
@@ -778,6 +816,8 @@
       name: def.name,
       attrIdx: def.attrIdx,
       sheet,
+      thumb,
+      full,
       cgg: window.BFCgsEngine.parseCgg(cggText),
       anims: {
         idle: window.BFCgsEngine.parseCgs(idleText),
@@ -813,6 +853,12 @@
         arrowR,
         footerBase,
         footerBtn,
+        uTopEdit,
+        uTopBox,
+        uTopMix,
+        uTopEvo,
+        uTopEqp,
+        uTopSell,
         loadedUnits,
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
@@ -839,6 +885,12 @@
         loadImage("./assets/common/page_feed_arrow_r.png"),
         loadImage("./assets/footer/footer_base.png"),
         loadImage("./assets/footer/footer_btn.png"),
+        loadImage("./assets/unit_top/unit_top_edit_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_box_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_mix_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_evo_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_eqp_btn1.png"),
+        loadImage("./assets/unit_top/unit_top_sell_btn1.png"),
         Promise.all(Object.values(UNIT_POOL).map(loadUnitAsset)),
       ]);
 
@@ -848,6 +900,7 @@
         winQuest, winGate, winArena, winRaid, winLab, winRandall,
         attrMark, leaderIcon, arrowL, arrowR,
         footerBase, footerBtn,
+        uTopEdit, uTopBox, uTopMix, uTopEvo, uTopEqp, uTopSell,
       };
       for (const u of loadedUnits) state.unitAssets[u.id] = u;
       buildSquadFromPreset(state.save.squadIndex);
