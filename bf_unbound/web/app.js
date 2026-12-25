@@ -607,11 +607,12 @@
       return;
     }
 
-    if (state.images.bg) ctx.drawImage(state.images.bg, 0, 0, WIDTH, HEIGHT);
     if (state.activeTab === "Unit" && window.BFUnitScreen) {
+      if (state.images.menuBg) ctx.drawImage(state.images.menuBg, 0, 0, WIDTH, HEIGHT);
       window.BFUnitScreen.render(ctx, state);
       drawHeader();
     } else {
+      if (state.images.bg) ctx.drawImage(state.images.bg, 0, 0, WIDTH, HEIGHT);
       drawSquadStage();
       drawHeader();
       drawHomeButtons();
@@ -833,6 +834,7 @@
     try {
       const [
         bg,
+        menuBg,
         header,
         headerTitleBase,
         headerTitleBtn1,
@@ -874,6 +876,7 @@
         loadedUnits,
       ] = await Promise.all([
         loadImage("./assets/home/home_bg.jpg"),
+        loadImage("./assets/common/base.jpg"),
         loadImage("./assets/header/header_ui.png"),
         loadImage("./assets/header/header_title_base.png"),
         loadImage("./assets/header/header_title_btn1.png"),
@@ -916,7 +919,7 @@
       ]);
 
       state.images = {
-        bg, header, headerTitleBase, headerTitleBtn1, headerTitleBtn2,
+        bg, menuBg, header, headerTitleBase, headerTitleBtn1, headerTitleBtn2,
         arenaOrb, badge01, charFrameBg, charFrame,
         btnBox, btnBox2, btnMail, btnMail2, btnMenu, btnMenu2,
         winQuest, winGate, winArena, winRaid, winLab, winRandall,

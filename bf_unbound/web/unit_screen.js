@@ -22,12 +22,12 @@
   ];
 
   const UNIT_TOP_BUTTONS = [
-    { id: "squad", img: "uTopEdit", imgDown: "uTopEdit2", x: 45,  y: 230, w: 260, h: 156, label: "Manage Squad" },
-    { id: "box",   img: "uTopBox",  imgDown: "uTopBox2",  x: 335, y: 230, w: 260, h: 156, label: "View Units" },
-    { id: "mix",   img: "uTopMix",  imgDown: "uTopMix2",  x: 45,  y: 410, w: 260, h: 156, label: "Fuse" },
-    { id: "evo",   img: "uTopEvo",  imgDown: "uTopEvo2",  x: 335, y: 410, w: 260, h: 156, label: "Evolve" },
-    { id: "eqp",   img: "uTopEqp",  imgDown: "uTopEqp2",  x: 45,  y: 590, w: 260, h: 156, label: "Equip Sphere" },
-    { id: "sell",  img: "uTopSell", imgDown: "uTopSell2", x: 335, y: 590, w: 260, h: 156, label: "Sell" },
+    { id: "box",   img: "uTopBox",  imgDown: "uTopBox2",  x: 42,  y: 326, w: 260, h: 144, label: "View Units" },
+    { id: "squad", img: "uTopEdit", imgDown: "uTopEdit2", x: 338, y: 326, w: 260, h: 144, label: "Manage Squad" },
+    { id: "mix",   img: "uTopMix",  imgDown: "uTopMix2",  x: 42,  y: 480, w: 260, h: 144, label: "Fusion" },
+    { id: "evo",   img: "uTopEvo",  imgDown: "uTopEvo2",  x: 338, y: 480, w: 260, h: 144, label: "Evolve Unit" },
+    { id: "eqp",   img: "uTopEqp",  imgDown: "uTopEqp2",  x: 42,  y: 634, w: 260, h: 144, label: "Equip Sphere" },
+    { id: "sell",  img: "uTopSell", imgDown: "uTopSell2", x: 338, y: 634, w: 260, h: 144, label: "Sell Unit" },
   ];
 
   const UNIT_IDS = ["10011", "20011", "30011", "40011", "50011"];
@@ -63,39 +63,36 @@
     };
   }
 
-  function drawSubHeader(ctx, state, title, showBack) {
+  function drawSubHeader(ctx, state, title) {
     ctx.save();
     if (state.images.headerTitleBase) {
-      ctx.drawImage(state.images.headerTitleBase, (WIDTH - 415) / 2, 150, 415, 58);
-    } else {
-      ctx.fillStyle = "rgba(16, 22, 36, 0.92)";
-      ctx.fillRect(0, 152, WIDTH, 48);
+      ctx.drawImage(state.images.headerTitleBase, 0, 186, 415, 76);
+    }
+
+    const btnImg = state.unitView.pressedBack ? state.images.headerTitleBtn2 : state.images.headerTitleBtn1;
+    if (btnImg) {
+      ctx.drawImage(btnImg, 4, 190, 92, 68);
     }
 
     ctx.strokeStyle = "#000000";
-    ctx.lineWidth = 3;
-    ctx.fillStyle = "#ffe699";
-    ctx.font = "bold 20px sans-serif";
-    ctx.textAlign = "center";
+    ctx.lineWidth = 4;
     ctx.textBaseline = "middle";
-    ctx.strokeText(title, WIDTH / 2, 179);
-    ctx.fillText(title, WIDTH / 2, 179);
 
-    if (showBack) {
-      const btnImg = state.unitView.pressedBack ? state.images.headerTitleBtn2 : state.images.headerTitleBtn1;
-      if (btnImg) {
-        ctx.drawImage(btnImg, 12, 153, 84, 54);
-      }
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 15px sans-serif";
-      ctx.strokeText("BACK", 54, 180);
-      ctx.fillText("BACK", 54, 180);
-    }
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeText("Back", 50, 224);
+    ctx.fillText("Back", 50, 224);
+
+    ctx.textAlign = "left";
+    ctx.font = "bold 24px sans-serif";
+    ctx.strokeText(title, 108, 224);
+    ctx.fillText(title, 108, 224);
     ctx.restore();
   }
 
   function drawUnitTop(ctx, state) {
-    drawSubHeader(ctx, state, "UNIT MENU", false);
+    drawSubHeader(ctx, state, "Unit");
     for (const btn of UNIT_TOP_BUTTONS) {
       const key = state.unitView.pressedTopId === btn.id ? btn.imgDown : btn.img;
       const img = state.images[key] || state.images[btn.img];
@@ -504,7 +501,7 @@
 
   function handlePointerDown(x, y, state) {
     state.unitView.pressedTopId = null;
-    state.unitView.pressedBack = state.unitView.sub !== "top" && x >= 12 && x <= 98 && y >= 152 && y <= 208;
+    state.unitView.pressedBack = x >= 4 && x <= 98 && y >= 186 && y <= 262;
     if (state.unitView.sub === "top") {
       for (const btn of UNIT_TOP_BUTTONS) {
         if (x >= btn.x && x <= btn.x + btn.w && y >= btn.y && y <= btn.y + btn.h) {
@@ -520,9 +517,14 @@
     state.unitView.pressedBack = false;
     const sub = state.unitView.sub;
 
-    if (sub !== "top" && x >= 12 && x <= 98 && y >= 152 && y <= 208) {
-      state.unitView.sub = sub === "detail" ? "box" : "top";
-      helpers.setTicker("Unit Menu");
+    if (x >= 4 && x <= 98 && y >= 186 && y <= 262) {
+      if (sub === "top") {
+        state.activeTab = "Home";
+        helpers.setTicker("Home Screen — Brave Frontier Unbound");
+      } else {
+        state.unitView.sub = sub === "detail" ? "box" : "top";
+        helpers.setTicker("Unit");
+      }
       return true;
     }
 
