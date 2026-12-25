@@ -49,7 +49,7 @@ javac -source 1.8 -target 1.8 \
   "$ANDROID_DIR/src/org/bravefrontier/reborn/MainActivity.java"
 
 # Convert to DEX
-"$BUILD_TOOLS/d8" --lib "$PLATFORM_JAR" --output "$WORK_DIR/dex" "$WORK_DIR/classes/org/bravefrontier/reborn/MainActivity.class"
+"$BUILD_TOOLS/d8" --lib "$PLATFORM_JAR" --output "$WORK_DIR/dex" "$WORK_DIR/classes/org/bravefrontier/reborn/"*.class
 
 # Package APK with aapt
 "$BUILD_TOOLS/aapt" package -f \
