@@ -80,7 +80,7 @@
     if (!seq || seq.length === 0) return;
 
     const step = seq[state.unit.stepIdx];
-    const duration = Math.max(1, step.duration || 4);
+    const duration = Math.max(1, step.ticks || 4);
     state.unit.tickInStep += 1;
 
     if (state.unit.tickInStep >= duration) {
@@ -140,7 +140,7 @@
       if (frame) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        window.BF_CGS.drawCggFrame(
+        window.BFCgsEngine.drawCggFrame(
           ctx,
           state.images.unitSheet,
           frame,
@@ -343,10 +343,10 @@
       ]);
 
       state.images = { bg, header, charFrame, btnBox, btnMail, btnMenu, randall, unitSheet };
-      state.unit.cgg = window.BF_CGS.parseCgg(cggText);
-      state.unit.anims.idle = window.BF_CGS.parseCgs(idleText);
-      state.unit.anims.atk = window.BF_CGS.parseCgs(atkText);
-      state.unit.anims.move = window.BF_CGS.parseCgs(moveText);
+      state.unit.cgg = window.BFCgsEngine.parseCgg(cggText);
+      state.unit.anims.idle = window.BFCgsEngine.parseCgs(idleText);
+      state.unit.anims.atk = window.BFCgsEngine.parseCgs(atkText);
+      state.unit.anims.move = window.BFCgsEngine.parseCgs(moveText);
 
       state.bgm = new Audio("./assets/bgm/bgm_home_mypage.mp3");
       state.ready = true;
