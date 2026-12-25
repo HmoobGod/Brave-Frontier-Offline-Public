@@ -111,11 +111,17 @@
       const x = startX + col * cellW, y = startY + row * cellH;
 
       ctx.save();
-      ctx.fillStyle = "rgba(14, 18, 30, 0.85)";
-      ctx.fillRect(x, y, 118, 134);
-      ctx.strokeStyle = selectedId === uid ? "#ffd466" : "#b8964c";
-      ctx.lineWidth = selectedId === uid ? 3 : 1.5;
-      ctx.strokeRect(x, y, 118, 134);
+      if (state.images.itemFrameBg) {
+        ctx.drawImage(state.images.itemFrameBg, x, y, 118, 134);
+      } else {
+        ctx.fillStyle = "rgba(14, 18, 30, 0.85)";
+        ctx.fillRect(x, y, 118, 134);
+      }
+      if (selectedId === uid) {
+        ctx.strokeStyle = "#ffd466";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, 118, 134);
+      }
 
       if (u.thumb) ctx.drawImage(u.thumb, x + 8, y + 6, 102, 102);
       if (state.images.attrMark) {
@@ -143,6 +149,18 @@
       ctx.fillText(shortName + " Lv." + st.lv, x + 59, y + 121);
       ctx.restore();
     });
+  }
+
+  function drawPanelBg(ctx, state, x, y, w, h) {
+    if (state.images.skillFrameBg) {
+      ctx.drawImage(state.images.skillFrameBg, x, y, w, h);
+    } else {
+      ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#d9ad52";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+    }
   }
 
   function drawUnitDetail(ctx, state) {
@@ -181,11 +199,7 @@
 
     const py = 604;
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
-    ctx.fillRect(24, py, WIDTH - 48, 358);
-    ctx.strokeStyle = "#d9ad52";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, py, WIDTH - 48, 358);
+    drawPanelBg(ctx, state, 24, py, WIDTH - 48, 358);
 
     if (state.images.attrMark) {
       ctx.drawImage(state.images.attrMark, u.attrIdx * 26, 0, 26, 26, 40, py + 16, 28, 28);
@@ -208,7 +222,7 @@
       { k: "REC", v: st.rec, x: 332, y: py + 144 },
     ];
     for (const item of stats) {
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
       ctx.fillRect(item.x, item.y - 16, 266, 32);
       ctx.fillStyle = "#ffe08a";
       ctx.font = "bold 16px sans-serif";
@@ -243,11 +257,14 @@
     for (let i = 0; i < 3; i++) {
       const bx = 48 + i * 186;
       const active = state.save.squadIndex === i;
-      ctx.fillStyle = active ? "#3f4f73" : "#1a2030";
-      ctx.fillRect(bx, 272, 172, 36);
-      ctx.strokeStyle = active ? "#ffd466" : "#6c7690";
-      ctx.lineWidth = active ? 2 : 1;
-      ctx.strokeRect(bx, 272, 172, 36);
+      if (state.images.unitSelectorBg) {
+        ctx.globalAlpha = active ? 1 : 0.65;
+        ctx.drawImage(state.images.unitSelectorBg, bx, 268, 172, 44);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = active ? "#3f4f73" : "#1a2030";
+        ctx.fillRect(bx, 272, 172, 36);
+      }
       ctx.fillStyle = active ? "#ffd466" : "#cfd6e6";
       ctx.font = "bold 16px sans-serif";
       ctx.textAlign = "center";
@@ -288,11 +305,7 @@
     });
 
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
-    ctx.fillRect(24, 682, WIDTH - 48, 282);
-    ctx.strokeStyle = "#d9ad52";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, 682, WIDTH - 48, 282);
+    drawPanelBg(ctx, state, 24, 682, WIDTH - 48, 282);
 
     ctx.fillStyle = "#ffe08a";
     ctx.font = "bold 16px sans-serif";
@@ -325,11 +338,7 @@
 
     const py = 544;
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
-    ctx.fillRect(24, py, WIDTH - 48, 418);
-    ctx.strokeStyle = "#d9ad52";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, py, WIDTH - 48, 418);
+    drawPanelBg(ctx, state, 24, py, WIDTH - 48, 418);
 
     if (u && u.thumb) ctx.drawImage(u.thumb, 46, py + 24, 102, 102);
     ctx.textAlign = "left";
@@ -365,11 +374,7 @@
 
     const py = 544;
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
-    ctx.fillRect(24, py, WIDTH - 48, 418);
-    ctx.strokeStyle = "#d9ad52";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, py, WIDTH - 48, 418);
+    drawPanelBg(ctx, state, 24, py, WIDTH - 48, 418);
 
     if (u && u.thumb) ctx.drawImage(u.thumb, 46, py + 24, 102, 102);
     ctx.textAlign = "left";
@@ -406,11 +411,7 @@
 
     const py = 544;
     ctx.save();
-    ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
-    ctx.fillRect(24, py, WIDTH - 48, 418);
-    ctx.strokeStyle = "#d9ad52";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, py, WIDTH - 48, 418);
+    drawPanelBg(ctx, state, 24, py, WIDTH - 48, 418);
 
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
