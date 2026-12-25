@@ -283,11 +283,11 @@
     ctx.strokeText(String(s.rc), 146, 55);
     ctx.fillText(String(s.rc), 146, 55);
 
-    // Energy numeric readout inside Energy track (y = 116)
-    ctx.font = "bold 14px sans-serif";
+    // Energy infinite symbol inside Energy track (y = 116)
+    ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "center";
-    ctx.strokeText(s.energy + "/" + s.maxEnergy, 115, 116);
-    ctx.fillText(s.energy + "/" + s.maxEnergy, 115, 116);
+    ctx.strokeText("∞", 115, 116);
+    ctx.fillText("∞", 115, 116);
 
     // Gems, Zel, Karma dead-center inside their 3 right-hand dark pills (y = 55, 85, 115)
     ctx.textAlign = "right";
