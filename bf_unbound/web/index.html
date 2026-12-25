@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Brave Frontier Unbound</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      max-width: calc(100vh * 640 / 1136);
+      max-height: calc(100vw * 1136 / 640);
+      display: block;
+      background: #0b0d14;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="640" height="1136"></canvas>
+  <script src="./cgs_engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
