@@ -69,6 +69,7 @@
       ctx.drawImage(state.images.headerTitleBase, 0, 186, 415, 76);
     }
 
+    // header_title_btn1/2.png already contains the authentic "Back" text
     const btnImg = state.unitView.pressedBack ? state.images.headerTitleBtn2 : state.images.headerTitleBtn1;
     if (btnImg) {
       ctx.drawImage(btnImg, 4, 190, 92, 68);
@@ -77,13 +78,7 @@
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 4;
     ctx.textBaseline = "middle";
-
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 24px sans-serif";
-    ctx.textAlign = "center";
-    ctx.strokeText("Back", 50, 224);
-    ctx.fillText("Back", 50, 224);
-
     ctx.textAlign = "left";
     ctx.font = "bold 22px sans-serif";
     ctx.strokeText(title, 108, 224);
@@ -91,12 +86,64 @@
     ctx.restore();
   }
 
+  function drawBlueMarbleButton(ctx, x, y, w, h, pressed) {
+    ctx.save();
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    if (pressed) {
+      grad.addColorStop(0, "#0a1c66");
+      grad.addColorStop(0.5, "#061144");
+      grad.addColorStop(1, "#0d247a");
+    } else {
+      grad.addColorStop(0, "#1c4fd6");
+      grad.addColorStop(0.45, "#0b248f");
+      grad.addColorStop(1, "#07165c");
+    }
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#c8a862";
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#2b2110";
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawUnitTop(ctx, state) {
     drawSubHeader(ctx, state, "Unit");
     for (const btn of UNIT_TOP_BUTTONS) {
-      const key = state.unitView.pressedTopId === btn.id ? btn.imgDown : btn.img;
-      const img = state.images[key] || state.images[btn.img];
-      if (img) ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
+      const pressed = state.unitView.pressedTopId === btn.id;
+      drawBlueMarbleButton(ctx, btn.x, btn.y, btn.w, btn.h, pressed);
+      if (btn.id === "eqp") {
+        // unit_top_eqp_btn1.png in Drive is a red JP placeholder; render matching EN label
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 28px sans-serif";
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#000000";
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeText("Equip Sphere", btn.x + btn.w / 2, btn.y + btn.h / 2);
+        ctx.fillText("Equip Sphere", btn.x + btn.w / 2, btn.y + btn.h / 2);
+        ctx.restore();
+      } else {
+        const key = pressed ? btn.imgDown : btn.img;
+        const img = state.images[key] || state.images[btn.img];
+        if (img) ctx.drawImage(img, btn.x, btn.y, btn.w, btn.h);
+      }
     }
   }
 
