@@ -1,0 +1,26 @@
+{
+  "edition": "Brave Frontier Global",
+  "audit": "D16",
+  "mode": "read_only",
+  "allowlist_source": "BF_D15_recovery_manifest.csv",
+  "acceptance": {
+    "basename_exact": true,
+    "size_exact": true,
+    "sha256_exact": true,
+    "unknown_name": "fail_closed",
+    "missing_name": "explicit_unresolved",
+    "apk_fallback": false,
+    "palette_substitution": false,
+    "coordinate_inference": false
+  },
+  "caller_scopes": {
+    "footer": ["GameScene::setFooter(int)", "GameScene::updateFooter()"],
+    "shop": ["BundlePurchaseScene", "ShopBuyCoinScene", "ShopExtTopScene", "ShopHelActionScene", "ShopHelFightScene", "ShopItemBoxExtScene"]
+  },
+  "shop_top_recovery": {
+    "status": "unresolved",
+    "missing_layouts": ["layout_shop_topV2.csv", "layout_shop_ext_top.csv", "layout_shop_hel_action.csv", "layout_shop_hel_fight.csv", "layout_shop_item_box_ext.csv", "layout_shop_unit_box_ext.csv"],
+    "missing_button_art": true,
+    "next_action": "exact-name Drive/archive search only"
+  }
+}
