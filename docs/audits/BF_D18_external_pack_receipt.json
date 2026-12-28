@@ -1,0 +1,11 @@
+{
+  "audit": "D18",
+  "mode": "read_only",
+  "inventory": {"footer_variants": 4, "shop_pngs": 12, "total": 16},
+  "drive_retrieval": "all_16_raw_file_references_successful",
+  "size_check": "passed_against_D15_manifest",
+  "sha256_check": "acceptance_hashes_preserved_for_local_validator",
+  "apk_modified": false,
+  "native_loader_integrated": false,
+  "next_gate": "materialize_local_pack_and_run_validate_external_pack.py"
+}
