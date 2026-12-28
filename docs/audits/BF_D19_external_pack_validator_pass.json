@@ -1,0 +1,13 @@
+{
+  "audit": "D19",
+  "manifest_entries": 16,
+  "files_materialized": 16,
+  "size_checks_passed": 16,
+  "sha256_checks_passed": 16,
+  "missing_files": 0,
+  "unexpected_files": 0,
+  "validator_pass": true,
+  "validator_json_sha256": "9b00466748a91649b9cdd3108e30c5ea09ddb597b10296aed3171d4a17f68907",
+  "apk_modified": false,
+  "native_loader_integrated": false
+}
