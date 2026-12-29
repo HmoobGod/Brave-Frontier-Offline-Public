@@ -22,10 +22,11 @@ static int (*cv130_max_lv)(void *);
 static cv121_str (*cv130_type_name)(int);
 static void *(*cv130_text)(const char *, const char *, float);
 static void (*cv130_color)(void *, const unsigned char *);
-static void (*cv130_orig_fav_icon)(void *, cv121_str, void *, void *, int, int);
-static void (*cv130_fav_visible)(void *, cv121_str, void *);
+static void (*cv130_orig_sphere)(void *, cv121_str, int, void *, float, float, float, float, int, void **, void **);
 static struct cv130_stack { void *unit; int count; char key[512]; } *cv130_stacks;
 static int cv130_used, cv130_room;
+static void **cv130_dupes; /* units on screen that the player owns more than one copy of */
+static int cv130_dupe_count, cv130_dupe_room;
 
 /* Appends one string value; returns 1 when it holds something other than "" or "0". */
 static int cv130_put(char *key, size_t size, size_t *at_, cv121_str value) {
@@ -74,15 +75,42 @@ static int cv130_key(void *unit, char *key, size_t size) {
     return used < size; /* a cut-off key is never compared */
 }
 
+/* Runs on the full list, before any copy is trimmed away. */
+static void cv130_find_dupes(void **units, int total) {
+    char (*ids)[24] = calloc((size_t)total, sizeof(*ids));
+    if (total > cv130_dupe_room) {
+        void **grown = realloc(cv130_dupes, (size_t)total * sizeof(*grown));
+        if (grown) { cv130_dupes = grown; cv130_dupe_room = total; }
+    }
+    if (ids && total <= cv130_dupe_room) {
+        for (int i = 0; i < total; i++) {
+            cv121_str id = ((cv121_str (*)(void *))(*(void ***)units[i])[0x90 / 8])(units[i]);
+            size_t len;
+            const char *text = cv121_text(&id, &len);
+            snprintf(ids[i], sizeof(ids[i]), "%.*s", (int)len, text);
+            cv121_free(&id);
+        }
+        for (int i = 0; i < total; i++) {
+            int copies = 0;
+            for (int j = 0; j < total && copies < 2; j++)
+                copies += !strcmp(ids[i], ids[j]);
+            if (copies > 1) cv130_dupes[cv130_dupe_count++] = units[i];
+        }
+    }
+    free(ids);
+}
+
 static void cv130_sort(void *self) {
     cv130_orig_sort(self);
     if (*(void **)self != cv130_box_vptr) return;
     cv130_used = 0;
+    cv130_dupe_count = 0;
     void *units = *(void **)((char *)self + 0x358);
     if (!units) return;
     void **keep = at(units, 0x18), **end = at(units, 0x20);
     if (!keep || end - keep < 2) return;
     int total = (int)(end - keep);
+    cv130_find_dupes(keep, total);
     if (total > cv130_room) {
         struct cv130_stack *grown = realloc(cv130_stacks, (size_t)total * sizeof(*grown));
         if (!grown) return; /* show everything rather than guess */
@@ -168,11 +196,25 @@ static void cv130_thumb(void *self, void *unit, void *name, int layer, int z, fl
     cv130_add_child(sprite, label, 100, CV130_TAG);
 }
 
-/* All Units draws an empty circle on every unit that is not a favourite. The game's own
- * routine shows the marker for favourites only, so run it as soon as the marker exists. */
-static void cv130_fav_icon(void *scene, cv121_str name, void *unit, void *batch, int x, int y) {
-    cv130_orig_fav_icon(scene, name, unit, batch, x, y);
-    if (*(void **)scene == cv130_box_vptr && unit) cv130_fav_visible(scene, name, unit);
+/* The grey circle on a tile is an empty sphere slot. As in Reborn, it shows only on a unit
+ * the player has a single copy of. An equipped sphere always shows. The screen already
+ * skips an icon pointer that is null. */
+static void cv130_sphere(void *scene, cv121_str name, int layer, void *unit, float x, float y,
+                         float w, float h, int z, void **first, void **second) {
+    int duplicate = 0;
+    for (int i = 0; i < cv130_dupe_count && !duplicate; i++) duplicate = cv130_dupes[i] == unit;
+    if (*(void **)scene == cv130_box_vptr && duplicate) {
+        char unused[64];
+        size_t used = 0;
+        int equipped = cv130_put(unused, sizeof(unused), &used, cv130_str[0](unit));
+        equipped |= cv130_put(unused, sizeof(unused), &used, cv130_str[1](unit));
+        if (!equipped) {
+            if (first) *first = 0;
+            if (second) *second = 0;
+            return;
+        }
+    }
+    cv130_orig_sphere(scene, name, layer, unit, x, y, w, h, z, first, second);
 }
 
 static int cv130_swap(uintptr_t offset, void *expected, void *hook) {
@@ -233,8 +275,7 @@ static int cv130_bind(void) {
     CV130_SYM(cv130_type_name, "_ZN9GameUtils15getUnitTypeNameEi", 0x117e2e4);
     CV130_SYM(cv130_text, "_ZN7cocos2d10CCLabelTTF6createEPKcS2_f", 0x1f132c4);
     CV130_SYM(cv130_color, "_ZN7cocos2d8CCSprite8setColorERKNS_10_ccColor3BE", 0x1f38988);
-    CV130_SYM(cv130_orig_fav_icon, "_ZN9GameUtils14setFavUnitIconEP9GameSceneNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEP12UserUnitInfoPN7cocos2d17CCSpriteBatchNodeEii", 0x1199f44);
-    CV130_SYM(cv130_fav_visible, "_ZN9GameUtils18favUnitIconVisibleEP9GameSceneNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEP12UserUnitInfo", 0x119a084);
+    CV130_SYM(cv130_orig_sphere, "_ZN9GameUtils18setEquipSphereIconEP9GameSceneNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEiP12UserUnitInfoffffiPP10GameSpriteSD_", 0x118f1fc);
 #undef CV130_SYM
     cv130_box_vptr = (char *)game_base + 0x27e0928 + 0x10; /* vtable of UnitBoxScene */
     /* All four table entries have to hold exactly what is expected before any is replaced. */
@@ -243,13 +284,13 @@ static int cv130_bind(void) {
         *(void **)((char *)game_base + 0x27e0d30) == (void *)cv130_orig_sort &&
         *(void **)((char *)game_base + 0x2840c00) == (void *)cv130_orig_thumb &&
         *(void **)((char *)game_base + 0x2856f18) == (void *)cv130_orig_sprite &&
-        *(void **)((char *)game_base + 0x2865f28) == (void *)cv130_orig_fav_icon;
+        *(void **)((char *)game_base + 0x286ba58) == (void *)cv130_orig_sphere;
     /* The count and its cleanup go in before the list is ever trimmed. */
     ready = ready && cv130_swap(0x2856f18, (void *)cv130_orig_sprite, (void *)cv130_sprite) &&
         cv130_swap(0x2840c00, (void *)cv130_orig_thumb, (void *)cv130_thumb) &&
         cv130_swap(0x2860680, (void *)cv130_orig_sort, (void *)cv130_sort) &&
         cv130_swap(0x27e0d30, (void *)cv130_orig_sort, (void *)cv130_sort) &&
-        cv130_swap(0x2865f28, (void *)cv130_orig_fav_icon, (void *)cv130_fav_icon);
+        cv130_swap(0x286ba58, (void *)cv130_orig_sphere, (void *)cv130_sphere);
     logline(ready ? "PASS CV130: unit stacking bound" : "NOTE CV130: unit stacking inactive");
     return 1;
 }
