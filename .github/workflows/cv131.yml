@@ -483,8 +483,8 @@ jobs:
           /tmp/cv114-progression
           bash "$RUNNER_TEMP/cv85-source/build.sh" "$RUNNER_TEMP/cv85-build" retained
           cd "$RUNNER_TEMP/cv85-build/delivery"
-          sha256sum CV130_source_only_aligned.apk > SHELL_SHA256
-          unzip -p CV130_source_only_aligned.apk lib/arm64-v8a/libcv42route.so > /tmp/cv116-route.so
+          sha256sum CV131_source_only_aligned.apk > SHELL_SHA256
+          unzip -p CV131_source_only_aligned.apk lib/arm64-v8a/libcv42route.so > /tmp/cv116-route.so
           test -s /tmp/cv116-route.so
           nm="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
           "$nm" -D --defined-only /tmp/cv116-route.so > /tmp/cv116-exports
