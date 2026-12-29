@@ -66,6 +66,56 @@ edit("AutoFusionBar.java", "button.setFocusable(false);", """button.setFocusable
                 button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);
                 button.setGravity(Gravity.CENTER);""")
 
+# Auto SP: Omni Frog, Omni Emperor and burst materials, only for a unit the game says can gain SP.
+edit(C, "static void *cv127_scene;", """static int (*cv127_sp_units)(void *, void *), (*cv127_adjust)(void *);
+static _Bool (*cv127_sp_ok)(void *, _Bool), (*cv127_sp_room)(void *, int, _Bool, int);
+static void *cv127_scene;""")
+edit(C, "static void cv127_pick(void *scene, int want) {", """/* 2 Omni Emperor, 1 another SP material, 0 anything else. */
+static int cv127_sp_kind(void *unit) {
+    cv121_str (*unit_id)(void *) = (cv121_str (*)(void *))(*(void ***)unit)[0x90 / 8];
+    cv121_str id = unit_id(unit);
+    size_t len;
+    const char *text = cv121_text(&id, &len);
+    int emperor = len == 6 && !memcmp(text, "750005", 6);
+    int named = len == 6 && (!memcmp(text, "750003", 6) || !memcmp(text, "750004", 6));
+    void *mst = cv127_mst(cv127_msts(), id);
+    int kind = emperor ? 2 : named || (mst && cv127_adjust(mst) > 0);
+    cv121_free(&id);
+    return kind;
+}
+
+static void cv127_pick(void *scene, int want) {""")
+edit(C, "    long long room = want == 2 ? cv127_room(base) : 0;\n",
+     "    long long room = want == 2 ? cv127_room(base) : 0;\n"
+     "    if (want == 3 && (!base || !cv127_sp_ok(base, 0))) return;\n")
+edit(C, "        if (taken || cv127_kind(*u) != want) continue;\n",
+     "        if (taken) continue;\n"
+     "        if (want == 3) {\n"
+     "            int sp = cv127_sp_kind(*u), extra = 0;\n"
+     "            if (!sp) continue;\n"
+     "            for (void **s = first; s < end; s++)\n"
+     "                if (cv127_sp_kind(*s) == 2) extra += 5;\n"
+     "            /* An Emperor raises the limit itself; the game's check below caps it. */\n"
+     "            if (sp == 1 && !cv127_sp_room(base, cv127_sp_units(state, base), 0, extra)) continue;\n"
+     "        } else if (cv127_kind(*u) != want) continue;\n")
+edit(C, "request >= 1 && request <= 3", "request >= 1 && request <= 4")
+edit(C, "#undef CV127_SYM", """    CV127_SYM(cv127_sp_units, "_ZN9UserState22getUserUnitListEfPointEP12UserUnitInfo");
+    CV127_SYM(cv127_adjust, "_ZN7UnitMst16getSkillUpAdjustEv");
+    CV127_SYM(cv127_sp_ok, "_ZN9GameUtils11feUnitCheckEP12UserUnitInfob");
+    CV127_SYM(cv127_sp_room, "_ZN9GameUtils12mixFeBpCheckEP12UserUnitInfoibi");
+#undef CV127_SYM""")
+edit(C, "        *slot == (void *)cv127_orig_update;", """        cv112_at((void *)cv127_sp_units, 0x1247888) && cv112_at((void *)cv127_adjust, 0x135756c) &&
+        cv112_at((void *)cv127_sp_ok, 0x11a8504) && cv112_at((void *)cv127_sp_room, 0x1ec4c80) &&
+        *slot == (void *)cv127_orig_update;""")
+edit("AutoFusionBar.java", '{"Auto Imp","Auto Frog","Auto EXP"}', '{"Auto Imp","Auto Frog","Auto EXP","Auto SP"}')
+edit("AutoFusionBar.java", "button.setPadding(tall/3,0,tall/3,0);", "button.setPadding(0,0,0,0);button.setMinWidth(0);button.setMinimumWidth(0);")
+edit("AutoFusionBar.java", "if(size.height!=tall){size.height=tall;button.setLayoutParams(size);}",
+     """LinearLayout.LayoutParams room=(LinearLayout.LayoutParams)size;
+            if(room.height!=tall||room.width!=wide*22/100){
+                room.height=tall;room.width=wide*22/100;room.leftMargin=room.rightMargin=wide/100;
+                button.setLayoutParams(room);
+            }""")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
