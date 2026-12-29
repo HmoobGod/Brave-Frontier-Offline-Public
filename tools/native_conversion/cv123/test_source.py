@@ -22,6 +22,7 @@ routes = (pathlib.Path(__file__).resolve().parent / "routes.inc").read_text()
 assert routes.count("CV78_ROUTE(") == 22 and routes in read("reward_routes.inc")
 assert "k>=CV123_CHALLENGE_BASE&&k<=CV123_FRIEND_FAVORITE" in read("gameplay_sequence.inc")
 assert "new LauncherScreen(this,\"CV123\"" in read("MainActivity.java")
+assert read("route.c").count("kind==CV64_LIGHT&&") == 2
 manifest = ET.fromstring(read("AndroidManifest.xml"))
 ns = "{http://schemas.android.com/apk/res/android}"
 assert manifest.attrib["package"] == "org.bravefrontier.offlinenative"
