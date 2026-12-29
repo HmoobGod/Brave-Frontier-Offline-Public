@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""CV131 (first part): infinity sign for unlimited energy, no energy plus button, the game
+restarts itself after Android closes it in the background, the launch screen stays only
+after a crash, and a stray macOS .DS_Store request is answered with an empty file."""
+import pathlib
+import shutil
+import subprocess
+import sys
+here = pathlib.Path(__file__).resolve().parent
+out = pathlib.Path(sys.argv[1]).resolve()
+subprocess.run([sys.executable, str(here.parent / "cv130/prepare.py"), str(out), sys.argv[2]], check=True)
+
+def edit(name, old, new):
+    p = out / name
+    s = p.read_text()
+    assert s.count(old) == 1, (name, old, s.count(old))
+    p.write_text(s.replace(old, new))
+
+shutil.copyfile(here / "cv131_energy.inc", out / "cv131_energy.inc")
+edit("cv112_native.inc", '#include "cv130_stack.inc"', '#include "cv130_stack.inc"\n#include "cv131_energy.inc"')
+edit("route.c", "||!cv130_bind())return 13;", "||!cv130_bind()||!cv131_bind())return 13;")
+edit("build.sh", '"$here/cv130_stack.inc"', '"$here/cv130_stack.inc" "$here/cv131_energy.inc"')
+
+# Android restores the game screen into a fresh process, where nothing is set up and only the
+# log could be shown. Start over from the launcher instead.
+edit("GameFactory.java", "        try{return RuntimeSupport.create(",
+     "        if(name.equals(EngineEntry.class.getName())&&!LocalWorker.ready())return new Restart();\n"
+     "        try{return RuntimeSupport.create(")
+edit("GameFactory.java", "    public static final class Failure extends Activity {",
+     "    public static final class Restart extends Activity {\n"
+     "        @Override protected void onCreate(Bundle b){super.onCreate(null);\n"
+     "            startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));finish();}\n"
+     "    }\n"
+     "    public static final class Failure extends Activity {")
+edit("MainActivity.java", "if(b==null)screen.autoStart();", "screen.autoStart();")
+
+# Start at once; after a crash (seen once) stay, so the log can be saved.
+edit("LauncherScreen.java", "DELAY_MS=2000", "DELAY_MS=0")
+edit("LauncherScreen.java", "        if(!play.isEnabled())return;\n",
+     "        if(!play.isEnabled())return;\n"
+     "        if(crashed()){hint.setText(\"The game closed from an error. Save the log, then tap Play.\");return;}\n")
+edit("LauncherScreen.java", '"Starting in 2 seconds. Touch to stay here."', '"Starting…"')
+edit("LauncherScreen.java", "    void cancel(){",
+     "    private boolean crashed(){\n"
+     "        try{\n"
+     "            android.app.ActivityManager am=activity.getSystemService(android.app.ActivityManager.class);\n"
+     "            if(am==null)return false;\n"
+     "            for(android.app.ApplicationExitInfo e:am.getHistoricalProcessExitReasons(activity.getPackageName(),0,12)){\n"
+     "                if(!e.getProcessName().equals(activity.getPackageName()+\":engine\"))continue;\n"
+     "                int r=e.getReason(); // newest first: only the last engine exit counts\n"
+     "                if(r!=android.app.ApplicationExitInfo.REASON_CRASH&&r!=android.app.ApplicationExitInfo.REASON_CRASH_NATIVE\n"
+     "                        &&r!=android.app.ApplicationExitInfo.REASON_ANR)return false;\n"
+     "                android.content.SharedPreferences p=activity.getSharedPreferences(\"launcher\",0);\n"
+     "                if(p.getLong(\"seen_crash\",0)>=e.getTimestamp())return false;\n"
+     "                p.edit().putLong(\"seen_crash\",e.getTimestamp()).apply();return true;\n"
+     "            }\n"
+     "        }catch(RuntimeException ignored){}\n"
+     "        return false;\n"
+     "    }\n"
+     "    void cancel(){")
+
+edit("adapter/sg/gumi/util/Cv47LocalDownloadManager.java",
+     "   Header[] headers=r.getAllHeaders();\n",
+     "   Header[] headers=r.getAllHeaders();\n"
+     "   String path=r.getURI()==null?null:r.getURI().getRawPath();\n"
+     "   if(\"GET\".equals(r.getMethod())&&path!=null&&path.endsWith(\"/.DS_Store\")){ // macOS litter in a file list\n"
+     "    BasicHttpResponse empty=new BasicHttpResponse(new HttpVersion(1,1),200,\"OK\");\n"
+     "    empty.setEntity(new ByteArrayEntity(new byte[0]));return empty;\n"
+     "   }\n")
+
+for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
+    p = out / name
+    s = p.read_text()
+    assert "CV130" in s, name
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131001"))
+print("CV131 client generated")
