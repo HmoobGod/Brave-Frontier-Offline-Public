@@ -15,7 +15,7 @@ static int (*cv130_limit_hp)(void *);
 static int (*cv130_int[11])(void *);
 static cv121_str (*cv130_str[7])(void *);
 static void (*cv130_set_x)(void *, float), (*cv130_set_y)(void *, float);
-static _Bool (*cv130_bonded)(void *, cv121_str);
+static cv121_str (*cv130_bonded)(void *, cv121_str); /* partner id, "" when free */
 static void *cv130_box_vptr;
 static struct cv130_stack { void *unit; int count; char key[512]; } *cv130_stacks;
 static int cv130_used, cv130_room;
@@ -34,11 +34,17 @@ static int cv130_put(char *key, size_t size, size_t *at_, cv121_str value) {
 static int cv130_key(void *unit, char *key, size_t size) {
     void **table = *(void ***)unit;
     if (((int (*)(void *))table[0xb0 / 8])(unit) != 1 || cv130_favorite(unit)) return 0;
-    cv121_str owner = ((cv121_str (*)(void *))table[0x30 / 8])(unit);
+    /* getUserUnitID returns a reference, not a copy: nothing here may free it. */
+    cv121_str owner = *((const cv121_str *(*)(void *))table[0x30 / 8])(unit);
     int alone = cv130_party(&owner);
     if (!alone) alone = cv130_dbb(cv130_dbb_list(), owner) != 0;
-    if (!alone) alone = cv130_bonded(cv130_dbb_list(), owner);
-    cv121_free(&owner);
+    if (!alone) {
+        cv121_str partner = cv130_bonded(cv130_dbb_list(), owner);
+        size_t len;
+        cv121_text(&partner, &len);
+        alone = len != 0;
+        cv121_free(&partner);
+    }
     if (alone) return 0;
     size_t used = 0;
     cv130_put(key, size, &used, ((cv121_str (*)(void *))table[0x90 / 8])(unit));
@@ -176,7 +182,7 @@ static int cv130_bind(void) {
 #undef CV130_SYM
     cv130_box_vptr = (char *)game_base + 0x27e0928 + 0x10; /* vtable of UnitBoxScene */
     /* All four table entries have to hold exactly what is expected before any is replaced. */
-    ready = ready &&
+    ready = ready && cv112_word(0x12b6638, 0x91006000u) && /* getUserUnitID: add x0, x0, #0x18 */
         *(void **)((char *)game_base + 0x2860680) == (void *)cv130_orig_sort &&
         *(void **)((char *)game_base + 0x27e0d30) == (void *)cv130_orig_sort &&
         *(void **)((char *)game_base + 0x2840c00) == (void *)cv130_orig_thumb &&
