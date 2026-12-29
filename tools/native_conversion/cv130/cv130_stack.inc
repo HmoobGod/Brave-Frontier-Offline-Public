@@ -17,6 +17,11 @@ static cv121_str (*cv130_str[7])(void *);
 static void (*cv130_set_x)(void *, float), (*cv130_set_y)(void *, float);
 static cv121_str (*cv130_bonded)(void *, cv121_str); /* partner id, "" when free */
 static void *cv130_box_vptr;
+static void *(*cv130_mst_list)(void), *(*cv130_mst)(void *, cv121_str);
+static int (*cv130_max_lv)(void *);
+static cv121_str (*cv130_type_name)(int);
+static void *(*cv130_text)(const char *, const char *, float);
+static void (*cv130_color)(void *, const unsigned char *);
 static struct cv130_stack { void *unit; int count; char key[512]; } *cv130_stacks;
 static int cv130_used, cv130_room;
 
@@ -28,6 +33,14 @@ static int cv130_put(char *key, size_t size, size_t *at_, cv121_str value) {
     if (*at_ < size) *at_ += (size_t)snprintf(key + *at_, size - *at_, "|%.*s", set ? (int)len : 0, text); /* "0" and "" match */
     cv121_free(&value);
     return set;
+}
+
+/* Units that cannot level (frogs and other materials) have no use for a type. */
+static int cv130_material(void *unit) {
+    cv121_str id = ((cv121_str (*)(void *))(*(void ***)unit)[0x90 / 8])(unit);
+    void *mst = cv130_mst(cv130_mst_list(), id);
+    cv121_free(&id);
+    return mst && cv130_max_lv(mst) == 1;
 }
 
 /* 0 when the unit must stay on its own. */
@@ -51,7 +64,7 @@ static int cv130_key(void *unit, char *key, size_t size) {
     /* The first two strings are the sphere slots. */
     for (int i = 0; i < 7; i++)
         if (cv130_put(key, size, &used, cv130_str[i](unit)) && i < 2) return 0;
-    for (int i = 0; i < 11; i++)
+    for (int i = cv130_material(unit) ? 1 : 0; i < 11; i++) /* 0 is the type */
         if (used < size) used += (size_t)snprintf(key + used, size - used, ",%d", cv130_int[i](unit));
     if (used < size)
         used += (size_t)snprintf(key + used, size - used, ",%d,%d,%d,%d", cv130_skill_p(unit),
@@ -98,11 +111,35 @@ static void cv130_sort(void *self) {
     *(void ***)((char *)units + 0x20) = keep;
 }
 
-/* Thumbnails are shared between screens, so a count never stays on one. */
+/* Thumbnails are shared between screens, so no label of ours ever stays on one. */
+static void cv130_clear(void *sprite) {
+    for (int i = 0; i < 3; i++) cv130_remove_tag(sprite, CV130_TAG + i, 1);
+}
+
 static void *cv130_sprite(void *cache, void *unit, _Bool flag) {
     void *sprite = cv130_orig_sprite(cache, unit, flag);
-    if (sprite) cv130_remove_tag(sprite, CV130_TAG, 1);
+    if (sprite) cv130_clear(sprite);
     return sprite;
+}
+
+/* The type name under the frame, with a black copy behind it so it stays readable. */
+static void cv130_type(void *sprite, void *unit, float width, float height) {
+    if (cv130_material(unit)) return;
+    cv121_str name = cv130_type_name(cv130_int[0](unit));
+    size_t len;
+    const char *text = cv121_text(&name, &len);
+    if (len) {
+        static const unsigned char black[3] = {0, 0, 0};
+        for (int layer = 0; layer < 2; layer++) {
+            void *label = cv130_text(text, "Helvetica-Bold", height * 0.17f);
+            if (!label) break;
+            if (!layer) cv130_color(label, black);
+            cv130_set_x(label, width * 0.5f + (layer ? 0.0f : 1.5f));
+            cv130_set_y(label, height * -0.09f - (layer ? 0.0f : 1.5f));
+            cv130_add_child(sprite, label, 100 + layer, CV130_TAG + 1 + layer);
+        }
+    }
+    cv121_free(&name);
 }
 
 static void cv130_thumb(void *self, void *unit, void *name, int layer, int z, float x, float y, void *buffer) {
@@ -110,7 +147,10 @@ static void cv130_thumb(void *self, void *unit, void *name, int layer, int z, fl
     if (*(void **)self != cv130_box_vptr || !buffer) return;
     void *sprite = *(void **)buffer;
     if (!sprite) return;
-    cv130_remove_tag(sprite, CV130_TAG, 1);
+    cv130_clear(sprite);
+    float *size = ((float *(*)(void *))(*(void ***)sprite)[0xe8 / 8])(sprite); /* CCSize */
+    float width = size[0x18 / 4], height = size[0x1c / 4];
+    cv130_type(sprite, unit, width, height);
     int count = 0;
     for (int i = 0; i < cv130_used; i++)
         if (cv130_stacks[i].unit == unit) count = cv130_stacks[i].count;
@@ -119,8 +159,6 @@ static void cv130_thumb(void *self, void *unit, void *name, int layer, int z, fl
     snprintf(text, sizeof(text), "X%d", count); /* the number font has digits and a capital X */
     void *label = cv130_label(text, "num32_font.fnt");
     if (!label) return;
-    float *size = ((float *(*)(void *))(*(void ***)sprite)[0xe8 / 8])(sprite); /* CCSize */
-    float width = size[0x18 / 4], height = size[0x1c / 4];
     ((void (*)(void *, float))(*(void ***)label)[0x2c0 / 8])(label, 0.8f);
     cv130_set_x(label, width * 0.72f);
     cv130_set_y(label, height * 0.84f);
@@ -179,6 +217,12 @@ static int cv130_bind(void) {
     CV130_SYM(cv130_int[8], "_ZNK16UserUnitInfoBase9getExtAtkEv", 0xe68380);
     CV130_SYM(cv130_int[9], "_ZNK16UserUnitInfoBase9getExtDefEv", 0xe683a0);
     CV130_SYM(cv130_int[10], "_ZNK16UserUnitInfoBase10getExtHealEv", 0xe683c0);
+    CV130_SYM(cv130_mst_list, "_ZN11UnitMstList6sharedEv", 0x1357920);
+    CV130_SYM(cv130_mst, "_ZN11UnitMstList9getObjectENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1358120);
+    CV130_SYM(cv130_max_lv, "_ZN7UnitMst8getMaxLvEv", 0x1355b98);
+    CV130_SYM(cv130_type_name, "_ZN9GameUtils15getUnitTypeNameEi", 0x117e2e4);
+    CV130_SYM(cv130_text, "_ZN7cocos2d10CCLabelTTF6createEPKcS2_f", 0x1f132c4);
+    CV130_SYM(cv130_color, "_ZN7cocos2d8CCSprite8setColorERKNS_10_ccColor3BE", 0x1f38988);
 #undef CV130_SYM
     cv130_box_vptr = (char *)game_base + 0x27e0928 + 0x10; /* vtable of UnitBoxScene */
     /* All four table entries have to hold exactly what is expected before any is replaced. */
