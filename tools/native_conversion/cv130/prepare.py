@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""CV130: launcher icon. The repository carries only a plain placeholder picture; the owner's
+"""CV130: unit stacking on All Units, and a launcher icon. The repository carries only a plain placeholder picture; the owner's
 own art replaces res/mipmap-xxxhdpi-v4/ic_art.png during private signing."""
 import pathlib
+import shutil
 import struct
 import subprocess
 import sys
@@ -33,6 +34,11 @@ png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 432, 432, 8
     '    <background android:drawable="@mipmap/ic_art"/>\n'
     '    <foreground android:drawable="@android:color/transparent"/>\n'
     '</adaptive-icon>\n')
+
+shutil.copyfile(here / "cv130_stack.inc", out / "cv130_stack.inc")
+edit("cv112_native.inc", '#include "cv127_auto.inc"', '#include "cv127_auto.inc"\n#include "cv130_stack.inc"')
+edit("route.c", "||!cv127_bind())return 13;", "||!cv127_bind()||!cv130_bind())return 13;")
+edit("build.sh", '"$here/cv127_auto.inc"', '"$here/cv127_auto.inc" "$here/cv130_stack.inc"')
 
 edit("AndroidManifest.xml", 'android:label="Brave Frontier Offline"',
      'android:label="Brave Frontier Offline" android:icon="@mipmap/ic_launcher"')
