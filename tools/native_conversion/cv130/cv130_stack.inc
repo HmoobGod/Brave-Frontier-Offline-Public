@@ -22,6 +22,8 @@ static int (*cv130_max_lv)(void *);
 static cv121_str (*cv130_type_name)(int);
 static void *(*cv130_text)(const char *, const char *, float);
 static void (*cv130_color)(void *, const unsigned char *);
+static void (*cv130_orig_fav_icon)(void *, cv121_str, void *, void *, int, int);
+static void (*cv130_fav_visible)(void *, cv121_str, void *);
 static struct cv130_stack { void *unit; int count; char key[512]; } *cv130_stacks;
 static int cv130_used, cv130_room;
 
@@ -154,7 +156,8 @@ static void cv130_thumb(void *self, void *unit, void *name, int layer, int z, fl
     int count = 0;
     for (int i = 0; i < cv130_used; i++)
         if (cv130_stacks[i].unit == unit) count = cv130_stacks[i].count;
-    if (count < 2) return;
+    /* The game already prints its own count on materials. */
+    if (count < 2 || cv130_material(unit)) return;
     char text[16];
     snprintf(text, sizeof(text), "X%d", count); /* the number font has digits and a capital X */
     void *label = cv130_label(text, "num32_font.fnt");
@@ -163,6 +166,13 @@ static void cv130_thumb(void *self, void *unit, void *name, int layer, int z, fl
     cv130_set_x(label, width * 0.72f);
     cv130_set_y(label, height * 0.84f);
     cv130_add_child(sprite, label, 100, CV130_TAG);
+}
+
+/* All Units draws an empty circle on every unit that is not a favourite. The game's own
+ * routine shows the marker for favourites only, so run it as soon as the marker exists. */
+static void cv130_fav_icon(void *scene, cv121_str name, void *unit, void *batch, int x, int y) {
+    cv130_orig_fav_icon(scene, name, unit, batch, x, y);
+    if (*(void **)scene == cv130_box_vptr && unit) cv130_fav_visible(scene, name, unit);
 }
 
 static int cv130_swap(uintptr_t offset, void *expected, void *hook) {
@@ -223,6 +233,8 @@ static int cv130_bind(void) {
     CV130_SYM(cv130_type_name, "_ZN9GameUtils15getUnitTypeNameEi", 0x117e2e4);
     CV130_SYM(cv130_text, "_ZN7cocos2d10CCLabelTTF6createEPKcS2_f", 0x1f132c4);
     CV130_SYM(cv130_color, "_ZN7cocos2d8CCSprite8setColorERKNS_10_ccColor3BE", 0x1f38988);
+    CV130_SYM(cv130_orig_fav_icon, "_ZN9GameUtils14setFavUnitIconEP9GameSceneNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEP12UserUnitInfoPN7cocos2d17CCSpriteBatchNodeEii", 0x1199f44);
+    CV130_SYM(cv130_fav_visible, "_ZN9GameUtils18favUnitIconVisibleEP9GameSceneNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEP12UserUnitInfo", 0x119a084);
 #undef CV130_SYM
     cv130_box_vptr = (char *)game_base + 0x27e0928 + 0x10; /* vtable of UnitBoxScene */
     /* All four table entries have to hold exactly what is expected before any is replaced. */
@@ -230,12 +242,14 @@ static int cv130_bind(void) {
         *(void **)((char *)game_base + 0x2860680) == (void *)cv130_orig_sort &&
         *(void **)((char *)game_base + 0x27e0d30) == (void *)cv130_orig_sort &&
         *(void **)((char *)game_base + 0x2840c00) == (void *)cv130_orig_thumb &&
-        *(void **)((char *)game_base + 0x2856f18) == (void *)cv130_orig_sprite;
+        *(void **)((char *)game_base + 0x2856f18) == (void *)cv130_orig_sprite &&
+        *(void **)((char *)game_base + 0x2865f28) == (void *)cv130_orig_fav_icon;
     /* The count and its cleanup go in before the list is ever trimmed. */
     ready = ready && cv130_swap(0x2856f18, (void *)cv130_orig_sprite, (void *)cv130_sprite) &&
         cv130_swap(0x2840c00, (void *)cv130_orig_thumb, (void *)cv130_thumb) &&
         cv130_swap(0x2860680, (void *)cv130_orig_sort, (void *)cv130_sort) &&
-        cv130_swap(0x27e0d30, (void *)cv130_orig_sort, (void *)cv130_sort);
+        cv130_swap(0x27e0d30, (void *)cv130_orig_sort, (void *)cv130_sort) &&
+        cv130_swap(0x2865f28, (void *)cv130_orig_fav_icon, (void *)cv130_fav_icon);
     logline(ready ? "PASS CV130: unit stacking bound" : "NOTE CV130: unit stacking inactive");
     return 1;
 }
