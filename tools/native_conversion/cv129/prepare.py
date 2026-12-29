@@ -116,6 +116,41 @@ edit("AutoFusionBar.java", "if(size.height!=tall){size.height=tall;button.setLay
                 button.setLayoutParams(room);
             }""")
 
+# Auto SP also offers ordinary 1-3 star units (UnitMst kind 0 with a Brave Burst), after the sure ones.
+edit(C, "static void *cv127_scene;", """static int (*cv127_unit_kind)(void *), (*cv127_rare)(void *);
+static cv121_str (*cv127_skill)(void *);
+static void *cv127_scene;""")
+edit(C, "static void cv127_pick(void *scene, int want) {", """/* Ordinary 1-3 star unit with a Brave Burst: never frogs, imps or evolution materials. */
+static int cv127_low(void *unit) {
+    cv121_str (*unit_id)(void *) = (cv121_str (*)(void *))(*(void ***)unit)[0x90 / 8];
+    cv121_str id = unit_id(unit);
+    void *mst = cv127_mst(cv127_msts(), id);
+    cv121_free(&id);
+    if (!mst || cv127_unit_kind(mst) != 0 || cv127_rare(mst) > 3) return 0;
+    cv121_str skill = cv127_skill(mst);
+    size_t len;
+    const char *text = cv121_text(&skill, &len);
+    int has = len > 0 && !(len == 1 && text[0] == '0');
+    cv121_free(&skill);
+    return has;
+}
+
+static void cv127_pick(void *scene, int want) {""")
+# Two passes for Auto SP: sure SP materials first, then the low-star units while SP room remains.
+edit(C, "    for (void **u = at(units, 0x18); u && u < (void **)at(units, 0x20); u++) {\n",
+     "    for (int pass = 0; pass < (want == 3 ? 2 : 1); pass++)\n"
+     "    for (void **u = at(units, 0x18); u && u < (void **)at(units, 0x20); u++) {\n")
+edit(C, "            if (!sp) continue;\n",
+     "            if (pass == 0 ? !sp : sp || !cv127_low(*u)) continue;\n")
+edit(C, "if (sp == 1 && !cv127_sp_room", "if (sp != 2 && !cv127_sp_room")
+edit(C, "#undef CV127_SYM", """    CV127_SYM(cv127_unit_kind, "_ZN7UnitMst7getKindEv");
+    CV127_SYM(cv127_rare, "_ZN7UnitMst7getRareEv");
+    CV127_SYM(cv127_skill, "_ZN7UnitMst10getSkillIDEv");
+#undef CV127_SYM""")
+edit(C, "        *slot == (void *)cv127_orig_update;", """        cv112_at((void *)cv127_unit_kind, 0x1355b88) && cv112_at((void *)cv127_rare, 0x1355ad0) &&
+        cv112_at((void *)cv127_skill, 0x1356538) &&
+        *slot == (void *)cv127_orig_update;""")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()

@@ -40,3 +40,4 @@ for unit in ("10344", "20334", "30324", "40324", "50364", "60334"):
     assert '"%s"' % unit in ids, unit
 assert '"750006"' in ids and "cv127_room" in ids and "cv127_gain(base, selected) >= room" in ids
 assert "cv127_sp_ok(base, 0)" in ids and '"750003"' in ids and '"Auto SP"' in read("AutoFusionBar.java")
+assert "cv127_low(*u)" in ids and "cv127_rare(mst) > 3" in ids
