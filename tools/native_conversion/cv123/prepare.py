@@ -24,6 +24,10 @@ edit("gameplay_sequence.inc", "||k==CV122_EVENT_TOKEN;}",
 edit("route.c", "||kind==CV122_EVENT_TOKEN)return phase==0?",
      "||kind==CV122_EVENT_TOKEN||(kind>=CV123_CHALLENGE_BASE&&kind<=CV123_FRIEND_FAVORITE))return phase==0?")
 
+# Parade Garden asks for UpdateInfoLight again right after UpdateInfoLight: a read-only refresh.
+edit("gameplay_sequence.inc", " if(cv68_next(a,b,t,m,d))return 1;\n",
+     " if(cv68_next(a,b,t,m,d))return 1;\n if(a==CV64_LIGHT&&b==CV64_LIGHT)return 1;\n")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()

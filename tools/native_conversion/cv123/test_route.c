@@ -116,5 +116,8 @@ int main(void){
  assert(cv78_next(CV67_HOME,CV123_FRIEND_FAVORITE,0,0,0));
  assert(!cv78_next(CV68_MISSION_START,CV123_FRIEND_FAVORITE,0,0,0));
  assert(cv99_aux(CV123_FRIEND_FAVORITE));
+ /* UpdateInfoLight may repeat; a running battle still cannot open menus. */
+ assert(cv78_next(CV64_LIGHT,CV64_LIGHT,1,1,1));
+ assert(!cv78_next(CV68_MISSION_START,CV64_LIGHT,1,1,1));
  puts("PASS CV123 town and friend routes");return 0;
 }
