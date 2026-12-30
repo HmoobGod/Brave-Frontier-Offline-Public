@@ -23,9 +23,11 @@ static _Bool (*cv131_go_permitted)(void *, void *);
 
 static long (*cv131_go_orig_back)(void *, void *, void *);
 static _Bool (*cv131_go_touched)(void *, int, void *);
-static void (*cv131_go_cancel_sound)(void *), (*cv131_go_pop)(void *);
-static void (*cv131_go_push)(void *, void *, _Bool);
-static void *cv131_go_jumped; /* quest screen opened from the list, over the crafting screen */
+static void (*cv131_go_cancel_sound)(void *), (*cv131_go_base_layer)(void *);
+static void (*cv131_go_step)(void *, void *);
+static void (*cv131_go_sphere_list_new)(void *, const char *), (*cv131_go_evo_list_new)(void *);
+static void *cv131_go_jumped, *cv131_go_jumped_dungeon; /* quest screen opened from the list */
+static int cv131_go_from_evo, cv131_go_jumped_from_evo;
 
 static int cv131_go_number(const void *string) { /* digits of a libc++ string */
     const unsigned char *raw = string;
@@ -43,11 +45,13 @@ static int cv131_go_number(const void *string) { /* digits of a libc++ string */
 
 static void cv131_go_sphere(void *self, void *touch, void *event) {
     cv131_go_scene = self;
+    cv131_go_from_evo = 0;
     cv131_go_orig_sphere(self, touch, event);
 }
 
 static void cv131_go_evo(void *self, void *touch, void *event) {
     cv131_go_scene = self;
+    cv131_go_from_evo = 1;
     cv131_go_orig_evo(self, touch, event);
 }
 
@@ -78,14 +82,21 @@ static void cv131_go_notice(void *scene, int kind, const void *text, _Bool flag,
 }
 
 /* The quest screen's own Back rebuilds an area list that was never set up (empty screen). On a
- * screen opened from the list, Back instead returns to the screen it was opened from. */
+ * screen opened from the list, Back instead opens the Sphere List or the evolution unit list
+ * afresh; returning to the kept crafting screen itself left it blank. */
 static long cv131_go_back(void *self, void *touch, void *event) {
-    if (self == cv131_go_jumped && ((unsigned char *)self)[0x1ed] /* still a pushed screen */ &&
+    if (self == cv131_go_jumped && *(void **)((char *)self + 0x350) == cv131_go_jumped_dungeon &&
         cv131_go_touched(self, -2000, touch)) {
-        cv131_go_jumped = 0;
-        cv131_go_cancel_sound(self);
-        cv131_go_pop(self);
-        return 1;
+        void *screen = malloc(cv131_go_jumped_from_evo ? 1000 : 0x3a0);
+        if (screen) {
+            cv131_go_jumped = 0;
+            if (cv131_go_jumped_from_evo) cv131_go_evo_list_new(screen);
+            else cv131_go_sphere_list_new(screen, (const char *)game_base + 0x234d3bc);
+            cv131_go_cancel_sound(self);
+            cv131_go_base_layer(self);
+            cv131_go_step(self, screen);
+            return 1;
+        }
     }
     return cv131_go_orig_back(self, touch, event);
 }
@@ -168,7 +179,9 @@ JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNI
             cv131_go_screen_new(screen);
             cv131_go_screen_params(screen, dungeon, 1);
             cv131_go_jumped = screen;
-            cv131_go_push(from, screen, 1); /* keeps the crafting screen underneath */
+            cv131_go_jumped_dungeon = dungeon;
+            cv131_go_jumped_from_evo = cv131_go_from_evo;
+            ((void (*)(void *, void *, int))(*(void ***)from)[0x320 / 8])(from, screen, 1);
         }
     }
     int tapped = cv131_go_tapped;
@@ -203,13 +216,16 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_orig_back, "_ZN19MissionSelectScene210touchBeganEPN7cocos2d7CCTouchEPNS0_7CCEventE", 0x18a2284);
     CV131_GO(cv131_go_touched, "_ZN9BaseScene13isTouchObjectEiPN7cocos2d7CCTouchE", 0xfffb0c);
     CV131_GO(cv131_go_cancel_sound, "_ZN9GameScene12playCancelSeEv", 0x163d478);
-    CV131_GO(cv131_go_push, "_ZN9GameScene9pushSceneEP9BaseSceneb", 0x163ed4c);
-    CV131_GO(cv131_go_pop, "_ZN9BaseScene8popSceneEv", 0x1000dc0);
+    CV131_GO(cv131_go_base_layer, "_ZN9GameScene12setBaseLayerEv", 0x1639128);
+    CV131_GO(cv131_go_step, "_ZN9GameScene15changeStepSceneEPS_", 0x163b3d0);
+    CV131_GO(cv131_go_sphere_list_new, "_ZN21MyTownSphereListSceneC1EPKc", 0x1902604);
+    CV131_GO(cv131_go_evo_list_new, "_ZN19UnitEvoSelectScene2C1Ev", 0x1bfa7a4);
 #undef CV131_GO
     cv131_go_ready = cv112_word(0x190c228, 0x97cd525eu) && cv112_word(0x1bf02b4, 0x97c1d087u) &&
         cv112_word(0x19099e0, 0x97cd7930u) && cv112_word(0x190c360, 0x97cc7228u) &&
         *(void **)((char *)game_base + 0x27a4d20) == (void *)cv131_go_orig_back &&
         cv112_word(0x18a22d0, 0x1280f9e1u) && /* Back is object -2000 */
+        !memcmp((const char *)game_base + 0x234d3bc, "MyTownSphereListScene", 22) &&
         *(void **)((char *)game_base + 0x2867690) == (void *)cv131_go_orig_type &&
         *(void **)((char *)game_base + 0x2847d40) == (void *)cv131_go_orig_notice &&
         *(void **)((char *)game_base + 0x27ab8c0) == (void *)cv131_go_orig_sphere &&

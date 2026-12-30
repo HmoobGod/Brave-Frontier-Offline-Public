@@ -77,13 +77,16 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131012: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131013: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
             say("Multi Summon picture not found in game files");
         }
-        if(tapped!=0)wanted=tapped;
+        if(tapped!=0){
+            wanted=tapped;
+            if(tapped>0)say("How to get: looking up unit "+tapped);
+        }
         final Map<Integer,List<Row>> ready=index;
         if(wanted==0||ready==null)return;
         final List<Row> all=ready.get(wanted);
@@ -93,6 +96,14 @@ public final class GoList {
             say("How to get: no quest drops "+(asked<0?"item "+-asked:"unit "+asked));
             return;
         }
+        try{
+            list(all,check);
+        }catch(Throwable problem){
+            android.util.Log.w("GoList","list not built",problem);
+            say("How to get failed: "+problem);
+        }
+    }
+    private static void list(List<Row> all,Check check){
         final List<Row> open=new ArrayList<>(),locked=new ArrayList<>();
         for(Row row:all){
             if(open.size()>=SHOW&&locked.size()>=SHOW)break;
