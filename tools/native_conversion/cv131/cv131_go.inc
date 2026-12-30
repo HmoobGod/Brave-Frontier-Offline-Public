@@ -24,8 +24,12 @@ static _Bool (*cv131_go_permitted)(void *, void *);
 static long (*cv131_go_orig_back)(void *, void *, void *);
 static _Bool (*cv131_go_touched)(void *, int, void *);
 static void (*cv131_go_cancel_sound)(void *), (*cv131_go_base_layer)(void *);
-static void (*cv131_go_step)(void *, void *);
-static void (*cv131_go_sphere_list_new)(void *, const char *), (*cv131_go_evo_list_new)(void *);
+static void (*cv131_go_step_id)(void *, int), (*cv131_go_change_id)(void *, int);
+static void (*cv131_go_orig_town)(void *);
+static void (*cv131_go_orig_detail)(void *, void *, void *);
+static void *cv131_go_town;    /* village screen on its way to the Sphere List */
+static int cv131_go_to_spheres, cv131_go_town_frames;
+static int cv131_go_want, cv131_go_want_frames; /* quest waiting for the popup to close */
 static void *cv131_go_jumped, *cv131_go_jumped_dungeon; /* quest screen opened from the list */
 static int cv131_go_from_evo, cv131_go_jumped_from_evo;
 
@@ -82,23 +86,39 @@ static void cv131_go_notice(void *scene, int kind, const void *text, _Bool flag,
 }
 
 /* The quest screen's own Back rebuilds an area list that was never set up (empty screen). On a
- * screen opened from the list, Back instead opens the Sphere List or the evolution unit list
- * afresh; returning to the kept crafting screen itself left it blank. */
+ * screen opened from the list, Back instead goes to the evolution unit list, or to the village
+ * and on into the Sphere List, the way a player would get there. */
 static long cv131_go_back(void *self, void *touch, void *event) {
     if (self == cv131_go_jumped && *(void **)((char *)self + 0x350) == cv131_go_jumped_dungeon &&
         cv131_go_touched(self, -2000, touch)) {
-        void *screen = malloc(cv131_go_jumped_from_evo ? 1000 : 0x3a0);
-        if (screen) {
-            cv131_go_jumped = 0;
-            if (cv131_go_jumped_from_evo) cv131_go_evo_list_new(screen);
-            else cv131_go_sphere_list_new(screen, (const char *)game_base + 0x234d3bc);
-            cv131_go_cancel_sound(self);
-            cv131_go_base_layer(self);
-            cv131_go_step(self, screen);
-            return 1;
-        }
+        cv131_go_jumped = 0;
+        cv131_go_town = 0;
+        cv131_go_to_spheres = !cv131_go_jumped_from_evo;
+        cv131_go_cancel_sound(self);
+        cv131_go_base_layer(self);
+        if (cv131_go_jumped_from_evo) cv131_go_change_id(self, 317);
+        else cv131_go_step_id(self, 900);
+        return 1;
     }
     return cv131_go_orig_back(self, touch, event);
+}
+
+static void cv131_go_village(void *self) {
+    cv131_go_orig_town(self);
+    if (cv131_go_to_spheres) {
+        cv131_go_to_spheres = 0;
+        cv131_go_town = self;
+        cv131_go_town_frames = 20; /* let the village finish appearing */
+    }
+}
+
+/* The evolve screen's material popup: a unit (type 1) or an item (type 2). */
+static void cv131_go_detail(void *self, void *id, void *type) {
+    int number = cv131_go_number(id), kind = cv131_go_number(type);
+    cv131_go_scene = self;
+    cv131_go_from_evo = 1;
+    cv131_go_orig_detail(self, id, type);
+    if (number && (kind == 1 || kind == 2)) cv131_go_tapped = kind == 1 ? number : -number;
 }
 
 static int cv131_go_id(int mission, cv131_image *id) { /* the number as a short libc++ string */
@@ -170,18 +190,34 @@ JNIEXPORT jbyteArray JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goPl
 JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNIEnv *e, jclass k, jint request) {
     (void)e; (void)k;
     if (!cv131_go_ready) return 0;
-    if (request > 0 && cv131_go_scene) {
-        void *dungeon = cv131_go_find(request);
-        void *screen = dungeon ? malloc(0x388) : 0;
-        if (screen) {
-            void *from = cv131_go_scene;
-            cv131_go_scene = 0;
-            cv131_go_screen_new(screen);
-            cv131_go_screen_params(screen, dungeon, 1);
-            cv131_go_jumped = screen;
-            cv131_go_jumped_dungeon = dungeon;
-            cv131_go_jumped_from_evo = cv131_go_from_evo;
-            ((void (*)(void *, void *, int))(*(void ***)from)[0x320 / 8])(from, screen, 1);
+    if (cv131_go_town && --cv131_go_town_frames <= 0) {
+        void *village = cv131_go_town;
+        cv131_go_town = 0;
+        cv131_go_step_id(village, 901);
+    }
+    if (request > 0) {
+        cv131_go_want = request;
+        cv131_go_want_frames = 0;
+    }
+    if (cv131_go_want && cv131_go_scene) {
+        unsigned char *evolve = cv131_go_from_evo ? cv131_go_scene : 0;
+        if (evolve && evolve[0x33c] && ++cv131_go_want_frames < 90) {
+            /* close the material popup first, the way its OK button does */
+            if (*(int *)(evolve + 0x340) == 0) *(int *)(evolve + 0x340) = 3;
+        } else {
+            void *dungeon = cv131_go_find(cv131_go_want);
+            void *screen = dungeon ? malloc(0x388) : 0;
+            cv131_go_want = 0;
+            if (screen) {
+                void *from = cv131_go_scene;
+                cv131_go_scene = 0;
+                cv131_go_screen_new(screen);
+                cv131_go_screen_params(screen, dungeon, 1);
+                cv131_go_jumped = screen;
+                cv131_go_jumped_dungeon = dungeon;
+                cv131_go_jumped_from_evo = cv131_go_from_evo;
+                ((void (*)(void *, void *, int))(*(void ***)from)[0x320 / 8])(from, screen, 1);
+            }
         }
     }
     int tapped = cv131_go_tapped;
@@ -217,15 +253,17 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_touched, "_ZN9BaseScene13isTouchObjectEiPN7cocos2d7CCTouchE", 0xfffb0c);
     CV131_GO(cv131_go_cancel_sound, "_ZN9GameScene12playCancelSeEv", 0x163d478);
     CV131_GO(cv131_go_base_layer, "_ZN9GameScene12setBaseLayerEv", 0x1639128);
-    CV131_GO(cv131_go_step, "_ZN9GameScene15changeStepSceneEPS_", 0x163b3d0);
-    CV131_GO(cv131_go_sphere_list_new, "_ZN21MyTownSphereListSceneC1EPKc", 0x1902604);
-    CV131_GO(cv131_go_evo_list_new, "_ZN19UnitEvoSelectScene2C1Ev", 0x1bfa7a4);
+    CV131_GO(cv131_go_step_id, "_ZN9GameScene15changeStepSceneEi", 0x1615dcc);
+    CV131_GO(cv131_go_change_id, "_ZN9GameScene22changeSceneWithSceneIDEi", 0x1609ca8);
+    CV131_GO(cv131_go_orig_town, "_ZN14MyTownTopScene14onSceneVisibleEv", 0x18f1ee8);
+    CV131_GO(cv131_go_orig_detail, "_ZN18UnitEvoDetailScene17setElemUnitDetailENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES6_", 0x1bf1d44);
 #undef CV131_GO
     cv131_go_ready = cv112_word(0x190c228, 0x97cd525eu) && cv112_word(0x1bf02b4, 0x97c1d087u) &&
         cv112_word(0x19099e0, 0x97cd7930u) && cv112_word(0x190c360, 0x97cc7228u) &&
         *(void **)((char *)game_base + 0x27a4d20) == (void *)cv131_go_orig_back &&
         cv112_word(0x18a22d0, 0x1280f9e1u) && /* Back is object -2000 */
-        !memcmp((const char *)game_base + 0x234d3bc, "MyTownSphereListScene", 22) &&
+        *(void **)((char *)game_base + 0x27a9b60) == (void *)cv131_go_orig_town &&
+        *(void **)((char *)game_base + 0x2863880) == (void *)cv131_go_orig_detail &&
         *(void **)((char *)game_base + 0x2867690) == (void *)cv131_go_orig_type &&
         *(void **)((char *)game_base + 0x2847d40) == (void *)cv131_go_orig_notice &&
         *(void **)((char *)game_base + 0x27ab8c0) == (void *)cv131_go_orig_sphere &&
@@ -238,7 +276,9 @@ static void cv131_go_bind(void) {
         cv130_swap(0x28659a8, (void *)cv131_go_orig_unit, (void *)cv131_go_unit) &&
         cv130_swap(0x2867690, (void *)cv131_go_orig_type, (void *)cv131_go_type) &&
         cv130_swap(0x2847d40, (void *)cv131_go_orig_notice, (void *)cv131_go_notice) &&
-        cv130_swap(0x27a4d20, (void *)cv131_go_orig_back, (void *)cv131_go_back);
+        cv130_swap(0x27a4d20, (void *)cv131_go_orig_back, (void *)cv131_go_back) &&
+        cv130_swap(0x27a9b60, (void *)cv131_go_orig_town, (void *)cv131_go_village) &&
+        cv130_swap(0x2863880, (void *)cv131_go_orig_detail, (void *)cv131_go_detail);
 off:
     logline(cv131_go_ready ? "PASS CV131: how to get bound" : "NOTE CV131: how to get inactive");
 }

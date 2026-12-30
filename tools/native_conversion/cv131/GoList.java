@@ -77,16 +77,13 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131013: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131014: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
             say("Multi Summon picture not found in game files");
         }
-        if(tapped!=0){
-            wanted=tapped;
-            if(tapped>0)say("How to get: looking up unit "+tapped);
-        }
+        if(tapped!=0)wanted=tapped;
         final Map<Integer,List<Row>> ready=index;
         if(wanted==0||ready==null)return;
         final List<Row> all=ready.get(wanted);
