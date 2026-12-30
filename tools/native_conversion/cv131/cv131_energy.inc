@@ -179,6 +179,8 @@ static void cv131_header(void *self, void *batch, void *control) {
         }
 }
 
+static void cv131_go_bind(void);
+
 static int cv131_bind(void) {
     int ready = 1;
 #define CV131_SYM(var, name, offset) \
@@ -244,6 +246,7 @@ static int cv131_bind(void) {
         cv130_swap(0x2857040, (void *)cv131_orig_child, (void *)cv131_child) &&
         cv130_swap(0x284f460, (void *)cv131_orig_info, (void *)cv131_info);
     logline(gems ? "PASS CV131: gem multi summon bound" : "NOTE CV131: gem multi summon inactive");
+    cv131_go_bind();
     logline(ready ? "PASS CV131: energy header bound" : "NOTE CV131: energy header inactive");
     return 1;
 }

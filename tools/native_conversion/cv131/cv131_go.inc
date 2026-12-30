@@ -1,0 +1,121 @@
+/* "How to get": tapping a material records its id for the Java list; picking a quest there opens
+ * the dungeon's quest list the way DungeonEventScene does for its own links. */
+static void *cv131_go_scene;          /* screen the material was tapped on */
+static int cv131_go_tapped;           /* unit id, or minus the item id */
+static void (*cv131_go_orig_sphere)(void *, void *, void *);
+static void (*cv131_go_orig_evo)(void *, void *, void *);
+static cv131_image (*cv131_go_orig_item_id)(void *);
+static void *(*cv131_go_orig_unit)(void *, void *);
+static void *(*cv131_go_missions)(void), *(*cv131_go_dungeons)(void);
+static void *(*cv131_go_mission)(void *, void *), *(*cv131_go_dungeon)(void *, void *);
+static cv131_image (*cv131_go_dungeon_id)(void *);
+static void (*cv131_go_screen_new)(void *), (*cv131_go_screen_params)(void *, void *, int);
+
+static int cv131_go_number(const void *string) { /* digits of a libc++ string */
+    const unsigned char *raw = string;
+    const cv131_image *image = string;
+    const char *text = (raw[0] & 1) ? (const char *)(uintptr_t)image->word[2] : (const char *)raw + 1;
+    size_t size = (raw[0] & 1) ? (size_t)image->word[1] : (size_t)(raw[0] >> 1);
+    if (!size || size > 9) return 0;
+    int value = 0;
+    for (size_t i = 0; i < size; i++) {
+        if (text[i] < '0' || text[i] > '9') return 0;
+        value = value * 10 + (text[i] - '0');
+    }
+    return value;
+}
+
+static void cv131_go_sphere(void *self, void *touch, void *event) {
+    cv131_go_scene = self;
+    cv131_go_orig_sphere(self, touch, event);
+}
+
+static void cv131_go_evo(void *self, void *touch, void *event) {
+    cv131_go_scene = self;
+    cv131_go_orig_evo(self, touch, event);
+}
+
+static cv131_image cv131_go_item_id(void *material) {
+    cv131_image id = cv131_go_orig_item_id(material);
+    if ((char *)__builtin_return_address(0) == (char *)game_base + 0x190c22c)
+        cv131_go_tapped = -cv131_go_number(&id);
+    return id;
+}
+
+static void *cv131_go_unit(void *list, void *id) {
+    if ((char *)__builtin_return_address(0) == (char *)game_base + 0x1bf02b8)
+        cv131_go_tapped = cv131_go_number(id);
+    return cv131_go_orig_unit(list, id);
+}
+
+/* The quest's dungeon, or null when this game has no such quest or dungeon. */
+static void *cv131_go_find(int mission) {
+    cv131_image id = {{0, 0, 0}};
+    char digits[16];
+    int size = snprintf(digits, sizeof(digits), "%d", mission);
+    if (mission <= 0 || size <= 0 || size > 15) return 0;
+    ((unsigned char *)&id)[0] = (unsigned char)(size << 1);
+    memcpy((unsigned char *)&id + 1, digits, (size_t)size);
+    void *entry = cv131_go_mission(cv131_go_missions(), &id);
+    if (!entry) return 0;
+    cv131_image dungeon = cv131_go_dungeon_id(entry);
+    void *found = cv131_go_dungeon(cv131_go_dungeons(), &dungeon);
+    if (dungeon.word[0] & 1) free((void *)(uintptr_t)dungeon.word[2]);
+    return found;
+}
+
+static int cv131_go_ready;
+
+JNIEXPORT jboolean JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goCheck(JNIEnv *e, jclass k, jint mission) {
+    (void)e; (void)k;
+    return cv131_go_ready && cv131_go_find(mission) ? 1 : 0;
+}
+
+/* Render thread. A positive request opens that quest's dungeon; returns the material just tapped. */
+JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNIEnv *e, jclass k, jint request) {
+    (void)e; (void)k;
+    if (!cv131_go_ready) return 0;
+    if (request > 0 && cv131_go_scene) {
+        void *dungeon = cv131_go_find(request);
+        void *screen = dungeon ? malloc(0x388) : 0;
+        if (screen) {
+            void *from = cv131_go_scene;
+            cv131_go_scene = 0;
+            cv131_go_screen_new(screen);
+            cv131_go_screen_params(screen, dungeon, 1);
+            ((void (*)(void *, void *, int))(*(void ***)from)[0x320 / 8])(from, screen, 1);
+        }
+    }
+    int tapped = cv131_go_tapped;
+    cv131_go_tapped = 0;
+    return tapped;
+}
+
+static void cv131_go_bind(void) {
+#define CV131_GO(var, name, offset) \
+    do { *(void **)(&var) = sym(game_handle, name, game_base); \
+         if ((char *)(uintptr_t)var != (char *)game_base + (offset)) goto off; } while (0)
+    CV131_GO(cv131_go_orig_sphere, "_ZN20MyTownSphereMixScene10touchEndedEPN7cocos2d7CCTouchEPNS0_7CCEventE", 0x190c124);
+    CV131_GO(cv131_go_orig_evo, "_ZN18UnitEvoDetailScene9touchBegSEPN7cocos2d7CCTouchEPNS0_7CCEventE", 0x1befbe0);
+    CV131_GO(cv131_go_orig_item_id, "_ZN14RecipeMaterial9getItemIDEv", 0x18f4d14);
+    CV131_GO(cv131_go_orig_unit, "_ZN11UnitMstList9getObjectENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1358120);
+    CV131_GO(cv131_go_missions, "_ZN14MissionMstList6sharedEv", 0x1331f34);
+    CV131_GO(cv131_go_mission, "_ZN14MissionMstList22getObjectWithMissionIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x13321c8);
+    CV131_GO(cv131_go_dungeon_id, "_ZN10MissionMst12getDungeonIDEv", 0x13311dc);
+    CV131_GO(cv131_go_dungeons, "_ZN14DungeonMstList6sharedEv", 0x131e1f4);
+    CV131_GO(cv131_go_dungeon, "_ZN14DungeonMstList22getObjectWithDungeonIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x131e488);
+    CV131_GO(cv131_go_screen_new, "_ZN19MissionSelectScene2C1Ev", 0x189965c);
+    CV131_GO(cv131_go_screen_params, "_ZN19MissionSelectScene29setParamsEP10DungeonMsti", 0x189d844);
+#undef CV131_GO
+    cv131_go_ready = cv112_word(0x190c228, 0x97cd525eu) && cv112_word(0x1bf02b4, 0x97c1d087u) &&
+        *(void **)((char *)game_base + 0x27ab8c0) == (void *)cv131_go_orig_sphere &&
+        *(void **)((char *)game_base + 0x28773b8) == (void *)cv131_go_orig_evo &&
+        *(void **)((char *)game_base + 0x2863d10) == (void *)cv131_go_orig_item_id &&
+        *(void **)((char *)game_base + 0x28659a8) == (void *)cv131_go_orig_unit &&
+        cv130_swap(0x27ab8c0, (void *)cv131_go_orig_sphere, (void *)cv131_go_sphere) &&
+        cv130_swap(0x28773b8, (void *)cv131_go_orig_evo, (void *)cv131_go_evo) &&
+        cv130_swap(0x2863d10, (void *)cv131_go_orig_item_id, (void *)cv131_go_item_id) &&
+        cv130_swap(0x28659a8, (void *)cv131_go_orig_unit, (void *)cv131_go_unit);
+off:
+    logline(cv131_go_ready ? "PASS CV131: how to get bound" : "NOTE CV131: how to get inactive");
+}

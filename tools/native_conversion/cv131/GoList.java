@@ -1,0 +1,179 @@
+package org.bravefrontier.cv29activity;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.JsonReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** "How to get" list for a tapped material, built from the quest data already on the phone. */
+public final class GoList {
+    /** Returns whether this game can open the quest; called on the render thread. */
+    public interface Check { boolean open(int mission); }
+
+    private static final int KEEP=60,SHOW=30;
+    private static final Handler main=new Handler(Looper.getMainLooper());
+    private static final AtomicInteger request=new AtomicInteger();
+    private static volatile Activity host;
+    private static volatile Map<Integer,List<Row>> index;
+    private static volatile int wanted;
+
+    private static final class Row implements Comparable<Row> {
+        final int mission; final String quest,monster; final double chance;
+        Row(int mission,String quest,String monster,double chance){
+            this.mission=mission;this.quest=quest;this.monster=monster;this.chance=chance;
+        }
+        @Override public int compareTo(Row other){
+            int better=Double.compare(other.chance,chance);
+            return better!=0?better:Integer.compare(mission,other.mission);
+        }
+    }
+
+    static void attach(final Activity activity){
+        host=activity;
+        final File file=new File(activity.getFilesDir(),"cv32-local-root/archive/mission.json");
+        Thread reader=new Thread(()->{
+            try{index=read(file);}
+            catch(Exception problem){android.util.Log.w("GoList","quest data not read",problem);}
+        },"go-list");
+        reader.setPriority(Thread.MIN_PRIORITY);
+        reader.start();
+    }
+
+    public static int pending(){return request.getAndSet(0);}
+
+    /** Render thread: tapped is a unit id, minus an item id, or 0. */
+    public static void frame(int tapped,Check check){
+        if(tapped!=0)wanted=tapped;
+        final Map<Integer,List<Row>> ready=index;
+        if(wanted==0||ready==null)return;
+        final List<Row> all=ready.get(wanted);
+        wanted=0;
+        if(all==null)return;
+        final List<Row> open=new ArrayList<>();
+        for(Row row:all){
+            if(open.size()<SHOW&&check.open(row.mission))open.add(row);
+        }
+        if(!open.isEmpty())main.post(()->show(open));
+    }
+
+    private static void show(final List<Row> rows){
+        Activity activity=host;
+        if(activity==null||activity.isFinishing())return;
+        CharSequence[] lines=new CharSequence[rows.size()];
+        for(int i=0;i<lines.length;i++){
+            Row row=rows.get(i);
+            lines[i]=row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100)+"\n"+row.quest;
+        }
+        new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("How to get")
+            .setItems(lines,(dialog,which)->request.set(rows.get(which).mission))
+            .setNegativeButton("OK",null)
+            .show();
+    }
+
+    /** Key: unit id, or minus the item id. Chance: at least one drop in one run of the quest. */
+    private static Map<Integer,List<Row>> read(File file)throws IOException{
+        Map<Integer,List<Row>> found=new HashMap<>();
+        try(JsonReader in=new JsonReader(new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8))){
+            in.setLenient(true);
+            in.beginArray();
+            while(in.hasNext())quest(in,found);
+            in.endArray();
+        }
+        for(List<Row> rows:found.values())trim(rows);
+        return found;
+    }
+    private static void trim(List<Row> rows){
+        Collections.sort(rows);
+        while(rows.size()>KEEP)rows.remove(rows.size()-1);
+    }
+    private static void quest(JsonReader in,Map<Integer,List<Row>> found)throws IOException{
+        int id=0;String name="";
+        Map<Integer,Double> miss=new HashMap<>();
+        Map<Integer,String> who=new HashMap<>();
+        in.beginObject();
+        while(in.hasNext()){
+            String key=in.nextName();
+            if(key.equals("id"))id=in.nextInt();
+            else if(key.equals("name"))name=in.nextString();
+            else if(key.equals("stages")){
+                in.beginArray();
+                while(in.hasNext()){
+                    in.beginObject();
+                    while(in.hasNext()){
+                        if(in.nextName().equals("battle_monsters")){
+                            in.beginArray();
+                            while(in.hasNext())monster(in,miss,who);
+                            in.endArray();
+                        }else in.skipValue();
+                    }
+                    in.endObject();
+                }
+                in.endArray();
+            }else in.skipValue();
+        }
+        in.endObject();
+        for(Map.Entry<Integer,Double> drop:miss.entrySet()){
+            List<Row> rows=found.get(drop.getKey());
+            if(rows==null){rows=new ArrayList<>();found.put(drop.getKey(),rows);}
+            rows.add(new Row(id,name,who.get(drop.getKey()),1-drop.getValue()));
+            if(rows.size()>KEEP*3)trim(rows);
+        }
+    }
+    private static void monster(JsonReader in,Map<Integer,Double> miss,Map<Integer,String> who)throws IOException{
+        String name="";int unit=0;double unitChance=0,chest=0,total=0;
+        List<int[]> items=new ArrayList<>();
+        in.beginObject();
+        while(in.hasNext()){
+            String key=in.nextName();
+            if(key.equals("name"))name=in.nextString();
+            else if(key.equals("unit_drop_id"))unit=number(in);
+            else if(key.equals("unit_drop_chance"))unitChance=number(in)/100.0;
+            else if(key.equals("treasure_chest_chance"))chest=number(in)/100.0;
+            else if(key.equals("treasure_drops")){
+                in.beginArray();
+                while(in.hasNext()){
+                    int weight=0,item=0;
+                    in.beginObject();
+                    while(in.hasNext()){
+                        String field=in.nextName();
+                        if(field.equals("weight"))weight=number(in);
+                        else if(field.equals("target_id"))item=number(in);
+                        else in.skipValue();
+                    }
+                    in.endObject();
+                    total+=weight;
+                    if(item>0&&weight>0)items.add(new int[]{item,weight});
+                }
+                in.endArray();
+            }else in.skipValue();
+        }
+        in.endObject();
+        add(miss,who,unit,unitChance,name);
+        for(int[] item:items)add(miss,who,-item[0],chest*item[1]/total,name);
+    }
+    private static void add(Map<Integer,Double> miss,Map<Integer,String> who,int key,double chance,String name){
+        if(key==0||chance<=0)return;
+        Double before=miss.get(key);
+        miss.put(key,(before==null?1:before)*(1-Math.min(1,chance)));
+        if(!who.containsKey(key))who.put(key,name);
+    }
+    /** A whole number, whether written as a number or as text; 0 for anything else. */
+    private static int number(JsonReader in)throws IOException{
+        String text=in.nextString();
+        try{return (int)Double.parseDouble(text);}catch(NumberFormatException other){return 0;}
+    }
+}

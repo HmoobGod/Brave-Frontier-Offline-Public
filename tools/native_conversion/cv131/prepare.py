@@ -17,9 +17,11 @@ def edit(name, old, new):
     p.write_text(s.replace(old, new))
 
 shutil.copyfile(here / "cv131_energy.inc", out / "cv131_energy.inc")
-edit("cv112_native.inc", '#include "cv130_stack.inc"', '#include "cv130_stack.inc"\n#include "cv131_energy.inc"')
+shutil.copyfile(here / "cv131_go.inc", out / "cv131_go.inc")
+shutil.copyfile(here / "GoList.java", out / "GoList.java")
+edit("cv112_native.inc", '#include "cv130_stack.inc"', '#include "cv130_stack.inc"\n#include "cv131_energy.inc"\n#include "cv131_go.inc"')
 edit("route.c", "||!cv130_bind())return 13;", "||!cv130_bind()||!cv131_bind())return 13;")
-edit("build.sh", '"$here/cv130_stack.inc"', '"$here/cv130_stack.inc" "$here/cv131_energy.inc"')
+edit("build.sh", '"$here/cv130_stack.inc"', '"$here/cv130_stack.inc" "$here/cv131_energy.inc" "$here/cv131_go.inc"')
 
 # Android restores the game screen into a fresh process, where nothing is set up and only the
 # log could be shown. Start over from the launcher instead.
@@ -67,6 +69,17 @@ edit("adapter/sg/gumi/util/Cv47LocalDownloadManager.java",
      "    BasicHttpResponse empty=new BasicHttpResponse(new HttpVersion(1,1),200,\"OK\");\n"
      "    empty.setEntity(new ByteArrayEntity(new byte[0]));return empty;\n"
      "   }\n")
+
+# "How to get": the native side reports the tapped material, Java lists the quests that drop it.
+adapter = "adapter/org/bravefrontier/cv29adapter/"
+edit(adapter + "NativeRoute.java", "    public static native void afterFrame();\n",
+     "    public static native void afterFrame();\n"
+     "    public static native int goTick(int request);\n"
+     "    public static native boolean goCheck(int mission);\n")
+edit(adapter + "ObservedRenderer.java", "NativeRoute.afterFrame();",
+     "NativeRoute.afterFrame();org.bravefrontier.cv29activity.GoList.frame("
+     "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),NativeRoute::goCheck);")
+edit("RuntimeSupport.java", "AutoFusionBar.attach(a);", "AutoFusionBar.attach(a);GoList.attach(a);")
 
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
