@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.JsonReader;
+import android.widget.Toast;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -29,6 +30,8 @@ public final class GoList {
     private static volatile Activity host;
     private static volatile Map<Integer,List<Row>> index;
     private static volatile int wanted;
+    private static volatile String state;
+    private static boolean told; // render thread only
 
     private static final class Row implements Comparable<Row> {
         final int mission; final String quest,monster; final double chance;
@@ -45,8 +48,14 @@ public final class GoList {
         host=activity;
         final File file=new File(activity.getFilesDir(),"cv32-local-root/archive/mission.json");
         Thread reader=new Thread(()->{
-            try{index=read(file);}
-            catch(Exception problem){android.util.Log.w("GoList","quest data not read",problem);}
+            try{
+                Map<Integer,List<Row>> built=read(file);
+                index=built;
+                state="ready, "+built.size()+" materials";
+            }catch(Throwable problem){
+                android.util.Log.w("GoList","quest data not read",problem);
+                state="quest data not read: "+problem.getClass().getSimpleName();
+            }
         },"go-list");
         reader.setPriority(Thread.MIN_PRIORITY);
         reader.start();
@@ -56,30 +65,51 @@ public final class GoList {
 
     /** Render thread: tapped is a unit id, minus an item id, or 0. */
     public static void frame(int tapped,Check check){
+        final String now=state;
+        if(!told&&now!=null){
+            told=true;
+            say("131006: How to get "+(check.open(-1)?now:"taps are not hooked"));
+        }
         if(tapped!=0)wanted=tapped;
         final Map<Integer,List<Row>> ready=index;
         if(wanted==0||ready==null)return;
         final List<Row> all=ready.get(wanted);
+        final int asked=wanted;
         wanted=0;
-        if(all==null)return;
-        final List<Row> open=new ArrayList<>();
-        for(Row row:all){
-            if(open.size()<SHOW&&check.open(row.mission))open.add(row);
+        if(all==null){
+            say("How to get: no quest drops "+(asked<0?"item "+-asked:"unit "+asked));
+            return;
         }
-        if(!open.isEmpty())main.post(()->show(open));
+        final List<Row> open=new ArrayList<>(),closed=new ArrayList<>();
+        for(Row row:all){
+            if(check.open(row.mission)){
+                if(open.size()<SHOW)open.add(row);
+            }else if(closed.size()<SHOW)closed.add(row);
+        }
+        final int linked=open.size();
+        for(Row row:closed)if(open.size()<SHOW)open.add(row);
+        main.post(()->show(open,linked));
     }
 
-    private static void show(final List<Row> rows){
+    private static void say(final String text){
+        main.post(()->{
+            Activity activity=host;
+            if(activity!=null&&!activity.isFinishing())Toast.makeText(activity,text,Toast.LENGTH_LONG).show();
+        });
+    }
+
+    /** The first "linked" rows open their quest; the rest are listed without a link. */
+    private static void show(final List<Row> rows,final int linked){
         Activity activity=host;
         if(activity==null||activity.isFinishing())return;
         CharSequence[] lines=new CharSequence[rows.size()];
         for(int i=0;i<lines.length;i++){
             Row row=rows.get(i);
-            lines[i]=row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100)+"\n"+row.quest;
+            lines[i]=row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100)+"\n"+row.quest+(i<linked?"":"  (not available)");
         }
         new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("How to get")
-            .setItems(lines,(dialog,which)->request.set(rows.get(which).mission))
+            .setItems(lines,(dialog,which)->{if(which<linked)request.set(rows.get(which).mission);})
             .setNegativeButton("OK",null)
             .show();
     }

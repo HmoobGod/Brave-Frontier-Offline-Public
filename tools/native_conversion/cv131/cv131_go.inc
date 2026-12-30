@@ -1,5 +1,6 @@
 /* "How to get": tapping a material records its id for the Java list; picking a quest there opens
  * the dungeon's quest list the way DungeonEventScene does for its own links. */
+static int cv131_go_ready;
 static void *cv131_go_scene;          /* screen the material was tapped on */
 static int cv131_go_tapped;           /* unit id, or minus the item id */
 static void (*cv131_go_orig_sphere)(void *, void *, void *);
@@ -64,10 +65,9 @@ static void *cv131_go_find(int mission) {
     return found;
 }
 
-static int cv131_go_ready;
-
 JNIEXPORT jboolean JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goCheck(JNIEnv *e, jclass k, jint mission) {
     (void)e; (void)k;
+    if (mission == -1) return (jboolean)cv131_go_ready; /* are the tap hooks in place */
     return cv131_go_ready && cv131_go_find(mission) ? 1 : 0;
 }
 
