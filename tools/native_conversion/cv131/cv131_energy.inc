@@ -24,10 +24,12 @@ static void *(*cv131_orig_resource)(const void *);
 /* A downloaded file of the same name shows other lettering (PREMIUM), and the game's own
  * resource-path lookup prefers it too. A bare name is read from the APK's assets. */
 static void *(*cv131_load)(const void *, _Bool, _Bool);
+static int cv131_art_missing;
 static void *cv131_multi_art(void) {
     static const char shipped[] = "gacha_rare_multi_summons_btn1.png";
     const cv131_string name = {48 | 1, sizeof(shipped) - 1, shipped};
     void *texture = cv131_load(&name, 0, 0);
+    cv131_art_missing = !texture;
     return texture ? texture : cv131_orig_resource(&name);
 }
 static void *cv131_resource(const void *name) {

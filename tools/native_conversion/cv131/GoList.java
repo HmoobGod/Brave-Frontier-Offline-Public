@@ -31,7 +31,7 @@ public final class GoList {
     private static volatile Map<Integer,List<Row>> index;
     private static volatile int wanted;
     private static volatile String state;
-    private static boolean told; // render thread only
+    private static boolean told,artTold; // render thread only
 
     private static final class Row implements Comparable<Row> {
         final int mission; final String quest,monster; final double chance;
@@ -68,7 +68,11 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131006: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131007: How to get "+(check.open(-1)?now:"taps are not hooked"));
+        }
+        if(!artTold&&check.open(-2)){
+            artTold=true;
+            say("Multi Summon picture not found in game files");
         }
         if(tapped!=0)wanted=tapped;
         final Map<Integer,List<Row>> ready=index;
