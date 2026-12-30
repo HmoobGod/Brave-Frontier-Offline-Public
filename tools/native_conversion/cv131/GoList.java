@@ -74,7 +74,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131009: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131010: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
@@ -90,15 +90,21 @@ public final class GoList {
             say("How to get: no quest drops "+(asked<0?"item "+-asked:"unit "+asked));
             return;
         }
-        final List<Row> open=new ArrayList<>(),closed=new ArrayList<>();
+        final List<Row> open=new ArrayList<>(),locked=new ArrayList<>();
         for(Row row:all){
-            final byte[] place=open.size()<SHOW?check.place(row.mission):null;
-            if(place!=null){
-                final String[] names=new String(place,StandardCharsets.UTF_8).split("\n",-1);
-                row.area=names[0];
-                row.dungeon=names.length>1?names[1]:"";
-                open.add(row);
-            }else if(open.size()<SHOW&&closed.size()<SHOW)closed.add(row);
+            if(open.size()>=SHOW)break;
+            final byte[] place=check.place(row.mission);
+            if(place==null)continue;
+            final String[] names=new String(place,StandardCharsets.UTF_8).split("\n",-1);
+            if(names.length<3)continue;
+            row.area=names[0];
+            row.dungeon=names[1];
+            if(names[2].equals("1"))open.add(row);
+            else if(locked.size()<SHOW)locked.add(row);
+        }
+        if(open.isEmpty()&&locked.isEmpty()){
+            say("How to get: no quest in this game drops it");
+            return;
         }
         // Keep each area together; areas follow their best drop.
         final Map<String,List<Row>> areas=new LinkedHashMap<>();
@@ -110,7 +116,7 @@ public final class GoList {
         final List<Row> rows=new ArrayList<>();
         for(List<Row> group:areas.values())rows.addAll(group);
         final int linked=rows.size();
-        for(Row row:closed)if(rows.size()<SHOW)rows.add(row);
+        for(Row row:locked)if(rows.size()<SHOW)rows.add(row);
         main.post(()->show(rows,linked));
     }
 
@@ -121,7 +127,7 @@ public final class GoList {
         });
     }
 
-    /** The first "linked" rows open their quest; the rest are listed without a link. */
+    /** The first "linked" rows open their quest; the rest only say they are not unlocked. */
     private static void show(final List<Row> rows,final int linked){
         Activity activity=host;
         if(activity==null||activity.isFinishing())return;
@@ -132,13 +138,17 @@ public final class GoList {
             if(i<linked){
                 if(i==0||!row.area.equals(rows.get(i-1).area))
                     head="== "+(row.area.isEmpty()?"Other dungeons":row.area)+" ==\n";
-            }else if(i==linked)head="== Not available ==\n";
-            final String where=row.dungeon.isEmpty()||row.dungeon.equals(row.quest)?row.quest:row.dungeon+" > "+row.quest;
+            }else if(i==linked)head="== Not unlocked yet ==\n";
+            String where=row.dungeon.isEmpty()||row.dungeon.equals(row.quest)?row.quest:row.dungeon+" > "+row.quest;
+            if(i>=linked&&!row.area.isEmpty())where=row.area+" > "+where;
             lines[i]=head+where+"\n"+row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100);
         }
         new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("How to get")
-            .setItems(lines,(dialog,which)->{if(which<linked)request.set(rows.get(which).mission);})
+            .setItems(lines,(dialog,which)->{
+                if(which<linked)request.set(rows.get(which).mission);
+                else say("Quest not unlocked yet");
+            })
             .setNegativeButton("OK",null)
             .show();
     }

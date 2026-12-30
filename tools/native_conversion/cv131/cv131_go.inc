@@ -18,6 +18,9 @@ static void (*cv131_go_orig_notice)(void *, int, const void *, _Bool, int);
 static cv131_image (*cv131_go_dungeon_name)(void *), (*cv131_go_area_id)(void *), (*cv131_go_area_name)(void *);
 static void *(*cv131_go_areas)(void), *(*cv131_go_area)(void *, void *);
 
+static void *(*cv131_go_permits)(void);
+static _Bool (*cv131_go_permitted)(void *, void *);
+
 static int cv131_go_number(const void *string) { /* digits of a libc++ string */
     const unsigned char *raw = string;
     const cv131_image *image = string;
@@ -68,14 +71,20 @@ static void cv131_go_notice(void *scene, int kind, const void *text, _Bool flag,
     cv131_go_orig_notice(scene, kind, text, flag, extra);
 }
 
-/* The quest's dungeon, or null when this game has no such quest or dungeon. */
-static void *cv131_go_find(int mission) {
-    cv131_image id = {{0, 0, 0}};
+static int cv131_go_id(int mission, cv131_image *id) { /* the number as a short libc++ string */
     char digits[16];
     int size = snprintf(digits, sizeof(digits), "%d", mission);
     if (mission <= 0 || size <= 0 || size > 15) return 0;
-    ((unsigned char *)&id)[0] = (unsigned char)(size << 1);
-    memcpy((unsigned char *)&id + 1, digits, (size_t)size);
+    memset(id, 0, sizeof(*id));
+    ((unsigned char *)id)[0] = (unsigned char)(size << 1);
+    memcpy((unsigned char *)id + 1, digits, (size_t)size);
+    return 1;
+}
+
+/* The quest's dungeon, or null when this game has no such quest or dungeon. */
+static void *cv131_go_find(int mission) {
+    cv131_image id;
+    if (!cv131_go_id(mission, &id)) return 0;
     void *entry = cv131_go_mission(cv131_go_missions(), &id);
     if (!entry) return 0;
     cv131_image dungeon = cv131_go_dungeon_id(entry);
@@ -101,12 +110,13 @@ static size_t cv131_go_text(const cv131_image *value, char *out, size_t room) { 
     return size;
 }
 
-/* Where the quest is, as "area\ndungeon" in UTF-8; null when this game cannot open it. */
+/* Where the quest is, as "area\ndungeon\n1" (0 while the account has not unlocked it) in
+ * UTF-8; null when this game has no such quest. */
 JNIEXPORT jbyteArray JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goPlace(JNIEnv *e, jclass k, jint mission) {
     (void)k;
     void *dungeon = cv131_go_ready ? cv131_go_find(mission) : 0;
     if (!dungeon) return 0;
-    char place[402];
+    char place[404];
     size_t size = 0;
     cv131_image area_id = cv131_go_area_id(dungeon);
     void *area = cv131_go_area(cv131_go_areas(), &area_id);
@@ -118,6 +128,9 @@ JNIEXPORT jbyteArray JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goPl
     place[size++] = '\n';
     cv131_image name = cv131_go_dungeon_name(dungeon);
     size += cv131_go_text(&name, place + size, 200);
+    cv131_image id; /* the server's list of places this account may enter */
+    place[size++] = '\n';
+    place[size++] = cv131_go_id(mission, &id) && cv131_go_permitted(cv131_go_permits(), &id) ? '1' : '0';
     jbyteArray bytes = (*e)->NewByteArray(e, (jsize)size);
     if (bytes) (*e)->SetByteArrayRegion(e, bytes, 0, (jsize)size, (const jbyte *)place);
     return bytes;
@@ -163,6 +176,8 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_areas, "_ZN11AreaMstList6sharedEv", 0x13095ac);
     CV131_GO(cv131_go_area, "_ZN11AreaMstList20getAreaMstWithAreaIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1309840);
     CV131_GO(cv131_go_area_name, "_ZN7AreaMst11getAreaNameEv", 0x1308f74);
+    CV131_GO(cv131_go_permits, "_ZN19PermitPlaceInfoList6sharedEv", 0x126b674);
+    CV131_GO(cv131_go_permitted, "_ZN19PermitPlaceInfoList15isPermitMissionENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x126c824);
     CV131_GO(cv131_go_screen_new, "_ZN19MissionSelectScene2C1Ev", 0x189965c);
     CV131_GO(cv131_go_screen_params, "_ZN19MissionSelectScene29setParamsEP10DungeonMsti", 0x189d844);
 #undef CV131_GO
