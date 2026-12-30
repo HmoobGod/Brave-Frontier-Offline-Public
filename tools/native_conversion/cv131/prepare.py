@@ -61,6 +61,30 @@ edit("LauncherScreen.java", "    void cancel(){",
      "    }\n"
      "    void cancel(){")
 
+# The launch screen can outlive the game: Android closes the game in the background, then only
+# resumes this screen. Start over, but only after a system kill, never after a quit or a crash.
+edit("LauncherScreen.java", "    void cancel(){",
+     "    private final long created=System.currentTimeMillis();\n"
+     "    private boolean shown;\n"
+     "    boolean reclaimed(){\n"
+     "        if(!shown){shown=true;return false;}\n"
+     "        try{\n"
+     "            android.app.ActivityManager am=activity.getSystemService(android.app.ActivityManager.class);\n"
+     "            if(am==null)return false;\n"
+     "            for(android.app.ApplicationExitInfo e:am.getHistoricalProcessExitReasons(activity.getPackageName(),0,12)){\n"
+     "                if(!e.getProcessName().equals(activity.getPackageName()+\":engine\"))continue;\n"
+     "                int r=e.getReason(); // signalled, low memory, resource use, other, freezer\n"
+     "                return e.getTimestamp()>created&&(r==2||r==3||r==9||r==13||r==14);\n"
+     "            }\n"
+     "        }catch(RuntimeException ignored){}\n"
+     "        return false;\n"
+     "    }\n"
+     "    void cancel(){")
+edit("MainActivity.java", "@Override protected void onResume(){super.onResume();",
+     "@Override protected void onResume(){super.onResume();\n"
+     "        if(launcher!=null&&launcher.reclaimed()){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));finish();return;}\n"
+     "        ")
+
 edit("adapter/sg/gumi/util/Cv47LocalDownloadManager.java",
      "   Header[] headers=r.getAllHeaders();\n",
      "   Header[] headers=r.getAllHeaders();\n"
@@ -89,5 +113,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131007"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131008"))
 print("CV131 client generated")
