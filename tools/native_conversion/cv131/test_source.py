@@ -50,3 +50,6 @@ screen = read("LauncherScreen.java")
 assert "DELAY_MS=0" in screen and "crashed()" in screen and "REASON_CRASH_NATIVE" in screen
 assert "/.DS_Store" in read("adapter/sg/gumi/util/Cv47LocalDownloadManager.java")
 print("PASS CV131 generated-source checks")
+
+renderer = (root / "adapter/org/bravefrontier/cv29adapter/ObservedRenderer.java").read_text()
+assert "implements org.bravefrontier.cv29activity.GoList.Check" in renderer and "::" not in renderer and "->" not in renderer

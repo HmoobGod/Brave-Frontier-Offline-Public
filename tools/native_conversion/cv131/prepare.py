@@ -76,9 +76,13 @@ edit(adapter + "NativeRoute.java", "    public static native void afterFrame();\
      "    public static native void afterFrame();\n"
      "    public static native int goTick(int request);\n"
      "    public static native boolean goCheck(int mission);\n")
+# The renderer itself answers the check: a lambda would add a class to the adapter dex.
+edit(adapter + "ObservedRenderer.java", "extends org.cocos2dx.lib.Cocos2dxRenderer {\n",
+     "extends org.cocos2dx.lib.Cocos2dxRenderer implements org.bravefrontier.cv29activity.GoList.Check {\n"
+     "    @Override public boolean open(int mission){return NativeRoute.goCheck(mission);}\n")
 edit(adapter + "ObservedRenderer.java", "NativeRoute.afterFrame();",
      "NativeRoute.afterFrame();org.bravefrontier.cv29activity.GoList.frame("
-     "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),NativeRoute::goCheck);")
+     "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),this);")
 edit("RuntimeSupport.java", "AutoFusionBar.attach(a);", "AutoFusionBar.attach(a);GoList.attach(a);")
 
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
