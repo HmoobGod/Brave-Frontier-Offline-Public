@@ -28,11 +28,14 @@ static void (*cv131_release)(void *), (*cv131_scale)(void *, float);
 /* A white figure eight with a black edge, as RGBA pixels. */
 static void cv131_draw(unsigned char *pixels) {
     float px[128], py[128];
+    float s = 0.0f, c = 1.0f; /* turned by 1/128 of a circle each step: no libm */
     for (int i = 0; i < 128; i++) {
-        float t = (float)i * (6.2831853f / 128.0f);
-        float s = __builtin_sinf(t), c = __builtin_cosf(t), d = 1.0f + s * s;
+        float d = 1.0f + s * s;
         px[i] = CV131_W * 0.5f + 25.5f * c / d;
         py[i] = CV131_H * 0.5f + 25.5f * s * c / d;
+        float next = c * 0.99879546f - s * 0.04906767f;
+        s = s * 0.99879546f + c * 0.04906767f;
+        c = next;
     }
     for (int y = 0; y < CV131_H; y++)
         for (int x = 0; x < CV131_W; x++) {
@@ -42,7 +45,8 @@ static void cv131_draw(unsigned char *pixels) {
                 float d = dx * dx + dy * dy;
                 if (d < best) best = d;
             }
-            float r = __builtin_sqrtf(best);
+            float r = best > 1.0f ? best : 1.0f; /* square root by Newton's method */
+            for (int i = 0; i < 16; i++) r = 0.5f * (r + best / r);
             float alpha = 6.0f - r, white = 3.8f - r; /* one pixel of smoothing each */
             alpha = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
             white = white < 0 ? 0 : white > 1 ? 1 : white;
