@@ -32,6 +32,71 @@ static void *cv131_resource(const void *name) {
     return cv131_orig_resource(name);
 }
 
+/* The game draws Multi Summon only on gates with no gem price, though its tap handling (tag 3,
+ * count at scene+0x338) serves every gate. On gem gates, add that button beside Summon. */
+typedef struct { uint64_t word[3]; } cv131_image; /* a libc++ string returned by value */
+static void (*cv131_orig_info)(void *);
+static cv131_image (*cv131_orig_button)(void *);
+static void (*cv131_orig_child)(void *, int, void *);
+static void *(*cv131_gem_team)(void), *(*cv131_game_sprite)(void *);
+static int (*cv131_price)(void *), (*cv131_gems)(void *);
+static _Bool (*cv131_ticket)(void *), (*cv131_selector)(void *);
+static int (*cv131_sprite_w)(void *), (*cv131_sprite_h)(void *);
+static void (*cv131_place)(void *, float, float), (*cv131_mask)(void *);
+static void (*cv131_badge)(int, int, float, float, float, float);
+static void (*cv131_point_ctor)(void *, float, float), (*cv131_point_dtor)(void *);
+static void *cv131_scene, *cv131_gate; /* valid only while the scene draws itself */
+
+static void cv131_info(void *scene) {
+    void *before = cv131_scene;
+    cv131_scene = scene;
+    cv131_gate = 0;
+    cv131_orig_info(scene);
+    cv131_scene = before;
+    cv131_gate = 0;
+}
+
+static cv131_image cv131_button(void *gate) {
+    if (cv131_scene && __builtin_return_address(0) == (void *)((char *)game_base + 0x16a6014))
+        cv131_gate = gate; /* the gate whose single Summon button is being drawn */
+    return cv131_orig_button(gate);
+}
+
+static void cv131_child(void *host, int layer, void *node) {
+    int single = cv131_scene && cv131_gate &&
+        __builtin_return_address(0) == (void *)((char *)game_base + 0x16a60f0);
+    cv131_orig_child(host, layer, node);
+    if (!single) return;
+    int price = cv131_price(cv131_gate);
+    if (price <= 0 || cv131_ticket(cv131_scene) || cv131_selector(cv131_scene)) return;
+    int count = cv131_gems(cv131_gem_team()) / price;
+    if (count > 10) count = 10;
+    static const char shipped[] = "gacha_rare_multi_summons_btn1.png";
+    const cv131_string name = {48 | 1, sizeof(shipped) - 1, shipped};
+    void *texture = cv131_orig_resource(&name);
+    if (!texture) return;
+    void *multi = cv131_game_sprite(texture);
+    if (!multi) return;
+    float x = *(float *)((char *)node + 0x2ec), y = *(float *)((char *)node + 0x2f0); /* as set */
+    float aside = (float)cv131_sprite_w(node) * 0.7f;
+    cv131_place(node, x - aside, y);
+    cv131_place(multi, x + aside, y);
+    _Alignas(16) unsigned char anchor[64] = {0};
+    cv131_point_ctor(anchor, 0.5f, 0.5f);
+    ((void (*)(void *, const void *))(*(void ***)multi)[0xd8 / 8])(multi, anchor);
+    cv131_point_dtor(anchor);
+    if (count >= 2) {
+        *(int *)((char *)cv131_scene + 0x338) = count;
+        ((void (*)(void *, int))(*(void ***)multi)[0x110 / 8])(multi, 3);
+    } else {
+        cv131_mask(multi); /* greyed, and left without the tap tag */
+    }
+    cv131_orig_child(host, layer, multi);
+    if (count >= 2)
+        cv131_badge(layer, count, x + aside + (float)cv131_sprite_w(multi) * 0.5f - 48.0f,
+                    y - (float)cv131_sprite_h(multi) * 0.5f, 48.0f, 48.0f);
+}
+
 static void cv131_set(void *label, const char *text) {
     if (cv131_depth && label == *cv131_value) cv131_seen = 1;
     cv131_orig_set(label, text);
@@ -126,6 +191,22 @@ static int cv131_bind(void) {
     CV131_SYM(cv131_get_x, "_ZN7cocos2d6CCNode12getPositionXEv", 0x1efc268);
     CV131_SYM(cv131_get_y, "_ZN7cocos2d6CCNode12getPositionYEv", 0x1efc270);
     CV131_SYM(cv131_orig_resource, "_ZN11CommonUtils21getTextureForResourceERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1ce7b84);
+    CV131_SYM(cv131_orig_info, "_ZN18SummonsDetailScene12setGachaInfoEv", 0x16a19a4);
+    CV131_SYM(cv131_orig_button, "_ZN9GachaInfo9getBtnImgEv", 0x1263434);
+    CV131_SYM(cv131_orig_child, "_ZN9GameLayer8addChildEiPN7cocos2d6CCNodeE", 0xfe182c);
+    CV131_SYM(cv131_price, "_ZN9GachaInfo16getNeedBraveCoinEv", 0x126338c);
+    CV131_SYM(cv131_gem_team, "_ZN12UserTeamInfo6sharedEv", 0x12aa8e0);
+    CV131_SYM(cv131_gems, "_ZN12UserTeamInfo12getBraveCoinEv", 0x12ab950);
+    CV131_SYM(cv131_ticket, "_ZN18SummonsDetailScene16isSummonTicketV2Ev", 0x1d8e86c);
+    CV131_SYM(cv131_selector, "_ZN18SummonsDetailScene25isUnitSelectorGachaTicketEv", 0x1d8e880);
+    CV131_SYM(cv131_game_sprite, "_ZN10GameSprite4initEPN7cocos2d11CCTexture2DE", 0xfe3ea0);
+    CV131_SYM(cv131_sprite_w, "_ZN10GameSprite8getWidthEv", 0xfe41c8);
+    CV131_SYM(cv131_sprite_h, "_ZN10GameSprite9getHeightEv", 0xfe4214);
+    CV131_SYM(cv131_place, "_ZN10GameSprite11setPositionEff", 0xfe46a8);
+    CV131_SYM(cv131_mask, "_ZN10GameSprite7setMaskEv", 0xfe4918);
+    CV131_SYM(cv131_badge, "_ZN9GameUtils14setCntBadgeRedEiiffff", 0x119497c);
+    CV131_SYM(cv131_point_ctor, "_ZN7cocos2d7CCPointC1Eff", 0x1efe3e8);
+    CV131_SYM(cv131_point_dtor, "_ZN7cocos2d8CCObjectD2Ev", 0x1f01e00);
 #undef CV131_SYM
     cv131_value = (void **)((char *)game_base + 0x292de70); /* headerStaminaOverLabel: the number */
     cv131_limit = (void **)((char *)game_base + 0x292de68); /* headerStaminaLabel: the "/max" */
@@ -145,6 +226,15 @@ static int cv131_bind(void) {
     int summon = *(void **)((char *)game_base + 0x2848940) == (void *)cv131_orig_resource &&
         cv130_swap(0x2848940, (void *)cv131_orig_resource, (void *)cv131_resource);
     logline(summon ? "PASS CV131: multi summon button bound" : "NOTE CV131: multi summon button inactive");
+    int gems = summon && cv112_word(0x16a6010, 0x97d6696cu) && cv112_word(0x16a60ec, 0x97d68445u) &&
+        cv112_word(0xfe46cc, 0xbd02ec00u) && cv112_word(0xfe46d0, 0xbd02f001u) && /* stored x, y */
+        *(void **)((char *)game_base + 0x284f460) == (void *)cv131_orig_info &&
+        *(void **)((char *)game_base + 0x2853a20) == (void *)cv131_orig_button &&
+        *(void **)((char *)game_base + 0x2857040) == (void *)cv131_orig_child &&
+        cv130_swap(0x2853a20, (void *)cv131_orig_button, (void *)cv131_button) &&
+        cv130_swap(0x2857040, (void *)cv131_orig_child, (void *)cv131_child) &&
+        cv130_swap(0x284f460, (void *)cv131_orig_info, (void *)cv131_info);
+    logline(gems ? "PASS CV131: gem multi summon bound" : "NOTE CV131: gem multi summon inactive");
     logline(ready ? "PASS CV131: energy header bound" : "NOTE CV131: energy header inactive");
     return 1;
 }
