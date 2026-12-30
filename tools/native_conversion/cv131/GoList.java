@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.util.JsonReader;
 import android.widget.Toast;
 import java.io.File;
@@ -14,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,7 +32,7 @@ public final class GoList {
         byte[] place(int mission);
     }
 
-    private static final int KEEP=60,SHOW=30;
+    private static final int KEEP=300,SHOW=30;
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static final AtomicInteger request=new AtomicInteger();
     private static volatile Activity host;
@@ -74,7 +77,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131010: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131011: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
@@ -92,32 +95,22 @@ public final class GoList {
         }
         final List<Row> open=new ArrayList<>(),locked=new ArrayList<>();
         for(Row row:all){
-            if(open.size()>=SHOW)break;
+            if(open.size()>=SHOW&&locked.size()>=SHOW)break;
             final byte[] place=check.place(row.mission);
             if(place==null)continue;
             final String[] names=new String(place,StandardCharsets.UTF_8).split("\n",-1);
             if(names.length<3)continue;
             row.area=names[0];
             row.dungeon=names[1];
-            if(names[2].equals("1"))open.add(row);
-            else if(locked.size()<SHOW)locked.add(row);
+            final List<Row> into=names[2].equals("1")?open:locked;
+            if(into.size()<SHOW)into.add(row);
         }
         if(open.isEmpty()&&locked.isEmpty()){
             say("How to get: no quest in this game drops it");
             return;
         }
-        // Keep each area together; areas follow their best drop.
-        final Map<String,List<Row>> areas=new LinkedHashMap<>();
-        for(Row row:open){
-            List<Row> group=areas.get(row.area);
-            if(group==null){group=new ArrayList<>();areas.put(row.area,group);}
-            group.add(row);
-        }
-        final List<Row> rows=new ArrayList<>();
-        for(List<Row> group:areas.values())rows.addAll(group);
-        final int linked=rows.size();
-        for(Row row:locked)if(rows.size()<SHOW)rows.add(row);
-        main.post(()->show(rows,linked));
+        // Both lists are already in highest-drop order.
+        main.post(()->show(open,locked,open.isEmpty()));
     }
 
     private static void say(final String text){
@@ -127,30 +120,39 @@ public final class GoList {
         });
     }
 
-    /** The first "linked" rows open their quest; the rest only say they are not unlocked. */
-    private static void show(final List<Row> rows,final int linked){
+    /** One list at a time: green rows open their quest, red rows only say they are locked. */
+    private static void show(final List<Row> open,final List<Row> locked,final boolean showLocked){
         Activity activity=host;
         if(activity==null||activity.isFinishing())return;
+        final List<Row> rows=showLocked?locked:open;
+        final int color=showLocked?0xFFFF7B72:0xFF5EE07A;
         CharSequence[] lines=new CharSequence[rows.size()];
         for(int i=0;i<lines.length;i++){
             Row row=rows.get(i);
-            String head="";
-            if(i<linked){
-                if(i==0||!row.area.equals(rows.get(i-1).area))
-                    head="== "+(row.area.isEmpty()?"Other dungeons":row.area)+" ==\n";
-            }else if(i==linked)head="== Not unlocked yet ==\n";
-            String where=row.dungeon.isEmpty()||row.dungeon.equals(row.quest)?row.quest:row.dungeon+" > "+row.quest;
-            if(i>=linked&&!row.area.isEmpty())where=row.area+" > "+where;
-            lines[i]=head+where+"\n"+row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100);
+            String place=row.dungeon.isEmpty()||row.dungeon.equals(row.area)?row.area:
+                row.area.isEmpty()?row.dungeon:row.area+" > "+row.dungeon;
+            SpannableStringBuilder line=new SpannableStringBuilder();
+            span(line,(showLocked?"\uD83D\uDD12 ":"")+String.format(Locale.US,"%.1f%%",row.chance*100)
+                +"  "+row.quest,new ForegroundColorSpan(color));
+            span(line,"\n"+(place.isEmpty()?"":place+"\n")+row.monster,new RelativeSizeSpan(0.8f));
+            lines[i]=line;
         }
-        new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("How to get")
+        AlertDialog.Builder box=new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle((showLocked?"Locked":"Unlocked")+" ("+rows.size()+")")
             .setItems(lines,(dialog,which)->{
-                if(which<linked)request.set(rows.get(which).mission);
-                else say("Quest not unlocked yet");
+                if(showLocked)say("Quest not unlocked yet");
+                else request.set(rows.get(which).mission);
             })
-            .setNegativeButton("OK",null)
-            .show();
+            .setNegativeButton("Close",null);
+        final List<Row> other=showLocked?open:locked;
+        if(!other.isEmpty())box.setNeutralButton((showLocked?"Show unlocked (":"Show locked (")+other.size()+")",
+            (dialog,which)->show(open,locked,!showLocked));
+        box.show();
+    }
+    private static void span(SpannableStringBuilder line,String text,Object style){
+        int from=line.length();
+        line.append(text);
+        line.setSpan(style,from,line.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** Key: unit id, or minus the item id. Chance: at least one drop in one run of the quest. */
