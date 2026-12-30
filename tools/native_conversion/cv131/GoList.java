@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,8 +22,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** "How to get" list for a tapped material, built from the quest data already on the phone. */
 public final class GoList {
-    /** Returns whether this game can open the quest; called on the render thread. */
-    public interface Check { boolean open(int mission); }
+    /** Answers about quests from the game itself; called on the render thread. */
+    public interface Check {
+        boolean open(int mission);
+        /** "area newline dungeon" in UTF-8, or null when the quest cannot be opened. */
+        byte[] place(int mission);
+    }
 
     private static final int KEEP=60,SHOW=30;
     private static final Handler main=new Handler(Looper.getMainLooper());
@@ -35,6 +40,7 @@ public final class GoList {
 
     private static final class Row implements Comparable<Row> {
         final int mission; final String quest,monster; final double chance;
+        String area="",dungeon=""; // filled on the render thread when the row is shown
         Row(int mission,String quest,String monster,double chance){
             this.mission=mission;this.quest=quest;this.monster=monster;this.chance=chance;
         }
@@ -68,7 +74,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131008: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131009: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
@@ -86,13 +92,26 @@ public final class GoList {
         }
         final List<Row> open=new ArrayList<>(),closed=new ArrayList<>();
         for(Row row:all){
-            if(check.open(row.mission)){
-                if(open.size()<SHOW)open.add(row);
-            }else if(closed.size()<SHOW)closed.add(row);
+            final byte[] place=open.size()<SHOW?check.place(row.mission):null;
+            if(place!=null){
+                final String[] names=new String(place,StandardCharsets.UTF_8).split("\n",-1);
+                row.area=names[0];
+                row.dungeon=names.length>1?names[1]:"";
+                open.add(row);
+            }else if(open.size()<SHOW&&closed.size()<SHOW)closed.add(row);
         }
-        final int linked=open.size();
-        for(Row row:closed)if(open.size()<SHOW)open.add(row);
-        main.post(()->show(open,linked));
+        // Keep each area together; areas follow their best drop.
+        final Map<String,List<Row>> areas=new LinkedHashMap<>();
+        for(Row row:open){
+            List<Row> group=areas.get(row.area);
+            if(group==null){group=new ArrayList<>();areas.put(row.area,group);}
+            group.add(row);
+        }
+        final List<Row> rows=new ArrayList<>();
+        for(List<Row> group:areas.values())rows.addAll(group);
+        final int linked=rows.size();
+        for(Row row:closed)if(rows.size()<SHOW)rows.add(row);
+        main.post(()->show(rows,linked));
     }
 
     private static void say(final String text){
@@ -109,7 +128,13 @@ public final class GoList {
         CharSequence[] lines=new CharSequence[rows.size()];
         for(int i=0;i<lines.length;i++){
             Row row=rows.get(i);
-            lines[i]=row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100)+"\n"+row.quest+(i<linked?"":"  (not available)");
+            String head="";
+            if(i<linked){
+                if(i==0||!row.area.equals(rows.get(i-1).area))
+                    head="== "+(row.area.isEmpty()?"Other dungeons":row.area)+" ==\n";
+            }else if(i==linked)head="== Not available ==\n";
+            final String where=row.dungeon.isEmpty()||row.dungeon.equals(row.quest)?row.quest:row.dungeon+" > "+row.quest;
+            lines[i]=head+where+"\n"+row.monster+"  -  "+String.format(Locale.US,"%.1f%% drop",row.chance*100);
         }
         new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("How to get")

@@ -15,6 +15,9 @@ static void (*cv131_go_screen_new)(void *), (*cv131_go_screen_params)(void *, vo
 static int (*cv131_go_orig_type)(void *);
 static void (*cv131_go_orig_notice)(void *, int, const void *, _Bool, int);
 
+static cv131_image (*cv131_go_dungeon_name)(void *), (*cv131_go_area_id)(void *), (*cv131_go_area_name)(void *);
+static void *(*cv131_go_areas)(void), *(*cv131_go_area)(void *, void *);
+
 static int cv131_go_number(const void *string) { /* digits of a libc++ string */
     const unsigned char *raw = string;
     const cv131_image *image = string;
@@ -88,6 +91,38 @@ JNIEXPORT jboolean JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goChec
     return cv131_go_ready && cv131_go_find(mission) ? 1 : 0;
 }
 
+static size_t cv131_go_text(const cv131_image *value, char *out, size_t room) { /* copies, then frees */
+    const unsigned char *raw = (const void *)value;
+    const char *text = (raw[0] & 1) ? (const char *)(uintptr_t)value->word[2] : (const char *)raw + 1;
+    size_t size = (raw[0] & 1) ? (size_t)value->word[1] : (size_t)(raw[0] >> 1);
+    if (size > room) size = room;
+    memcpy(out, text, size);
+    if (raw[0] & 1) free((void *)(uintptr_t)value->word[2]);
+    return size;
+}
+
+/* Where the quest is, as "area\ndungeon" in UTF-8; null when this game cannot open it. */
+JNIEXPORT jbyteArray JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goPlace(JNIEnv *e, jclass k, jint mission) {
+    (void)k;
+    void *dungeon = cv131_go_ready ? cv131_go_find(mission) : 0;
+    if (!dungeon) return 0;
+    char place[402];
+    size_t size = 0;
+    cv131_image area_id = cv131_go_area_id(dungeon);
+    void *area = cv131_go_area(cv131_go_areas(), &area_id);
+    if (area_id.word[0] & 1) free((void *)(uintptr_t)area_id.word[2]);
+    if (area) {
+        cv131_image name = cv131_go_area_name(area);
+        size = cv131_go_text(&name, place, 200);
+    }
+    place[size++] = '\n';
+    cv131_image name = cv131_go_dungeon_name(dungeon);
+    size += cv131_go_text(&name, place + size, 200);
+    jbyteArray bytes = (*e)->NewByteArray(e, (jsize)size);
+    if (bytes) (*e)->SetByteArrayRegion(e, bytes, 0, (jsize)size, (const jbyte *)place);
+    return bytes;
+}
+
 /* Render thread. A positive request opens that quest's dungeon; returns the material just tapped. */
 JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNIEnv *e, jclass k, jint request) {
     (void)e; (void)k;
@@ -123,6 +158,11 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_dungeon_id, "_ZN10MissionMst12getDungeonIDEv", 0x13311dc);
     CV131_GO(cv131_go_dungeons, "_ZN14DungeonMstList6sharedEv", 0x131e1f4);
     CV131_GO(cv131_go_dungeon, "_ZN14DungeonMstList22getObjectWithDungeonIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x131e488);
+    CV131_GO(cv131_go_dungeon_name, "_ZN10DungeonMst14getDungeonNameEv", 0x131d898);
+    CV131_GO(cv131_go_area_id, "_ZN10DungeonMst9getAreaIDEv", 0x131d9e8);
+    CV131_GO(cv131_go_areas, "_ZN11AreaMstList6sharedEv", 0x13095ac);
+    CV131_GO(cv131_go_area, "_ZN11AreaMstList20getAreaMstWithAreaIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1309840);
+    CV131_GO(cv131_go_area_name, "_ZN7AreaMst11getAreaNameEv", 0x1308f74);
     CV131_GO(cv131_go_screen_new, "_ZN19MissionSelectScene2C1Ev", 0x189965c);
     CV131_GO(cv131_go_screen_params, "_ZN19MissionSelectScene29setParamsEP10DungeonMsti", 0x189d844);
 #undef CV131_GO

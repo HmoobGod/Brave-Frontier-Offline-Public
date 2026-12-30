@@ -99,11 +99,13 @@ adapter = "adapter/org/bravefrontier/cv29adapter/"
 edit(adapter + "NativeRoute.java", "    public static native void afterFrame();\n",
      "    public static native void afterFrame();\n"
      "    public static native int goTick(int request);\n"
-     "    public static native boolean goCheck(int mission);\n")
+     "    public static native boolean goCheck(int mission);\n"
+     "    public static native byte[] goPlace(int mission);\n")
 # The renderer itself answers the check: a lambda would add a class to the adapter dex.
 edit(adapter + "ObservedRenderer.java", "extends org.cocos2dx.lib.Cocos2dxRenderer {\n",
      "extends org.cocos2dx.lib.Cocos2dxRenderer implements org.bravefrontier.cv29activity.GoList.Check {\n"
-     "    @Override public boolean open(int mission){return NativeRoute.goCheck(mission);}\n")
+     "    @Override public boolean open(int mission){return NativeRoute.goCheck(mission);}\n"
+     "    @Override public byte[] place(int mission){return NativeRoute.goPlace(mission);}\n")
 edit(adapter + "ObservedRenderer.java", "NativeRoute.afterFrame();",
      "NativeRoute.afterFrame();org.bravefrontier.cv29activity.GoList.frame("
      "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),this);")
@@ -113,5 +115,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131008"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131009"))
 print("CV131 client generated")
