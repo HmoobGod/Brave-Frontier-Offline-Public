@@ -19,22 +19,31 @@ static int cv131_made_count;
 /* The game asks for a Multi Summon button picture it does not ship, leaving the button
  * invisible. Hand it the one it does ship. Argument: a libc++ long string. */
 typedef struct { uint64_t capacity, size; const char *data; } cv131_string;
+typedef struct { uint64_t word[3]; } cv131_image; /* a libc++ string returned by value */
 static void *(*cv131_orig_resource)(const void *);
+/* A downloaded file of the same name wins in the game's own lookup, and this one shows other
+ * lettering (PREMIUM). Load the APK's own Multi Summon picture instead. */
+static cv131_image (*cv131_resource_path)(const void *);
+static void *(*cv131_load)(const void *, _Bool, _Bool);
+static void *cv131_multi_art(void) {
+    static const char shipped[] = "gacha_rare_multi_summons_btn1.png";
+    const cv131_string name = {48 | 1, sizeof(shipped) - 1, shipped};
+    cv131_image path = cv131_resource_path(&name);
+    void *texture = cv131_load(&path, 0, 0);
+    if (path.word[0] & 1) free((void *)(uintptr_t)path.word[2]);
+    return texture ? texture : cv131_orig_resource(&name);
+}
 static void *cv131_resource(const void *name) {
     static const char missing[] = "gacha_multi_summons_btn1.png";
-    static const char shipped[] = "gacha_rare_multi_summons_btn1.png";
     const cv131_string *text = name;
     if ((text->capacity & 1) && text->size == sizeof(missing) - 1 &&
-        !memcmp(text->data, missing, sizeof(missing) - 1)) {
-        const cv131_string other = {48 | 1, sizeof(shipped) - 1, shipped};
-        return cv131_orig_resource(&other);
-    }
+        !memcmp(text->data, missing, sizeof(missing) - 1))
+        return cv131_multi_art();
     return cv131_orig_resource(name);
 }
 
 /* The game draws Multi Summon only on gates with no gem price, though its tap handling (tag 3,
  * count at scene+0x338) serves every gate. On gem gates, add that button beside Summon. */
-typedef struct { uint64_t word[3]; } cv131_image; /* a libc++ string returned by value */
 static void (*cv131_orig_info)(void *);
 static cv131_image (*cv131_orig_button)(void *);
 static void (*cv131_orig_child)(void *, int, void *);
@@ -71,9 +80,7 @@ static void cv131_child(void *host, int layer, void *node) {
     if (price <= 0 || cv131_ticket(cv131_scene) || cv131_selector(cv131_scene)) return;
     int count = cv131_gems(cv131_gem_team()) / price;
     if (count > 10) count = 10;
-    static const char shipped[] = "gacha_rare_multi_summons_btn1.png";
-    const cv131_string name = {48 | 1, sizeof(shipped) - 1, shipped};
-    void *texture = cv131_orig_resource(&name);
+    void *texture = cv131_multi_art();
     if (!texture) return;
     void *multi = cv131_game_sprite(texture);
     if (!multi) return;
@@ -207,6 +214,8 @@ static int cv131_bind(void) {
     CV131_SYM(cv131_badge, "_ZN9GameUtils14setCntBadgeRedEiiffff", 0x119497c);
     CV131_SYM(cv131_point_ctor, "_ZN7cocos2d7CCPointC1Eff", 0x1efe3e8);
     CV131_SYM(cv131_point_dtor, "_ZN7cocos2d8CCObjectD2Ev", 0x1f01e00);
+    CV131_SYM(cv131_resource_path, "_ZN11CommonUtils15getResourcePathERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0xfb6038);
+    CV131_SYM(cv131_load, "_ZN11CommonUtils10getTextureERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEbb", 0x1ce7424);
 #undef CV131_SYM
     cv131_value = (void **)((char *)game_base + 0x292de70); /* headerStaminaOverLabel: the number */
     cv131_limit = (void **)((char *)game_base + 0x292de68); /* headerStaminaLabel: the "/max" */
