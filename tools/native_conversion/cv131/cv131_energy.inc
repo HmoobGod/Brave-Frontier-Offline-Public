@@ -1,6 +1,7 @@
 /* CV131: unlimited energy reads as an infinity sign, and the header's energy plus button is
  * gone. The number font has no such sign, so the two number labels are hidden (not emptied:
- * the game centres the next refresh on their widths) and a text label is drawn over them. */
+ * the game centres the next refresh on their widths) and a small generated picture is drawn
+ * over them. No text label is used. */
 #define CV131_TAG 0x42460131
 static void (*cv131_orig_update)(void *);
 static void (*cv131_orig_header)(void *, void *, void *);
@@ -15,6 +16,75 @@ static void **cv131_value, **cv131_limit; /* the game's own label pointers */
 static int cv131_depth, cv131_seen;       /* seen: the value label was touched in this call */
 static void *cv131_made[8];
 static int cv131_made_count;
+
+static void (*cv131_texture_ctor)(void *);
+static _Bool (*cv131_texture_data)(void *, const void *, int, unsigned, unsigned, const void *);
+static void (*cv131_size_ctor)(void *, float, float), (*cv131_size_dtor)(void *);
+static void *(*cv131_sprite)(void *);
+static void (*cv131_release)(void *), (*cv131_scale)(void *, float);
+
+#define CV131_W 64
+#define CV131_H 32
+/* A white figure eight with a black edge, as RGBA pixels. */
+static void cv131_draw(unsigned char *pixels) {
+    float px[128], py[128];
+    for (int i = 0; i < 128; i++) {
+        float t = (float)i * (6.2831853f / 128.0f);
+        float s = __builtin_sinf(t), c = __builtin_cosf(t), d = 1.0f + s * s;
+        px[i] = CV131_W * 0.5f + 25.5f * c / d;
+        py[i] = CV131_H * 0.5f + 25.5f * s * c / d;
+    }
+    for (int y = 0; y < CV131_H; y++)
+        for (int x = 0; x < CV131_W; x++) {
+            float best = 1.0e9f;
+            for (int i = 0; i < 128; i++) {
+                float dx = (float)x + 0.5f - px[i], dy = (float)y + 0.5f - py[i];
+                float d = dx * dx + dy * dy;
+                if (d < best) best = d;
+            }
+            float r = __builtin_sqrtf(best);
+            float alpha = 6.0f - r, white = 3.8f - r; /* one pixel of smoothing each */
+            alpha = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+            white = white < 0 ? 0 : white > 1 ? 1 : white;
+            unsigned char *out = pixels + (y * CV131_W + x) * 4;
+            out[0] = out[1] = out[2] = (unsigned char)(white * 255.0f);
+            out[3] = (unsigned char)(alpha * 255.0f);
+        }
+}
+
+/* A new texture each time, owned only by its sprite, so nothing outlives a lost GL context. */
+static void *cv131_picture(void) {
+    static unsigned char pixels[CV131_W * CV131_H * 4];
+    static int drawn;
+    if (!drawn) { cv131_draw(pixels); drawn = 1; }
+    void *texture = calloc(1, 0x60); /* sizeof(CCTexture2D); deleted by the last release */
+    if (!texture) return 0;
+    cv131_texture_ctor(texture);
+    _Alignas(16) unsigned char size[64] = {0};
+    cv131_size_ctor(size, (float)CV131_W, (float)CV131_H);
+    void *sprite = 0;
+    if (cv131_texture_data(texture, pixels, 0 /* RGBA8888 */, CV131_W, CV131_H, size))
+        sprite = cv131_sprite(texture);
+    cv131_size_dtor(size);
+    cv131_release(texture);
+    return sprite;
+}
+
+/* The game asks for a Multi Summon button picture it does not ship, leaving the button
+ * invisible. Hand it the one it does ship. Argument: a libc++ long string. */
+typedef struct { uint64_t capacity, size; const char *data; } cv131_string;
+static void *(*cv131_orig_resource)(const void *);
+static void *cv131_resource(const void *name) {
+    static const char missing[] = "gacha_multi_summons_btn1.png";
+    static const char shipped[] = "gacha_rare_multi_summons_btn1.png";
+    const cv131_string *text = name;
+    if ((text->capacity & 1) && text->size == sizeof(missing) - 1 &&
+        !memcmp(text->data, missing, sizeof(missing) - 1)) {
+        const cv131_string other = {48 | 1, sizeof(shipped) - 1, shipped};
+        return cv131_orig_resource(&other);
+    }
+    return cv131_orig_resource(name);
+}
 
 static void cv131_set(void *label, const char *text) {
     if (cv131_depth && label == *cv131_value) cv131_seen = 1;
@@ -42,8 +112,7 @@ static void cv131_show(void *label, int visible) {
 static void cv131_apply(void) {
     void *value = *cv131_value, *limit = *cv131_limit;
     if (!value || !limit) return;
-    /* Off: the drawn sign is the suspected cause of a startup crash (pending Java exception). */
-    int unlimited = 0 && cv131_points(cv131_team()) >= 9999;
+    int unlimited = cv131_points(cv131_team()) >= 9999;
     void *host = cv131_layer_host();
     void *layer = cv131_layer(host, 59);
     if (layer) {
@@ -57,16 +126,15 @@ static void cv131_apply(void) {
     float height = size[0x1c / 4];
     float x = cv131_get_x(value) + (cv131_width(value) + cv131_width(limit)) * 0.5f;
     float y = cv131_get_y(value) - height * 0.5f; /* number labels hang from their top */
-    static const unsigned char black[3] = {0, 0, 0};
-    for (int pass = 0; pass < 2; pass++) {
-        void *label = cv130_text("\xe2\x88\x9e", "Helvetica-Bold", height * 1.6f);
-        if (!label) return;
-        if (!pass) cv130_color(label, black);
-        cv130_set_x(label, x + (pass ? 0.0f : 1.5f));
-        cv130_set_y(label, y - (pass ? 0.0f : 1.5f));
-        ((void (*)(void *, int))(*(void ***)label)[0x110 / 8])(label, CV131_TAG + pass);
-        cv131_add(host, 59, 2 + pass, label);
-    }
+    void *sign = cv131_picture();
+    if (!sign) return;
+    float *drawn = ((float *(*)(void *))(*(void ***)sign)[0xe8 / 8])(sign);
+    float tall = drawn[0x1c / 4];
+    if (tall > 0) cv131_scale(sign, height * 1.25f / tall);
+    cv130_set_x(sign, x);
+    cv130_set_y(sign, y);
+    ((void (*)(void *, int))(*(void ***)sign)[0x110 / 8])(sign, CV131_TAG);
+    cv131_add(host, 59, 2, sign);
 }
 
 static void cv131_update(void *self) {
@@ -109,6 +177,14 @@ static int cv131_bind(void) {
     CV131_SYM(cv131_width, "_ZN11BitmapLabel8getWidthEv", 0xfe8608);
     CV131_SYM(cv131_get_x, "_ZN7cocos2d6CCNode12getPositionXEv", 0x1efc268);
     CV131_SYM(cv131_get_y, "_ZN7cocos2d6CCNode12getPositionYEv", 0x1efc270);
+    CV131_SYM(cv131_texture_ctor, "_ZN7cocos2d11CCTexture2DC1Ev", 0x1f47374);
+    CV131_SYM(cv131_texture_data, "_ZN7cocos2d11CCTexture2D12initWithDataEPKvNS_22CCTexture2DPixelFormatEjjRKNS_6CCSizeE", 0x1f47574);
+    CV131_SYM(cv131_size_ctor, "_ZN7cocos2d6CCSizeC1Eff", 0x1efe550);
+    CV131_SYM(cv131_size_dtor, "_ZN7cocos2d8CCObjectD2Ev", 0x1f01e00);
+    CV131_SYM(cv131_sprite, "_ZN7cocos2d8CCSprite17createWithTextureEPNS_11CCTexture2DE", 0x1f36bb4);
+    CV131_SYM(cv131_release, "_ZN7cocos2d8CCObject7releaseEv", 0x1f01f74);
+    CV131_SYM(cv131_scale, "_ZN7cocos2d6CCNode8setScaleEf", 0x1efc1d8);
+    CV131_SYM(cv131_orig_resource, "_ZN11CommonUtils21getTextureForResourceERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1ce7b84);
 #undef CV131_SYM
     cv131_value = (void **)((char *)game_base + 0x292de70); /* headerStaminaOverLabel: the number */
     cv131_limit = (void **)((char *)game_base + 0x292de68); /* headerStaminaLabel: the "/max" */
@@ -125,6 +201,9 @@ static int cv131_bind(void) {
         cv130_swap(0x283be00, (void *)cv131_add, (void *)cv131_header_add) &&
         cv130_swap(0x284d970, (void *)cv131_orig_update, (void *)cv131_update) &&
         cv130_swap(0x2874438, (void *)cv131_orig_header, (void *)cv131_header);
+    int summon = *(void **)((char *)game_base + 0x2848940) == (void *)cv131_orig_resource &&
+        cv130_swap(0x2848940, (void *)cv131_orig_resource, (void *)cv131_resource);
+    logline(summon ? "PASS CV131: multi summon button bound" : "NOTE CV131: multi summon button inactive");
     logline(ready ? "PASS CV131: energy header bound" : "NOTE CV131: energy header inactive");
     return 1;
 }
