@@ -42,7 +42,8 @@ static void cv131_show(void *label, int visible) {
 static void cv131_apply(void) {
     void *value = *cv131_value, *limit = *cv131_limit;
     if (!value || !limit) return;
-    int unlimited = cv131_points(cv131_team()) >= 9999;
+    /* Off: the drawn sign is the suspected cause of a startup crash (pending Java exception). */
+    int unlimited = 0 && cv131_points(cv131_team()) >= 9999;
     void *host = cv131_layer_host();
     void *layer = cv131_layer(host, 59);
     if (layer) {
