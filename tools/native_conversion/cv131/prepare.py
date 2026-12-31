@@ -104,9 +104,9 @@ edit("RuntimeSupport.java", "        NameTile.evictCached(a.getFilesDir(),3);\n"
 edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP route: overlapping unpublished original request");', "")
 
 # Vortex folder pictures: the server names three banners no archive holds, drawn here with their names.
-edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Paradise and Frogs"},{"collab","Collaborations"}};')
+edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Power-Up Paradise"},{"collab","Collaborations"}};')
 edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;',
-     'if(file.startsWith("cv131_folder_v2_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
+     'if(file.startsWith("cv131_folder_v3_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
 edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*13,")
 edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,background?632:band?150:i>=10?200:440,art")
 
@@ -114,9 +114,9 @@ edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,back
 edit("ContentCatalog.java", 'byte[] picture=picture("unit_ills_full_"+unit+".png");',
      'byte[] picture=picture(unit.startsWith("sp_")?unit:"unit_ills_full_"+unit+".png");')
 # Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
-# (640 wide with clear margins). Frogs stand at the sides of the Paradise one.
+# (640 wide with clear margins). Farming and Paradise show their monsters facing each other on a sunburst.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10312","10312"},\n        {"collab","sp_quest_banner_worldcollabo.png"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,224,Bitmap.Config.ARGB_8888);
@@ -137,33 +137,67 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
             canvas.drawBitmap(frame,half,new android.graphics.RectF(0,0,640,115),paint);
             canvas.restore();frame.recycle();
         }
-        String scene=label.startsWith("Farm")?"MapVillage_640x809.png":label.startsWith("Para")?"mytown_base.jpg":"title_logo2.jpg";
-        int from=label.startsWith("Farm")?393:label.startsWith("Para")?69:612;
+        boolean gold=label.startsWith("Farm"),burst=gold||label.startsWith("Power");
         canvas.save();
         android.graphics.Path clip=new android.graphics.Path();
         clip.addRoundRect(box,10,10,android.graphics.Path.Direction.CW);
         canvas.clipPath(clip);
-        paint.setColor(Color.rgb(30,40,90));canvas.drawRect(box,paint);
-        if(StandIns.assets!=null)try(java.io.InputStream in=StandIns.assets.open(scene)){
-            Bitmap back=android.graphics.BitmapFactory.decodeStream(in);
-            if(back!=null){
-                float scale=back.getWidth()/640f;
-                canvas.drawBitmap(back,new android.graphics.Rect(0,Math.round(from*scale),back.getWidth(),Math.round((from+185)*scale)),new android.graphics.RectF(16,27,624,203),paint);
-                back.recycle();
+        if(burst){
+            paint.setColor(gold?Color.rgb(196,110,10):Color.rgb(62,24,150));canvas.drawRect(box,paint);
+            // Soft glow in the middle, then rays and sparkles.
+            for(int i=12;i>0;i--){
+                paint.setColor(gold?Color.argb(34,255,246,170):Color.argb(34,170,250,255));
+                canvas.drawRoundRect(new android.graphics.RectF(320-i*24,115-i*9,320+i*24,115+i*9),i*9,i*9,paint);
             }
-        }catch(java.io.IOException missing){/* keep the plain colour */}
-        // Darken the middle so the name stays readable.
-        int clear=Color.argb(0,8,6,30),dim=Color.argb(120,8,6,30);
-        paint.setShader(new android.graphics.LinearGradient(60,0,320,0,clear,dim,android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRect(30,37,320,193,paint);
-        paint.setShader(new android.graphics.LinearGradient(320,0,580,0,dim,clear,android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRect(320,37,610,193,paint);
-        paint.setShader(null);
-        for(int i=0;i<Math.min(units.size(),2);i++){
+            paint.setColor(Color.argb(60,255,255,235));
+            for(int i=0;i<18;i++){
+                double turn=i*Math.PI/9;
+                android.graphics.Path ray=new android.graphics.Path();
+                ray.moveTo(320,115);
+                ray.lineTo((float)(320+450*Math.cos(turn)),(float)(115+450*Math.sin(turn)));
+                ray.lineTo((float)(320+450*Math.cos(turn+.16)),(float)(115+450*Math.sin(turn+.16)));
+                ray.close();canvas.drawPath(ray,paint);
+            }
+            paint.setColor(Color.argb(210,255,255,255));
+            java.util.Random spot=new java.util.Random(gold?3:7);
+            for(int i=0;i<30;i++){
+                float x=30+spot.nextInt(580),y=40+spot.nextInt(150),r=3+spot.nextInt(6),n=r/4;
+                android.graphics.Path star=new android.graphics.Path();
+                star.moveTo(x,y-r);star.lineTo(x+n,y-n);star.lineTo(x+r,y);star.lineTo(x+n,y+n);
+                star.lineTo(x,y+r);star.lineTo(x-n,y+n);star.lineTo(x-r,y);star.lineTo(x-n,y-n);star.close();
+                canvas.drawPath(star,paint);
+            }
+        }else{
+            paint.setColor(Color.rgb(30,40,90));canvas.drawRect(box,paint);
+            if(StandIns.assets!=null)try(java.io.InputStream in=StandIns.assets.open("title_logo2.jpg")){
+                Bitmap back=android.graphics.BitmapFactory.decodeStream(in);
+                if(back!=null){
+                    float scale=back.getWidth()/640f;
+                    canvas.drawBitmap(back,new android.graphics.Rect(0,Math.round(612*scale),back.getWidth(),Math.round(797*scale)),new android.graphics.RectF(16,27,624,203),paint);
+                    back.recycle();
+                }
+            }catch(java.io.IOException missing){/* keep the plain colour */}
+            // Darken the middle so the name stays readable.
+            int clear=Color.argb(0,8,6,30),dim=Color.argb(120,8,6,30);
+            paint.setShader(new android.graphics.LinearGradient(60,0,320,0,clear,dim,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(30,37,320,193,paint);
+            paint.setShader(new android.graphics.LinearGradient(320,0,580,0,dim,clear,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(320,37,610,193,paint);
+            paint.setShader(null);
+        }
+        // Monsters: the first on the left, the next two on the right, all looking toward the middle.
+        // Each is {centre, height, mirrored}; the art mostly looks left, so the left side is turned round.
+        float[][] places=gold?new float[][]{{95,150,1},{545,128,0},{445,82,0}}:new float[][]{{100,155,1},{548,152,0},{438,105,0}};
+        paint.setColor(Color.rgb(255,255,255));
+        for(int i=2;burst&&i>=0;i--){
+            if(i>=units.size())continue;
             Bitmap picture=units.get(i);
-            float scale=Math.min(150f/picture.getHeight(),150f/picture.getWidth());
-            float w=picture.getWidth()*scale,h=picture.getHeight()*scale,centre=i==0?95:545;
+            float scale=Math.min(places[i][1]/picture.getHeight(),175f/picture.getWidth());
+            float w=picture.getWidth()*scale,h=picture.getHeight()*scale,centre=places[i][0];
+            canvas.save();
+            if(places[i][2]==1){canvas.translate(2*centre,0);canvas.scale(-1,1);}
             canvas.drawBitmap(picture,null,new android.graphics.RectF(centre-w/2,193-h,centre+w/2,193),paint);
+            canvas.restore();
             picture.recycle();
         }
         canvas.restore();
@@ -173,12 +207,18 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         }
         paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(58);
         float wide=paint.measureText(label);
-        if(wide>500)paint.setTextSize(58*500/wide);
-        float line=115-(paint.ascent()+paint.descent())/2;
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(10);paint.setColor(Color.rgb(40,22,8));
+        float most=burst?420:500;
+        if(wide>most)paint.setTextSize(58*most/wide);
+        float line=(burst?150:115)-(paint.ascent()+paint.descent())/2;
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(burst?16:10);paint.setColor(Color.rgb(40,14,10));
         canvas.drawText(label,320,line,paint);
+        if(burst){paint.setStrokeWidth(6);paint.setColor(Color.rgb(255,255,255));canvas.drawText(label,320,line,paint);}
         paint.setStyle(Paint.Style.FILL);paint.setColor(Color.rgb(255,247,214));
+        if(burst)paint.setShader(new android.graphics.LinearGradient(0,line+paint.ascent(),0,line,
+            Color.rgb(255,250,200),Color.rgb(255,160,20),android.graphics.Shader.TileMode.CLAMP));
         canvas.drawText(label,320,line,paint);
+        paint.setShader(null);
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
         boolean ok=bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();
         if(!ok)throw new java.io.IOException("folder tile");
@@ -209,5 +249,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131022"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131023"))
 print("CV131 client generated")
