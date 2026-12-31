@@ -110,41 +110,67 @@ edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("
 edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*13,")
 edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,background?632:band?150:i>=10?200:440,art")
 
-# Folder banners: framed like the game's own (640 wide, clear margins), with units from each folder.
+# Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
+# (640 wide with clear margins). Frogs stand at the sides of the Paradise one.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","60133","50132","10452"},\n        {"paradise","10312","10313","50612"},\n        {"collab","30494 30493","40624","30654"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"paradise","10312","10312"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,200,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(bitmap);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         android.graphics.RectF box=new android.graphics.RectF(16,12,624,188);
-        int top=label.startsWith("Farm")?Color.rgb(36,120,60):label.startsWith("Para")?Color.rgb(32,110,170):Color.rgb(132,42,120);
+        String scene=label.startsWith("Farm")?"MapVillage_640x809.png":label.startsWith("Para")?"mytown_base.jpg":"title_logo2.jpg";
+        int from=label.startsWith("Farm")?393:label.startsWith("Para")?69:612;
         canvas.save();
         android.graphics.Path clip=new android.graphics.Path();
         clip.addRoundRect(box,18,18,android.graphics.Path.Direction.CW);
         canvas.clipPath(clip);
-        paint.setShader(new android.graphics.LinearGradient(0,12,0,188,top,Color.rgb(16,14,44),android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRect(box,paint);
+        paint.setColor(Color.rgb(30,40,90));canvas.drawRect(box,paint);
+        if(StandIns.assets!=null)try(java.io.InputStream in=StandIns.assets.open(scene)){
+            Bitmap back=android.graphics.BitmapFactory.decodeStream(in);
+            if(back!=null){
+                float scale=back.getWidth()/640f;
+                canvas.drawBitmap(back,new android.graphics.Rect(0,Math.round(from*scale),back.getWidth(),Math.round((from+185)*scale)),box,paint);
+                back.recycle();
+            }
+        }catch(java.io.IOException missing){/* keep the plain colour */}
+        // Darken the middle so the name stays readable.
+        int clear=Color.argb(0,8,6,30),dim=Color.argb(120,8,6,30);
+        paint.setShader(new android.graphics.LinearGradient(60,0,320,0,clear,dim,android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(16,12,320,188,paint);
+        paint.setShader(new android.graphics.LinearGradient(320,0,580,0,dim,clear,android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(320,12,624,188,paint);
         paint.setShader(null);
-        float[] centres={105,535,450};
-        for(int i=(art==null?0:Math.min(art.length,3))-1;i>=0;i--){
+        for(int i=0;art!=null&&i<Math.min(art.length,2);i++){
             Bitmap picture=android.graphics.BitmapFactory.decodeByteArray(art[i],0,art[i].length);
             if(picture==null)continue;
-            float scale=Math.min(190f/picture.getHeight(),210f/picture.getWidth());
-            float w=picture.getWidth()*scale,h=picture.getHeight()*scale;
-            canvas.drawBitmap(picture,null,new android.graphics.RectF(centres[i]-w/2,188-h,centres[i]+w/2,188),paint);
+            float scale=Math.min(150f/picture.getHeight(),150f/picture.getWidth());
+            float w=picture.getWidth()*scale,h=picture.getHeight()*scale,centre=i==0?84:556;
+            canvas.drawBitmap(picture,null,new android.graphics.RectF(centre-w/2,188-h,centre+w/2,188),paint);
             picture.recycle();
         }
         canvas.restore();
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(10);paint.setColor(Color.rgb(214,166,54));canvas.drawRoundRect(box,18,18,paint);
-        paint.setStrokeWidth(3);paint.setColor(Color.rgb(255,236,160));canvas.drawRoundRect(box,18,18,paint);
-        paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(62);
+        float[] inset={-5,-3,-1,6},thick={3,8,3,2};
+        int[] gold={Color.rgb(70,40,10),Color.rgb(214,166,54),Color.rgb(255,236,160),Color.rgb(120,80,20)};
+        for(int i=0;i<4;i++){
+            paint.setStrokeWidth(thick[i]);paint.setColor(gold[i]);
+            float grow=thick[i]/2;
+            canvas.drawRoundRect(new android.graphics.RectF(16+inset[i]+grow,12+inset[i]+grow,624-inset[i]-grow,188-inset[i]-grow),18,18,paint);
+        }
+        float[][] jewels={{320,12},{320,188},{20,16},{620,16},{20,184},{620,184}};
+        for(float[] j:jewels){
+            android.graphics.Path gem=new android.graphics.Path();
+            gem.moveTo(j[0],j[1]-10);gem.lineTo(j[0]+10,j[1]);gem.lineTo(j[0],j[1]+10);gem.lineTo(j[0]-10,j[1]);gem.close();
+            paint.setStyle(Paint.Style.FILL);paint.setColor(Color.rgb(255,224,120));canvas.drawPath(gem,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);paint.setColor(Color.rgb(70,40,10));canvas.drawPath(gem,paint);
+        }
+        paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(58);
         float wide=paint.measureText(label);
-        if(wide>440)paint.setTextSize(62*440/wide);
+        if(wide>500)paint.setTextSize(58*500/wide);
         float line=100-(paint.ascent()+paint.descent())/2;
-        paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(11);paint.setColor(Color.rgb(30,18,10));
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(10);paint.setColor(Color.rgb(40,22,8));
         canvas.drawText(label,320,line,paint);
         paint.setStyle(Paint.Style.FILL);paint.setColor(Color.rgb(255,247,214));
         canvas.drawText(label,320,line,paint);
