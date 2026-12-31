@@ -491,6 +491,9 @@ jobs:
           if grep -Fq _ZN12UserTeamInfo14getActionPointEv /tmp/cv116-exports; then exit 1; fi
           grep -Fq _ZN20MissionBattleManager13updateMenuBtnEv /tmp/cv116-exports
           grep -Fq _ZN12ScriptEngine7processEv /tmp/cv116-exports
+          tools="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$tools/llvm-nm" -n /tmp/cv116-route.so | awk '$1>="0000000000013000" && $1<="0000000000016800"' || true
+          "$tools/llvm-objdump" -d --no-show-raw-insn --start-address=0x14e80 --stop-address=0x15000 /tmp/cv116-route.so || true
       - uses: actions/upload-artifact@v4
         with:
           name: cv131-source-only
