@@ -11,6 +11,8 @@ ARCHIVE = "server/gimuserver/archive/GachaArchiver.cpp"
 MISSION = "server/gimuserver/gme/handlers/Mission.cpp"
 EVENT = "server/gimuserver/gme/handlers/DungeonEventUpdate.cpp"
 CACHE = "server/gimuserver/drogon/ServerCache.cpp"
+PERMIT = "server/gimuserver/gme/common/PermitPlace.cpp"
+KEYS = "server/gimuserver/gme/handlers/DungeonKey.cpp"
 
 CAPTION = ("<center>[<color=255:255:0>Honor Summon</color>]<br>"
            "Evolution units, EXP crystals,<br>Burst, Type and SP Frogs<center>")
@@ -205,11 +207,11 @@ FOLDERS = r"""		{
 				m_areaMst.push_back(tile);
 				LOG_INFO << "CV131: Vortex folder " << name << " holds " << children.size() << " areas";
 			};
-			folder(131001, "Farming", "cv131_folder_v3_farming.png", 99999,
+			folder(131001, "Farming", "cv131_folder_v4_farming.png", 99999,
 				{ kParadeGardenAreaId, 100001, areaOfMission(100000), areaOfMission(100310) });
-			folder(131002, "Power-Up Paradise", "cv131_folder_v3_paradise.png", 9800,
+			folder(131002, "Power-Up Paradise", "cv131_folder_v4_paradise.png", 9800,
 				{ 101420, 102610, 102650, 102710 });
-			folder(131003, "Collaborations", "cv131_folder_v3_collab.png", 9700,
+			folder(131003, "Collaborations", "cv131_folder_v4_collab.png", 9700,
 				{ 104000, 103900, 103400, 105900 });
 		}
 """
@@ -232,10 +234,27 @@ def area_refresh(s):
         '    co_return HandleResult::success("{\\"3SG2wX0R\\":" + areas + "}");\n')
 
 
+def parades(s):
+    """Parade Garden needs no keys: every parade is open and permits all its tiers."""
+    s = once(s, "const bool live = tier > 0 && nowEpoch < until;", "const bool live = true; // CV131: no keys needed")
+    s = once(s, 'std::to_string(until - nowEpoch) + R"(")";', 'std::to_string(86399) + R"(")";')
+    return once(s, "if (rung.keysRequired != tier)\n                    continue;\n", "")
+
+
+def keys(s):
+    anchor = "// Derived, never stored"
+    return once(s, anchor,
+                "// CV131: no keys needed, so every parade reads as open at its top tier.\n"
+                "\t\trow.cnt = 86399;\n"
+                "\t\tfor (const auto& rung : gme::parseUsagePatternTiers(key.usage_pattern))\n"
+                "\t\t\trow.active_type = std::max(row.active_type, static_cast<uint32_t>(rung.activeType));\n\n"
+                "\t\t" + anchor)
+
+
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh), (PERMIT, parades), (KEYS, keys)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)

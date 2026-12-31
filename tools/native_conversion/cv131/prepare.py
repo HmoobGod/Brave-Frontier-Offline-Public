@@ -106,7 +106,7 @@ edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP r
 # Vortex folder pictures: the server names three banners no archive holds, drawn here with their names.
 edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Power-Up Paradise"},{"collab","Collaborations"}};')
 edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;',
-     'if(file.startsWith("cv131_folder_v3_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
+     'if(file.startsWith("cv131_folder_v4_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
 edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*13,")
 edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,background?632:band?150:i>=10?200:440,art")
 
@@ -207,9 +207,9 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         }
         paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(58);
         float wide=paint.measureText(label);
-        float most=burst?420:500;
+        float most=burst?380:500;
         if(wide>most)paint.setTextSize(58*most/wide);
-        float line=(burst?150:115)-(paint.ascent()+paint.descent())/2;
+        float line=115-(paint.ascent()+paint.descent())/2;
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeWidth(burst?16:10);paint.setColor(Color.rgb(40,14,10));
         canvas.drawText(label,320,line,paint);
@@ -249,5 +249,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131023"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131024"))
 print("CV131 client generated")
