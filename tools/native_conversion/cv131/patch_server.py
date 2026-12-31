@@ -9,6 +9,7 @@ import sys
 GACHA = "server/gimuserver/gme/handlers/Gacha.cpp"
 ARCHIVE = "server/gimuserver/archive/GachaArchiver.cpp"
 MISSION = "server/gimuserver/gme/handlers/Mission.cpp"
+CACHE = "server/gimuserver/drogon/ServerCache.cpp"
 
 CAPTION = ("<center>[<color=255:255:0>Honor Summon</color>]<br>"
            "Evolution units, EXP crystals,<br>Burst, Type and SP Frogs<center>")
@@ -129,10 +130,39 @@ def mission(s):
     return s[:start] + body + s[end:]
 
 
+def banners(s):
+    """The game data's Honor banner names gates 1001 and 17950, which the archive lacks, so the
+    summon list drops it. Point it at gate 1000, or add one if no banner does."""
+    old = ('m_gachaListRsp.gacha_categories = forge::LoadMst<GachaCategoryCache>'
+           '(mstRoot, "gacha_category_mst.json").data;\n')
+    return once(s, old, old +
+        "\t\t{\n"
+        "\t\t\t// CV131: make sure a summon banner opens the Honor Summon (gate 1000).\n"
+        "\t\t\tauto& tiles = m_gachaListRsp.gacha_categories;\n"
+        "\t\t\tbool honor = false;\n"
+        "\t\t\tfor (auto& tile : tiles)\n"
+        "\t\t\t{\n"
+        '\t\t\t\tconst auto gates = "," + tile.gacha_id_list + ",";\n'
+        '\t\t\t\tif (gates.find(",1001,") != gates.npos)\n'
+        '\t\t\t\t\ttile.gacha_id_list = "1000";\n'
+        '\t\t\t\thonor = honor || tile.gacha_id_list == "1000" || gates.find(",1000,") != gates.npos;\n'
+        "\t\t\t}\n"
+        "\t\t\tif (!honor && !tiles.empty())\n"
+        "\t\t\t{\n"
+        "\t\t\t\tauto tile = tiles.front();\n"
+        "\t\t\t\ttile.id = 1310000;\n"
+        '\t\t\t\ttile.img = "small_banner_03Honor.png";\n'
+        "\t\t\t\ttile.disp_order = 5;\n"
+        '\t\t\t\ttile.gacha_id_list = "1000";\n'
+        "\t\t\t\ttiles.push_back(tile);\n"
+        "\t\t\t}\n"
+        "\t\t}\n")
+
+
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, banners)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
