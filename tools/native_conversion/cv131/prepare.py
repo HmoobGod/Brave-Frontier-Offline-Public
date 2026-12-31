@@ -98,6 +98,11 @@ edit("adapter/sg/gumi/util/Cv47LocalDownloadManager.java",
 # first drawn and they stayed invisible until that screen was rebuilt. Keep them.
 edit("RuntimeSupport.java", "        NameTile.evictCached(a.getFilesDir(),3);\n", "")
 
+# A request sent while the previous reply was still on its way stopped the whole engine (seen with
+# UpdateEventInfo). Hold it like one sent during the reply: it is submitted once that reply retires,
+# after the same sequence check. A third request while one is held still stops.
+edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP route: overlapping unpublished original request");', "")
+
 # "How to get": the native side reports the tapped material, Java lists the quests that drop it.
 adapter = "adapter/org/bravefrontier/cv29adapter/"
 edit(adapter + "NativeRoute.java", "    public static native void afterFrame();\n",
@@ -119,5 +124,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131019"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131020"))
 print("CV131 client generated")
