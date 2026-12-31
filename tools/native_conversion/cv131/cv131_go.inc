@@ -30,6 +30,10 @@ static void (*cv131_go_orig_detail)(void *, void *, void *);
 static void *cv131_go_town;    /* village screen on its way to the Sphere List */
 static int cv131_go_to_spheres, cv131_go_town_frames;
 static int cv131_go_want, cv131_go_want_frames; /* quest waiting for the popup to close */
+static void *(*cv131_go_user)(void);
+static void (*cv131_go_last_area)(void *, void *);
+static int (*cv131_go_area_type)(void *);
+static int cv131_go_screen_kind(void *dungeon);
 typedef struct { uint64_t word[4]; } cv131_point; /* cocos2d::CCPoint: x at 0x18, y at 0x1c */
 static void (*cv131_go_orig_show)(void *), (*cv131_go_orig_areas)(void *);
 static void (*cv131_go_orig_lift)(void *, void *, void *);
@@ -230,6 +234,17 @@ JNIEXPORT jboolean JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goChec
     return cv131_go_ready && cv131_go_find(mission) ? 1 : 0;
 }
 
+/* What the game passes to the quest screen: 0 for a map area, which then shows that area's
+ * scenery (read from "last area", so set it), 1 for a Vortex-style one with the swirl. */
+static int cv131_go_screen_kind(void *dungeon) {
+    cv131_image area_id = cv131_go_area_id(dungeon);
+    void *area = cv131_go_area(cv131_go_areas(), &area_id);
+    int kind = !area || cv131_go_area_type(area) == 1;
+    if (!kind) cv131_go_last_area(cv131_go_user(), &area_id);
+    if (area_id.word[0] & 1) free((void *)(uintptr_t)area_id.word[2]);
+    return kind;
+}
+
 static size_t cv131_go_text(const cv131_image *value, char *out, size_t room) { /* copies, then frees */
     const unsigned char *raw = (const void *)value;
     const char *text = (raw[0] & 1) ? (const char *)(uintptr_t)value->word[2] : (const char *)raw + 1;
@@ -293,7 +308,7 @@ JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNI
                 void *from = cv131_go_scene;
                 cv131_go_scene = 0;
                 cv131_go_screen_new(screen);
-                cv131_go_screen_params(screen, dungeon, 1);
+                cv131_go_screen_params(screen, dungeon, cv131_go_screen_kind(dungeon));
                 cv131_go_jumped = screen;
                 cv131_go_jumped_dungeon = dungeon;
                 cv131_go_jumped_from_evo = cv131_go_from_evo;
@@ -323,6 +338,9 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_dungeon, "_ZN14DungeonMstList22getObjectWithDungeonIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x131e488);
     CV131_GO(cv131_go_dungeon_name, "_ZN10DungeonMst14getDungeonNameEv", 0x131d898);
     CV131_GO(cv131_go_area_id, "_ZN10DungeonMst9getAreaIDEv", 0x131d9e8);
+    CV131_GO(cv131_go_user, "_ZN9UserState6sharedEv", 0x12455c0);
+    CV131_GO(cv131_go_last_area, "_ZN9UserState13setLastAreaIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1246bd8);
+    CV131_GO(cv131_go_area_type, "_ZN7AreaMst11getAreaTypeEv", 0x1309080);
     CV131_GO(cv131_go_areas, "_ZN11AreaMstList6sharedEv", 0x13095ac);
     CV131_GO(cv131_go_area, "_ZN11AreaMstList20getAreaMstWithAreaIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x1309840);
     CV131_GO(cv131_go_area_name, "_ZN7AreaMst11getAreaNameEv", 0x1308f74);
