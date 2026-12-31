@@ -70,18 +70,68 @@ public final class GoList {
         reader.start();
     }
 
-    public static int pending(){return request.getAndSet(0);}
+    public static int pending(){
+        if(!restored&&host!=null){
+            restored=true;
+            android.content.SharedPreferences saved=repeats(host);
+            if(saved.contains("count"))return -((saved.getBoolean("on",false)?3000:2000)+saved.getInt("count",1));
+        }
+        return request.getAndSet(0);
+    }
+    private static boolean restored; // render thread only
+    private static android.view.View quick; // main thread only
+
+    private static android.content.SharedPreferences repeats(Activity activity){
+        return activity.getSharedPreferences("quest-repeat",Activity.MODE_PRIVATE);
+    }
+    /** Quest Repeat news from the game: screen shown, repeat on or off, settings to keep. */
+    private static void repeat(final int event,final int data){
+        main.post(()->{
+            Activity activity=host;
+            if(activity==null||activity.isFinishing())return;
+            if(event==1)quickButtons(activity,data!=0);
+            else if(event==2){
+                final int awake=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+                if(data!=0)activity.getWindow().addFlags(awake);
+                else activity.getWindow().clearFlags(awake);
+            }else repeats(activity).edit().putBoolean("on",(data&0x1000)!=0).putInt("count",data&0xfff).apply();
+        });
+    }
+    /** A row of run counts under the Quest Repeat settings. */
+    private static void quickButtons(Activity activity,boolean show){
+        if(quick!=null){
+            ((android.view.ViewGroup)quick.getParent()).removeView(quick);
+            quick=null;
+        }
+        if(!show)return;
+        android.widget.LinearLayout row=new android.widget.LinearLayout(activity);
+        row.setGravity(android.view.Gravity.CENTER);
+        for(final int count:new int[]{10,50,100,300}){
+            android.widget.Button button=new android.widget.Button(activity);
+            button.setText(count+"x");
+            button.setOnClickListener(view->request.set(-(1000+count)));
+            row.addView(button);
+        }
+        android.widget.FrameLayout.LayoutParams place=new android.widget.FrameLayout.LayoutParams(
+            -1,-2,android.view.Gravity.BOTTOM);
+        activity.addContentView(row,place);
+        quick=row;
+    }
 
     /** Render thread: tapped is a unit id, minus an item id, or 0. */
     public static void frame(int tapped,Check check){
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131030: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131031: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
             say("Multi Summon picture not found in game files");
+        }
+        if((tapped&0xff000000)==0x40000000){
+            repeat((tapped>>16)&0xff,tapped&0xffff);
+            tapped=0;
         }
         if(tapped!=0)wanted=tapped;
         final Map<Integer,List<Row>> ready=index;

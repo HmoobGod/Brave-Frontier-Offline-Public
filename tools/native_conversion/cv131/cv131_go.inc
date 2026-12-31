@@ -282,9 +282,12 @@ JNIEXPORT jbyteArray JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goPl
 }
 
 /* Render thread. A positive request opens that quest's dungeon; returns the material just tapped. */
+#include "cv131_repeat.inc"
+
 JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNIEnv *e, jclass k, jint request) {
     (void)e; (void)k;
-    if (!cv131_go_ready) return 0;
+    int repeat = cv131_rp_tick(request);
+    if (!cv131_go_ready) return repeat;
     if (cv131_go_town && --cv131_go_town_frames <= 0) {
         void *village = cv131_go_town;
         cv131_go_town = 0;
@@ -316,12 +319,14 @@ JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNI
             }
         }
     }
+    if (repeat) return repeat;
     int tapped = cv131_go_tapped;
     cv131_go_tapped = 0;
     return tapped;
 }
 
 static void cv131_go_bind(void) {
+    cv131_rp_bind();
 #define CV131_GO(var, name, offset) \
     do { *(void **)(&var) = sym(game_handle, name, game_base); \
          if ((char *)(uintptr_t)var != (char *)game_base + (offset)) goto off; } while (0)

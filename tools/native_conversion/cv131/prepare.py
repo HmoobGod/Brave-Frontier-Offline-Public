@@ -18,10 +18,11 @@ def edit(name, old, new):
 
 shutil.copyfile(here / "cv131_energy.inc", out / "cv131_energy.inc")
 shutil.copyfile(here / "cv131_go.inc", out / "cv131_go.inc")
+shutil.copyfile(here / "cv131_repeat.inc", out / "cv131_repeat.inc")
 shutil.copyfile(here / "GoList.java", out / "GoList.java")
 edit("cv112_native.inc", '#include "cv130_stack.inc"', '#include "cv130_stack.inc"\n#include "cv131_energy.inc"\n#include "cv131_go.inc"')
 edit("route.c", "||!cv130_bind())return 13;", "||!cv130_bind()||!cv131_bind())return 13;")
-edit("build.sh", '"$here/cv130_stack.inc"', '"$here/cv130_stack.inc" "$here/cv131_energy.inc" "$here/cv131_go.inc"')
+edit("build.sh", '"$here/cv130_stack.inc"', '"$here/cv130_stack.inc" "$here/cv131_energy.inc" "$here/cv131_go.inc" "$here/cv131_repeat.inc"')
 
 # Android restores the game screen into a fresh process, where nothing is set up and only the
 # log could be shown. Start over from the launcher instead.
@@ -249,7 +250,7 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131030"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131031"))
 # CV131: the client deletes its data tables when it decides to "refresh" them, and
 # its re-download fails offline. Put back any missing one from the pinned pack.
 edit('MstCatalog.java','    public byte[] read(int id)throws IOException{','''    int restore(File directory)throws IOException{
