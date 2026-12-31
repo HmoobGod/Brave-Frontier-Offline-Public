@@ -94,8 +94,40 @@ public final class GoList {
                 final int awake=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
                 if(data!=0)activity.getWindow().addFlags(awake);
                 else activity.getWindow().clearFlags(awake);
+                dimmer(activity,data!=0);
             }else repeats(activity).edit().putBoolean("on",(data&0x1000)!=0).putInt("count",data&0xfff).apply();
         });
+    }
+    private static final long DIM_AFTER=30000;
+    private static android.view.View touches; // main thread only
+    private static final Runnable dim=()->brightness(0.02f);
+
+    /** -1 hands the screen back to the phone's own brightness. */
+    private static void brightness(float level){
+        Activity activity=host;
+        if(activity==null||activity.isFinishing())return;
+        android.view.WindowManager.LayoutParams window=activity.getWindow().getAttributes();
+        window.screenBrightness=level;
+        activity.getWindow().setAttributes(window);
+    }
+    /** While repeating, dim after half a minute untouched; a touch brings the light back. */
+    private static void dimmer(Activity activity,boolean on){
+        main.removeCallbacks(dim);
+        brightness(-1f);
+        if(touches!=null){
+            ((android.view.ViewGroup)touches.getParent()).removeView(touches);
+            touches=null;
+        }
+        if(!on)return;
+        touches=new android.view.View(activity);
+        touches.setOnTouchListener((view,event)->{
+            main.removeCallbacks(dim);
+            brightness(-1f);
+            main.postDelayed(dim,DIM_AFTER);
+            return false; // the touch still reaches the game
+        });
+        activity.addContentView(touches,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        main.postDelayed(dim,DIM_AFTER);
     }
     /** A row of run counts under the Quest Repeat settings. */
     private static void quickButtons(Activity activity,boolean show){
@@ -115,6 +147,7 @@ public final class GoList {
         android.widget.FrameLayout.LayoutParams place=new android.widget.FrameLayout.LayoutParams(
             -1,-2,android.view.Gravity.BOTTOM);
         activity.addContentView(row,place);
+        row.bringToFront(); // above the dimmer's touch watcher
         quick=row;
     }
 

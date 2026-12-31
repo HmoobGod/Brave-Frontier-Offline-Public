@@ -14,6 +14,68 @@ static void *cv131_rp_screen;
 static int cv131_rp_ready, cv131_rp_known, cv131_rp_on, cv131_rp_saved_count = 1;
 static int cv131_rp_save_due, cv131_rp_shown, cv131_rp_awake;
 
+/* Keep the helper: repeat runs would otherwise draw a new one each time. */
+typedef struct { unsigned char b[24]; } cv131_text; /* libc++ std::string */
+static void *(*cv131_rp_user)(void), *(*cv131_rp_helpers)(void), *(*cv131_rp_helper)(void *, int);
+static cv131_text (*cv131_rp_user_id)(void *), (*cv131_rp_helper_id)(void *);
+static void (*cv131_rp_set_user_id)(void *, cv131_text), (*cv131_rp_set_deck)(void *, int);
+static void (*cv131_rp_set_points)(void *, int), (*cv131_rp_set_vary)(void *, _Bool), (*cv131_rp_delete)(void *);
+static int (*cv131_rp_deck)(void *), (*cv131_rp_helper_count)(void *);
+static int (*cv131_rp_helper_deck)(void *), (*cv131_rp_helper_points)(void *);
+static _Bool (*cv131_rp_vary)(void *), (*cv131_rp_episode3)(void *);
+static void (*cv131_rp_orig_helper)(void *);
+
+static const unsigned char *cv131_rp_chars(const cv131_text *s, size_t *size) {
+    const unsigned char *data = s->b + 1;
+    if (s->b[0] & 1) {
+        memcpy(size, s->b + 8, sizeof(*size));
+        memcpy(&data, s->b + 16, sizeof(data));
+    } else *size = s->b[0] >> 1;
+    return data;
+}
+
+static void cv131_rp_drop(cv131_text *s) {
+    void *data;
+    if (!(s->b[0] & 1)) return;
+    memcpy(&data, s->b + 16, sizeof(data));
+    cv131_rp_delete(data);
+}
+
+static void cv131_rp_keep_helper(void *self) {
+    void *user = cv131_rp_user(), *config = cv131_rp_config();
+    cv131_text before = cv131_rp_user_id(user);
+    int deck = cv131_rp_deck(user);
+    _Bool vary = cv131_rp_vary(config);
+    cv131_rp_set_vary(config, 0); /* keeps the game from removing helpers already used */
+    cv131_rp_orig_helper(self);
+    cv131_rp_set_vary(config, vary);
+    size_t size;
+    const unsigned char *id = cv131_rp_chars(&before, &size);
+    void *list = cv131_rp_helpers();
+    if (size && size < 23 && list && !cv131_rp_episode3(user)) {
+        int count = cv131_rp_helper_count(list);
+        for (int i = 0; i < count; i++) {
+            void *helper = cv131_rp_helper(list, i);
+            if (!helper) continue;
+            cv131_text other = cv131_rp_helper_id(helper);
+            size_t length;
+            const unsigned char *text = cv131_rp_chars(&other, &length);
+            int same = length == size && !memcmp(text, id, size) &&
+                       cv131_rp_helper_deck(helper) == deck;
+            cv131_rp_drop(&other);
+            if (!same) continue;
+            cv131_text keep = {{0}}; /* short string: the setter takes a copy, nothing to free */
+            keep.b[0] = (unsigned char)(size << 1);
+            memcpy(keep.b + 1, id, size);
+            cv131_rp_set_user_id(user, keep);
+            cv131_rp_set_deck(user, deck);
+            cv131_rp_set_points(user, cv131_rp_helper_points(helper));
+            break;
+        }
+    }
+    cv131_rp_drop(&before);
+}
+
 static void cv131_rp_visible(void *self) {
     cv131_rp_orig_visible(self);
     cv131_rp_screen = self;
@@ -87,16 +149,42 @@ static void cv131_rp_bind(void) {
     CV131_RP(cv131_rp_orig_check, "_ZN17MissionCheckScene10initializeEv", 0x187a9dc);
 #undef CONFIG
 #undef SCREEN
+#define USER "_ZN9UserState"
+#define LIST "_ZN21ReinforcementInfoList"
+#define HELPER "_ZN17ReinforcementInfo"
+    CV131_RP(cv131_rp_user, USER "6sharedEv", 0x12455c0);
+    CV131_RP(cv131_rp_user_id, USER "22getReinforcementUserIDEv", 0x1248330);
+    CV131_RP(cv131_rp_set_user_id, USER "22setReinforcementUserIDENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x124833c);
+    CV131_RP(cv131_rp_deck, USER "26getReinforcementUserDeckNoEv", 0x1248374);
+    CV131_RP(cv131_rp_set_deck, USER "26setReinforcementUserDeckNoEi", 0x124837c);
+    CV131_RP(cv131_rp_set_points, USER "14setFriendPointEi", 0x1247f74);
+    CV131_RP(cv131_rp_episode3, USER "13getEp3ModeFlgEv", 0x124a1ac);
+    CV131_RP(cv131_rp_helpers, LIST "6sharedEv", 0x1273c84);
+    CV131_RP(cv131_rp_helper_count, LIST "8getCountEv", 0x1273edc);
+    CV131_RP(cv131_rp_helper, LIST "9getObjectEi", 0x1273ef0);
+    CV131_RP(cv131_rp_helper_id, HELPER "9getUserIDEv", 0x126dca8);
+    CV131_RP(cv131_rp_helper_deck, HELPER "9getDeckNoEv", 0x126e06c);
+    CV131_RP(cv131_rp_helper_points, HELPER "14getFriendPointEv", 0x126dda8);
+    CV131_RP(cv131_rp_vary, "_ZN23MissionRepeatConfigInfo19getReinforcementFlgEv", 0x12684d8);
+    CV131_RP(cv131_rp_set_vary, "_ZN23MissionRepeatConfigInfo19setReinforcementFlgEb", 0x12684cc);
+    CV131_RP(cv131_rp_orig_helper, "_ZN29MissionResultRepeatCheckScene15resetFriendUnitEv", 0x18c8a80);
+    *(void **)(&cv131_rp_delete) = dlsym(game_handle, "_ZdlPv");
+    if (!cv131_rp_delete) goto off;
+#undef USER
+#undef LIST
+#undef HELPER
 #undef CV131_RP
     void **slots[] = { (void **)((char *)game_base + 0x27907e0),
                        (void **)((char *)game_base + 0x27907f8),
-                       (void **)((char *)game_base + 0x27a3998) };
+                       (void **)((char *)game_base + 0x27a3998),
+                       (void **)((char *)game_base + 0x2860e28) }; /* GOT: resetFriendUnit */
     void *was[] = { (void *)cv131_rp_orig_visible, (void *)cv131_rp_orig_hidden,
-                    (void *)cv131_rp_orig_check };
-    void *now[] = { (void *)cv131_rp_visible, (void *)cv131_rp_hidden, (void *)cv131_rp_check };
-    for (int i = 0; i < 3; i++) if (*slots[i] != was[i]) goto off;
+                    (void *)cv131_rp_orig_check, (void *)cv131_rp_orig_helper };
+    void *now[] = { (void *)cv131_rp_visible, (void *)cv131_rp_hidden, (void *)cv131_rp_check,
+                    (void *)cv131_rp_keep_helper };
+    for (int i = 0; i < 4; i++) if (*slots[i] != was[i]) goto off;
     uintptr_t size = (uintptr_t)sysconf(_SC_PAGESIZE);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         void *page = (void *)((uintptr_t)slots[i] & ~(size - 1));
         if (mprotect(page, size, PROT_READ | PROT_WRITE)) goto off;
         *slots[i] = now[i];
