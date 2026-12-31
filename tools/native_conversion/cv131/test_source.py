@@ -26,7 +26,7 @@ assert read("route.c").count("!cv124_refresh(") == 2 and "kind==CV64_LIGHT&&" no
 manifest = ET.fromstring(read("AndroidManifest.xml"))
 ns = "{http://schemas.android.com/apk/res/android}"
 assert manifest.attrib["package"] == "org.bravefrontier.offlinenative"
-assert manifest.attrib[ns+"versionCode"] == "131020"
+assert manifest.attrib[ns+"versionCode"] == "131021"
 assert manifest.attrib[ns+"versionName"] == "CV131"
 assert all(e.attrib.get(ns+"name") != "android.permission.INTERNET" for e in manifest if e.tag.startswith("uses-permission"))
 print("PASS CV131 generated-source isolation and inherited safeguards")
@@ -51,6 +51,7 @@ assert "DELAY_MS=0" in screen and "crashed()" in screen and "REASON_CRASH_NATIVE
 assert "/.DS_Store" in read("adapter/sg/gumi/util/Cv47LocalDownloadManager.java")
 assert "evictCached(a." not in read("RuntimeSupport.java")
 assert "overlapping unpublished" not in read("route.c")
+assert "cv131_folder_" in read("StandIns.java") and "COUNT=FIXED+2*13" in read("StandIns.java")
 print("PASS CV131 generated-source checks")
 
 renderer = (root / "adapter/org/bravefrontier/cv29adapter/ObservedRenderer.java").read_text()

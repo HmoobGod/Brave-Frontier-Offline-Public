@@ -9,6 +9,7 @@ import sys
 GACHA = "server/gimuserver/gme/handlers/Gacha.cpp"
 ARCHIVE = "server/gimuserver/archive/GachaArchiver.cpp"
 MISSION = "server/gimuserver/gme/handlers/Mission.cpp"
+EVENT = "server/gimuserver/gme/handlers/DungeonEventUpdate.cpp"
 CACHE = "server/gimuserver/drogon/ServerCache.cpp"
 
 CAPTION = ("<center>[<color=255:255:0>Honor Summon</color>]<br>"
@@ -159,10 +160,82 @@ def banners(s):
         "\t\t}\n")
 
 
+FOLDERS = r"""		{
+			// CV131: Vortex folders. A folder is an area that other areas name as their parent.
+			const auto areaOfMission = [this](const int32_t mission) -> int32_t {
+				for (const auto& dungeon : m_dungeonMst)
+				{
+					const auto it = m_missionsByDungeon.find(dungeon.dungeon_id);
+					if (it != m_missionsByDungeon.end()
+						&& std::find(it->second.begin(), it->second.end(), mission) != it->second.end())
+						return dungeon.area_id;
+				}
+				return 0;
+			};
+			const auto folder = [this](const int32_t id, const char* name, const char* art,
+				const int32_t order, const std::set<int32_t>& wanted) {
+				const AreaMst* seasons = nullptr;
+				for (const auto& area : m_areaMst)
+				{
+					if (area.area_id == id)
+						return;
+					if (area.area_id == 100005)
+						seasons = &area;
+				}
+				std::vector<size_t> children;
+				for (size_t i = 0; i < m_areaMst.size(); ++i)
+				{
+					const auto& area = m_areaMst[i];
+					const auto& parent = area.parent_area_id;
+					if (wanted.contains(area.area_id) && area.land_id == kVortexLandId
+						&& (!parent || parent->empty() || *parent == "0"))
+						children.push_back(i);
+				}
+				if (!seasons || children.size() < 2)
+					return;
+				auto tile = *seasons;
+				tile.area_id = id;
+				tile.name = name;
+				tile.description = name;
+				tile.plate_img = art;
+				tile.display_order = order;
+				tile.need_mission_id.clear();
+				for (const auto i : children)
+					m_areaMst[i].parent_area_id = std::to_string(id);
+				m_areaMst.push_back(tile);
+				LOG_INFO << "CV131: Vortex folder " << name << " holds " << children.size() << " areas";
+			};
+			folder(131001, "Farming", "cv131_folder_farming.png", 9900,
+				{ 100001, areaOfMission(100000), areaOfMission(100310) });
+			folder(131002, "Paradise", "cv131_folder_paradise.png", 9800,
+				{ 101420, 102610, 102650, 102710 });
+			folder(131003, "Collaborations", "cv131_folder_collab.png", 9700,
+				{ 104000, 103900, 103400, 105900 });
+		}
+"""
+
+
+def folders(s):
+    old = 'm_dungeonMst = forge::LoadMst<DungeonMstCache>(mstRoot, "dungeon_mst.json").data;\n'
+    return once(s, old, old + FOLDERS)
+
+
+def area_refresh(s):
+    """The game reloads its saved area table at every start, over the one sent at login.
+    Send the server's table again with the event info the home screen asks for."""
+    old = '    LOG_INFO << "UpdateEventInfo: " << json;\n    co_return HandleResult::success("{}");\n'
+    return once(s, old,
+        '    LOG_INFO << "UpdateEventInfo: " << json;\n'
+        '    std::string areas;\n'
+        '    if (const auto error = glz::write_json(theServer()->cache().clientAreaMst(), areas); error)\n'
+        '        co_return HandleResult::success("{}");\n'
+        '    co_return HandleResult::success("{\\"3SG2wX0R\\":" + areas + "}");\n')
+
+
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, banners)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)

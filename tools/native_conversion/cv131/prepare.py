@@ -103,6 +103,13 @@ edit("RuntimeSupport.java", "        NameTile.evictCached(a.getFilesDir(),3);\n"
 # after the same sequence check. A third request while one is held still stops.
 edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP route: overlapping unpublished original request");', "")
 
+# Vortex folder pictures: the server names three banners no archive holds, drawn here with their names.
+edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Paradise and Frogs"},{"collab","Collaborations"}};')
+edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;',
+     'if(file.startsWith("cv131_folder_")&&file.endsWith(".png")){\n            String folder=file.substring(13,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
+edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*13,")
+edit("StandIns.java", "background?632:band?150:440,art", "background?632:band?150:i>=10?180:440,art")
+
 # "How to get": the native side reports the tapped material, Java lists the quests that drop it.
 adapter = "adapter/org/bravefrontier/cv29adapter/"
 edit(adapter + "NativeRoute.java", "    public static native void afterFrame();\n",
@@ -124,5 +131,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131020"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131021"))
 print("CV131 client generated")
