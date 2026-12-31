@@ -239,10 +239,18 @@ def keys(s):
     return once(s, anchor, "row.possession = static_cast<uint32_t>(key.possession_limit); // CV131: unlimited keys\n\n\t\t" + anchor)
 
 
+def speed(s):
+    """Fast forward on every quest: the client hides it only for listed missions.
+    One dummy row, because this client mishandles some empty lists."""
+    start = s.index("m_userrsp.excluded_dungeon_missions = forge::LoadMst")
+    end = s.index(";", start) + 1
+    return s[:end] + "\n\t\tm_userrsp.excluded_dungeon_missions.assign(1, {}); // CV131: fast forward everywhere" + s[end:]
+
+
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh), (KEYS, keys)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
