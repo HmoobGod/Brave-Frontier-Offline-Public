@@ -115,5 +115,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131015"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131016"))
 print("CV131 client generated")

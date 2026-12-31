@@ -77,7 +77,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131015: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131016: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
@@ -87,12 +87,8 @@ public final class GoList {
         final Map<Integer,List<Row>> ready=index;
         if(wanted==0||ready==null)return;
         final List<Row> all=ready.get(wanted);
-        final int asked=wanted;
         wanted=0;
-        if(all==null){
-            say("How to get: no quest drops "+(asked<0?"item "+-asked:"unit "+asked));
-            return;
-        }
+        if(all==null)return; // nothing drops it (Legend Stone, for one): the game's popup is enough
         try{
             list(all,check);
         }catch(Throwable problem){
@@ -114,7 +110,6 @@ public final class GoList {
             if(into.size()<SHOW)into.add(row);
         }
         if(open.isEmpty()&&locked.isEmpty()){
-            say("How to get: no quest in this game drops it");
             return;
         }
         // Both lists are already in highest-drop order.

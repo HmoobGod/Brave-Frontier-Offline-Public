@@ -31,7 +31,12 @@ static void *cv131_go_town;    /* village screen on its way to the Sphere List *
 static int cv131_go_to_spheres, cv131_go_town_frames;
 static int cv131_go_want, cv131_go_want_frames; /* quest waiting for the popup to close */
 typedef struct { uint64_t word[4]; } cv131_point; /* cocos2d::CCPoint: x at 0x18, y at 0x1c */
-static void (*cv131_go_orig_hide)(void *), (*cv131_go_orig_show)(void *), (*cv131_go_orig_areas)(void *);
+static void (*cv131_go_orig_show)(void *), (*cv131_go_orig_areas)(void *);
+static void (*cv131_go_orig_lift)(void *, void *, void *);
+static void (*cv131_go_layer_clear)(void *, int), (*cv131_go_footer_new)(void *), (*cv131_go_footer_in)(void *);
+static int cv131_go_footer; /* the quest screen slid the bottom menu away */
+static void cv131_go_scenery(void *self);
+static void cv131_go_menu(void *self);
 static void *(*cv131_go_layers)(void), *(*cv131_go_layer)(void *, int);
 static cv131_point (*cv131_go_scroll_get)(void *);
 static void (*cv131_go_scroll_set)(void *, cv131_point *);
@@ -109,7 +114,8 @@ static long cv131_go_back(void *self, void *touch, void *event) {
         cv131_go_restore = cv131_go_to_spheres && cv131_go_spot_saved;
         cv131_go_list = 0;
         cv131_go_cancel_sound(self);
-        cv131_go_base_layer(self);
+        cv131_go_scenery(self);
+        cv131_go_footer = !cv131_go_jumped_from_evo;
         if (cv131_go_jumped_from_evo) cv131_go_change_id(self, 317);
         else cv131_go_step_id(self, 900);
         return 1;
@@ -122,6 +128,8 @@ static void cv131_go_village(void *self) {
     cv131_go_jumped = 0;
     if (cv131_go_to_spheres) {
         cv131_go_to_spheres = 0;
+        cv131_go_scenery(self);
+        cv131_go_menu(self);
         cv131_go_town = self;
         cv131_go_town_frames = 20; /* let the village finish appearing */
     } else {
@@ -135,17 +143,34 @@ static void cv131_go_area_list(void *self) {
     cv131_go_orig_areas(self);
 }
 
-static void cv131_go_list_hidden(void *self) {
-    if (*((unsigned char *)self + 0x378)) {
-        cv131_go_spot = cv131_go_scroll_get(cv131_go_layer(cv131_go_layers(), 2));
+/* Read the spot while the list is still whole: by the time it is torn down it reads as the top. */
+static void cv131_go_list_lift(void *self, void *touch, void *event) {
+    void *layer = cv131_go_layer(cv131_go_layers(), 2);
+    if (layer) {
+        cv131_go_spot = cv131_go_scroll_get(layer);
         cv131_go_spot_saved = 1;
     }
-    if (self == cv131_go_list) cv131_go_list = 0;
-    cv131_go_orig_hide(self);
+    cv131_go_orig_lift(self, touch, event);
+}
+
+/* Quest screens replace the backdrop without renaming it, so the game believes the village one is
+ * still up. Emptying the layer makes it draw it again. */
+static void cv131_go_scenery(void *self) {
+    cv131_go_layer_clear(cv131_go_layers(), 1);
+    cv131_go_base_layer(self);
+}
+
+static void cv131_go_menu(void *self) {
+    cv131_go_footer_new(self);
+    cv131_go_footer_in(self);
 }
 
 static void cv131_go_list_shown(void *self) {
     cv131_go_orig_show(self);
+    if (cv131_go_footer) {
+        cv131_go_footer = 0;
+        cv131_go_menu(self);
+    }
     if (cv131_go_restore) {
         cv131_go_list = self;
         cv131_go_restore_frames = 0;
@@ -156,7 +181,7 @@ static void cv131_go_list_shown(void *self) {
 static void cv131_go_scroll_back(void) {
     const unsigned char *list = cv131_go_list;
     cv131_go_restore_frames++;
-    if (cv131_go_restore_frames < 20 || (list[0x350] && cv131_go_restore_frames < 240)) return;
+    if (cv131_go_restore_frames < 40 || (list[0x350] && cv131_go_restore_frames < 240)) return;
     float x, y;
     memcpy(&x, (const char *)&cv131_go_spot + 0x18, sizeof(x));
     memcpy(&y, (const char *)&cv131_go_spot + 0x1c, sizeof(y));
@@ -313,7 +338,10 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_change_id, "_ZN9GameScene22changeSceneWithSceneIDEi", 0x1609ca8);
     CV131_GO(cv131_go_orig_town, "_ZN14MyTownTopScene14onSceneVisibleEv", 0x18f1ee8);
     CV131_GO(cv131_go_orig_detail, "_ZN18UnitEvoDetailScene17setElemUnitDetailENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES6_", 0x1bf1d44);
-    CV131_GO(cv131_go_orig_hide, "_ZN21MyTownSphereListScene16onSceneInvisibleEv", 0x19034c8);
+    CV131_GO(cv131_go_orig_lift, "_ZN21MyTownSphereListScene10touchEndedEPN7cocos2d7CCTouchEPNS0_7CCEventE", 0x1906b9c);
+    CV131_GO(cv131_go_layer_clear, "_ZN9GameLayer5clearEi", 0xfe118c);
+    CV131_GO(cv131_go_footer_new, "_ZN9GameScene9setFooterEv", 0x1634fd4);
+    CV131_GO(cv131_go_footer_in, "_ZN9GameScene13slideInFooterEv", 0x1639328);
     CV131_GO(cv131_go_orig_show, "_ZN21MyTownSphereListScene14onSceneVisibleEv", 0x19030b4);
     CV131_GO(cv131_go_orig_areas, "_ZN19DungeonSelectScene214onSceneVisibleEv", 0x1852e24);
     CV131_GO(cv131_go_layers, "_ZN9GameLayer6sharedEv", 0xfdfcf8);
@@ -329,7 +357,7 @@ static void cv131_go_bind(void) {
         cv112_word(0x18a22d0, 0x1280f9e1u) && /* Back is object -2000 */
         *(void **)((char *)game_base + 0x27a9b60) == (void *)cv131_go_orig_town &&
         *(void **)((char *)game_base + 0x2863880) == (void *)cv131_go_orig_detail &&
-        *(void **)((char *)game_base + 0x27ab438) == (void *)cv131_go_orig_hide &&
+        *(void **)((char *)game_base + 0x27ab478) == (void *)cv131_go_orig_lift &&
         *(void **)((char *)game_base + 0x27ab420) == (void *)cv131_go_orig_show &&
         *(void **)((char *)game_base + 0x27a19d8) == (void *)cv131_go_orig_areas &&
         *(void **)((char *)game_base + 0x2867690) == (void *)cv131_go_orig_type &&
@@ -347,7 +375,7 @@ static void cv131_go_bind(void) {
         cv130_swap(0x27a4d20, (void *)cv131_go_orig_back, (void *)cv131_go_back) &&
         cv130_swap(0x27a9b60, (void *)cv131_go_orig_town, (void *)cv131_go_village) &&
         cv130_swap(0x2863880, (void *)cv131_go_orig_detail, (void *)cv131_go_detail) &&
-        cv130_swap(0x27ab438, (void *)cv131_go_orig_hide, (void *)cv131_go_list_hidden) &&
+        cv130_swap(0x27ab478, (void *)cv131_go_orig_lift, (void *)cv131_go_list_lift) &&
         cv130_swap(0x27ab420, (void *)cv131_go_orig_show, (void *)cv131_go_list_shown) &&
         cv130_swap(0x27a19d8, (void *)cv131_go_orig_areas, (void *)cv131_go_area_list);
 off:
