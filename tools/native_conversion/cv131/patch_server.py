@@ -247,10 +247,52 @@ def speed(s):
     return s[:end] + "\n\t\tm_userrsp.excluded_dungeon_missions.assign(1, {}); // CV131: fast forward everywhere" + s[end:]
 
 
+def parades(s):
+    """Golden God chances in the Jewel parades; a sure Rainbow Crystal ends Mega Metal Parade."""
+    anchor = "\tMissionStartResp resp{};"
+    code = """\t// CV131: parade extras, applied after every other roll and capture rule.
+\t{
+\t\tconst uint32_t mission = req.start_info.mission_id;
+\t\tconst uint32_t golden = mission == 100650 ? 10 : mission == 100651 ? 30 : mission == 100652 ? 100 : 0;
+\t\tif (!missionRecord->stages.empty() && !missionRecord->stages.back().battle_monsters.empty())
+\t\t{
+\t\t\tauto& boss = missionRecord->stages.back().battle_monsters;
+\t\t\tbool present = false;
+\t\t\tfor (const auto& monster : boss)
+\t\t\t\tpresent = present || monster.unit_id == 50134;
+\t\t\tif (golden && !present && UnitArchiver::instance().contains(50134) && RandomUInt(1, 100) <= golden)
+\t\t\t{
+\t\t\t\tauto& god = boss.front();
+\t\t\t\tgod.id = 54851;
+\t\t\t\tgod.name = "Golden God";
+\t\t\t\tgod.unit_id = god.unit_drop_id = 50134;
+\t\t\t\tgod.hp = 300;
+\t\t\t\tgod.unit_drop_level = 1;
+\t\t\t\tgod.unit_drop_chance = 60;
+\t\t\t\tgod.zel_max_drop = 10000;
+\t\t\t}
+\t\t\tif (mission == 100614 && UnitArchiver::instance().contains(750006))
+\t\t\t{
+\t\t\t\tauto crystal = boss.front();
+\t\t\t\tcrystal.id = 9750006;
+\t\t\t\tcrystal.name = "Rainbow Crystal";
+\t\t\t\tcrystal.unit_id = crystal.unit_drop_id = 750006;
+\t\t\t\tcrystal.position = "96:352";
+\t\t\t\tcrystal.unit_drop_level = 1;
+\t\t\t\tcrystal.unit_drop_chance = 100;
+\t\t\t\tboss.push_back(std::move(crystal));
+\t\t\t}
+\t\t}
+\t}
+
+"""
+    return once(s, anchor, code + anchor)
+
+
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: parades(mission(s))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
