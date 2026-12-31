@@ -55,11 +55,58 @@ static void (*cv131_badge)(int, int, float, float, float, float);
 static void (*cv131_point_ctor)(void *, float, float), (*cv131_point_dtor)(void *);
 static void *cv131_scene, *cv131_gate; /* valid only while the scene draws itself */
 
+/* Honor gates (no gem price): the game caps its own Multi Summon at 10 pulls. It draws the
+ * count badge straight after storing that count, so the badge call raises the cap to 100.
+ * A multi pull there skips the door animation and results grid for a one-line notice. */
+static void (*cv131_orig_count)(void *, int);
+static void (*cv131_orig_done)(void *);
+static void (*cv131_notice)(void *, int, const void *, _Bool, int);
+static int (*cv131_honor_price)(void *);
+static void *cv131_shown; /* the action scene that already posted its notice */
+static int cv131_requested, cv131_honor;
+
+static int cv131_is_honor(void *scene) {
+    void *gate = *(void **)((char *)scene + 0x340);
+    return gate && cv131_price(gate) <= 0 && cv131_honor_price(gate) > 0;
+}
+
+static void cv131_badge_hook(int layer, int count, float x, float y, float w, float h) {
+    void *scene = cv131_scene;
+    if (scene && __builtin_return_address(0) == (void *)((char *)game_base + 0x16a68ec) &&
+        cv131_is_honor(scene)) {
+        count = *(int *)((char *)scene + 0x33c); /* pulls the Honor balance affords */
+        if (count > 100) count = 100;
+        *(int *)((char *)scene + 0x338) = count;
+    }
+    cv131_badge(layer, count, x, y, w, h);
+}
+
+static void cv131_count(void *state, int count) {
+    cv131_requested = count;
+    cv131_shown = 0;
+    cv131_orig_count(state, count);
+}
+
+static void cv131_done(void *scene) {
+    if (scene == cv131_shown) return;
+    if (!cv131_honor || cv131_requested < 2) {
+        cv131_orig_done(scene);
+        return;
+    }
+    char words[32];
+    int length = snprintf(words, sizeof(words), "%d units received", cv131_requested);
+    const cv131_string text = {sizeof(words) | 1, (uint64_t)length, words};
+    cv131_requested = 0;
+    cv131_shown = scene;
+    cv131_notice(scene, 100, &text, 1, -1); /* 100: the game's OK returns to the summon screen */
+}
+
 static void cv131_info(void *scene) {
     void *before = cv131_scene;
     cv131_scene = scene;
     cv131_gate = 0;
     cv131_orig_info(scene);
+    if (cv131_honor_price) cv131_honor = cv131_is_honor(scene);
     cv131_scene = before;
     cv131_gate = 0;
 }
@@ -244,6 +291,24 @@ static int cv131_bind(void) {
         cv130_swap(0x2857040, (void *)cv131_orig_child, (void *)cv131_child) &&
         cv130_swap(0x284f460, (void *)cv131_orig_info, (void *)cv131_info);
     logline(gems ? "PASS CV131: gem multi summon bound" : "NOTE CV131: gem multi summon inactive");
+    int hundred = gems;
+#define CV131_HONOR(var, name, offset) \
+    *(void **)(&var) = sym(game_handle, name, game_base); \
+    hundred = hundred && cv112_at((void *)var, offset)
+    CV131_HONOR(cv131_orig_count, "_ZN9UserState23setNumberOfGachaRequestEi", 0x124a27c);
+    CV131_HONOR(cv131_orig_done, "_ZN16GachaActionScene11updateEventEv", 0x16994a0);
+    CV131_HONOR(cv131_notice, "_ZN9GameScene17changeNoticeSceneEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEbi", 0x1608470);
+    CV131_HONOR(cv131_honor_price, "_ZN9GachaInfo18getNeedFriendPointEv", 0x126337c);
+#undef CV131_HONOR
+    hundred = hundred && cv112_word(0x16a68a0, 0x7100291fu) && /* the cap of 10 */
+        *(void **)((char *)game_base + 0x285cb40) == (void *)cv131_badge &&
+        *(void **)((char *)game_base + 0x2856730) == (void *)cv131_orig_count &&
+        *(void **)((char *)game_base + 0x277ef38) == (void *)cv131_orig_done &&
+        cv130_swap(0x2856730, (void *)cv131_orig_count, (void *)cv131_count) &&
+        cv130_swap(0x277ef38, (void *)cv131_orig_done, (void *)cv131_done) &&
+        cv130_swap(0x285cb40, (void *)cv131_badge, (void *)cv131_badge_hook);
+    if (!hundred) cv131_honor_price = 0;
+    logline(hundred ? "PASS CV131: honor 100 summon bound" : "NOTE CV131: honor 100 summon inactive");
     cv131_go_bind();
     logline(ready ? "PASS CV131: energy header bound" : "NOTE CV131: energy header inactive");
     return 1;

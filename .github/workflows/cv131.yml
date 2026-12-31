@@ -136,6 +136,7 @@ jobs:
           python3 tools/native_conversion/cv119/test_gem.py
           python3 tools/native_conversion/cv119/patch_server.py "$GITHUB_WORKSPACE/upstream"
           python3 tools/native_conversion/cv130/patch_server.py "$GITHUB_WORKSPACE/upstream"
+          python3 tools/native_conversion/cv131/patch_server.py "$GITHUB_WORKSPACE/upstream"
           git -C upstream diff -- server/gimuserver/gme/handlers/Mission.cpp > logs/cv117-energy.patch
           test -s logs/cv117-energy.patch
           # Clang requires external linkage for Glaze aggregate reflection's
