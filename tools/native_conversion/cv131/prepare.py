@@ -94,6 +94,10 @@ edit("adapter/sg/gumi/util/Cv47LocalDownloadManager.java",
      "    empty.setEntity(new ByteArrayEntity(new byte[0]));return empty;\n"
      "   }\n")
 
+# The named summon tiles were deleted on every launch, so the game fetched them again only when
+# first drawn and they stayed invisible until that screen was rebuilt. Keep them.
+edit("RuntimeSupport.java", "        NameTile.evictCached(a.getFilesDir(),3);\n", "")
+
 # "How to get": the native side reports the tapped material, Java lists the quests that drop it.
 adapter = "adapter/org/bravefrontier/cv29adapter/"
 edit(adapter + "NativeRoute.java", "    public static native void afterFrame();\n",
@@ -115,5 +119,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131018"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131019"))
 print("CV131 client generated")
