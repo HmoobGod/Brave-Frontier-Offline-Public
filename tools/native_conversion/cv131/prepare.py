@@ -249,7 +249,7 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131029"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131030"))
 # CV131: the client deletes its data tables when it decides to "refresh" them, and
 # its re-download fails offline. Put back any missing one from the pinned pack.
 edit('MstCatalog.java','    public byte[] read(int id)throws IOException{','''    int restore(File directory)throws IOException{

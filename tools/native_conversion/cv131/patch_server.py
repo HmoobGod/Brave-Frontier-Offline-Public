@@ -248,7 +248,7 @@ def speed(s):
 
 
 def parades(s):
-    """Golden God chances in the Jewel parades; a sure Rainbow Crystal ends Mega Metal Parade."""
+    """Golden God chances in the Jewel parades; Mega Metal Parade ends on a lone Rainbow Crystal."""
     anchor = "\tMissionStartResp resp{};"
     code = """\t// CV131: parade extras, applied after every other roll and capture rule.
 \t{
@@ -257,11 +257,12 @@ def parades(s):
 \t\tif (!missionRecord->stages.empty() && !missionRecord->stages.back().battle_monsters.empty())
 \t\t{
 \t\t\tauto& boss = missionRecord->stages.back().battle_monsters;
-\t\t\tbool present = false;
-\t\t\tfor (const auto& monster : boss)
-\t\t\t\tpresent = present || monster.unit_id == 50134;
-\t\t\tif (golden && !present && UnitArchiver::instance().contains(50134) && RandomUInt(1, 100) <= golden)
+\t\t\tsize_t at = 0;
+\t\t\twhile (at < boss.size() && boss[at].unit_id != 50134)
+\t\t\t\t++at;
+\t\t\tif (golden && at == boss.size() && UnitArchiver::instance().contains(50134) && RandomUInt(1, 100) <= golden)
 \t\t\t{
+\t\t\t\tat = 0;
 \t\t\t\tauto& god = boss.front();
 \t\t\t\tgod.id = 54851;
 \t\t\t\tgod.name = "Golden God";
@@ -271,15 +272,26 @@ def parades(s):
 \t\t\t\tgod.unit_drop_chance = 60;
 \t\t\t\tgod.zel_max_drop = 10000;
 \t\t\t}
+\t\t\tif (golden && at < boss.size())
+\t\t\t{
+\t\t\t\t// Golden God stands in the middle and is the only catch in this battle.
+\t\t\t\tstd::swap(boss.front(), boss[at]);
+\t\t\t\tconst char* spots[] = { "180:302", "120:248", "96:352" };
+\t\t\t\tfor (size_t i = 0; i < boss.size() && i < 3; ++i)
+\t\t\t\t\tboss[i].position = spots[i];
+\t\t\t\tfor (size_t i = 1; i < boss.size(); ++i)
+\t\t\t\t\tboss[i].unit_drop_chance = 0;
+\t\t\t}
 \t\t\tif (mission == 100614 && UnitArchiver::instance().contains(750006))
 \t\t\t{
 \t\t\t\tauto crystal = boss.front();
 \t\t\t\tcrystal.id = 9750006;
 \t\t\t\tcrystal.name = "Rainbow Crystal";
 \t\t\t\tcrystal.unit_id = crystal.unit_drop_id = 750006;
-\t\t\t\tcrystal.position = "96:352";
+\t\t\t\tcrystal.position = "180:302";
 \t\t\t\tcrystal.unit_drop_level = 1;
 \t\t\t\tcrystal.unit_drop_chance = 100;
+\t\t\t\tboss.clear();
 \t\t\t\tboss.push_back(std::move(crystal));
 \t\t\t}
 \t\t}
