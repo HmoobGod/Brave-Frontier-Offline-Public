@@ -106,9 +106,56 @@ edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP r
 # Vortex folder pictures: the server names three banners no archive holds, drawn here with their names.
 edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Paradise and Frogs"},{"collab","Collaborations"}};')
 edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;',
-     'if(file.startsWith("cv131_folder_")&&file.endsWith(".png")){\n            String folder=file.substring(13,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
+     'if(file.startsWith("cv131_folder_v2_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
 edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*13,")
-edit("StandIns.java", "background?632:band?150:440,art", "background?632:band?150:i>=10?180:440,art")
+edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,background?632:band?150:i>=10?200:440,art")
+
+# Folder banners: framed like the game's own (640 wide, clear margins), with units from each folder.
+edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","60133","50132","10452"},\n        {"paradise","10312","10313","50612"},\n        {"collab","30494 30493","40624","30654"}};')
+edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
+     r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
+        Bitmap bitmap=Bitmap.createBitmap(640,200,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        android.graphics.RectF box=new android.graphics.RectF(16,12,624,188);
+        int top=label.startsWith("Farm")?Color.rgb(36,120,60):label.startsWith("Para")?Color.rgb(32,110,170):Color.rgb(132,42,120);
+        canvas.save();
+        android.graphics.Path clip=new android.graphics.Path();
+        clip.addRoundRect(box,18,18,android.graphics.Path.Direction.CW);
+        canvas.clipPath(clip);
+        paint.setShader(new android.graphics.LinearGradient(0,12,0,188,top,Color.rgb(16,14,44),android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(box,paint);
+        paint.setShader(null);
+        float[] centres={105,535,450};
+        for(int i=(art==null?0:Math.min(art.length,3))-1;i>=0;i--){
+            Bitmap picture=android.graphics.BitmapFactory.decodeByteArray(art[i],0,art[i].length);
+            if(picture==null)continue;
+            float scale=Math.min(190f/picture.getHeight(),210f/picture.getWidth());
+            float w=picture.getWidth()*scale,h=picture.getHeight()*scale;
+            canvas.drawBitmap(picture,null,new android.graphics.RectF(centres[i]-w/2,188-h,centres[i]+w/2,188),paint);
+            picture.recycle();
+        }
+        canvas.restore();
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(10);paint.setColor(Color.rgb(214,166,54));canvas.drawRoundRect(box,18,18,paint);
+        paint.setStrokeWidth(3);paint.setColor(Color.rgb(255,236,160));canvas.drawRoundRect(box,18,18,paint);
+        paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(62);
+        float wide=paint.measureText(label);
+        if(wide>440)paint.setTextSize(62*440/wide);
+        float line=100-(paint.ascent()+paint.descent())/2;
+        paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeWidth(11);paint.setColor(Color.rgb(30,18,10));
+        canvas.drawText(label,320,line,paint);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(Color.rgb(255,247,214));
+        canvas.drawText(label,320,line,paint);
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        boolean ok=bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();
+        if(!ok)throw new java.io.IOException("folder tile");
+        return out.toByteArray();
+    }
+    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{
+        if(width==640&&height==200)return folder(label,art);
+""")
 
 # "How to get": the native side reports the tapped material, Java lists the quests that drop it.
 adapter = "adapter/org/bravefrontier/cv29adapter/"
@@ -131,5 +178,5 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131021"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131022"))
 print("CV131 client generated")

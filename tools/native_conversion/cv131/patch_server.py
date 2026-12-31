@@ -205,11 +205,11 @@ FOLDERS = r"""		{
 				m_areaMst.push_back(tile);
 				LOG_INFO << "CV131: Vortex folder " << name << " holds " << children.size() << " areas";
 			};
-			folder(131001, "Farming", "cv131_folder_farming.png", 9900,
-				{ 100001, areaOfMission(100000), areaOfMission(100310) });
-			folder(131002, "Paradise", "cv131_folder_paradise.png", 9800,
+			folder(131001, "Farming", "cv131_folder_v2_farming.png", 99999,
+				{ kParadeGardenAreaId, 100001, areaOfMission(100000), areaOfMission(100310) });
+			folder(131002, "Paradise", "cv131_folder_v2_paradise.png", 9800,
 				{ 101420, 102610, 102650, 102710 });
-			folder(131003, "Collaborations", "cv131_folder_collab.png", 9700,
+			folder(131003, "Collaborations", "cv131_folder_v2_collab.png", 9700,
 				{ 104000, 103900, 103400, 105900 });
 		}
 """
