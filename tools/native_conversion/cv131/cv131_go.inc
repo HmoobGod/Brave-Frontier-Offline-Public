@@ -30,6 +30,15 @@ static void (*cv131_go_orig_detail)(void *, void *, void *);
 static void *cv131_go_town;    /* village screen on its way to the Sphere List */
 static int cv131_go_to_spheres, cv131_go_town_frames;
 static int cv131_go_want, cv131_go_want_frames; /* quest waiting for the popup to close */
+typedef struct { uint64_t word[4]; } cv131_point; /* cocos2d::CCPoint: x at 0x18, y at 0x1c */
+static void (*cv131_go_orig_hide)(void *), (*cv131_go_orig_show)(void *), (*cv131_go_orig_areas)(void *);
+static void *(*cv131_go_layers)(void), *(*cv131_go_layer)(void *, int);
+static cv131_point (*cv131_go_scroll_get)(void *);
+static void (*cv131_go_scroll_set)(void *, cv131_point *);
+static void (*cv131_go_point_new)(cv131_point *, float, float), (*cv131_go_point_free)(cv131_point *);
+static cv131_point cv131_go_spot;       /* where the Sphere List was scrolled to */
+static int cv131_go_spot_saved, cv131_go_restore, cv131_go_restore_frames;
+static void *cv131_go_list;
 static void *cv131_go_jumped, *cv131_go_jumped_dungeon; /* quest screen opened from the list */
 static int cv131_go_from_evo, cv131_go_jumped_from_evo;
 
@@ -50,12 +59,14 @@ static int cv131_go_number(const void *string) { /* digits of a libc++ string */
 static void cv131_go_sphere(void *self, void *touch, void *event) {
     cv131_go_scene = self;
     cv131_go_from_evo = 0;
+    cv131_go_jumped = 0;
     cv131_go_orig_sphere(self, touch, event);
 }
 
 static void cv131_go_evo(void *self, void *touch, void *event) {
     cv131_go_scene = self;
     cv131_go_from_evo = 1;
+    cv131_go_jumped = 0;
     cv131_go_orig_evo(self, touch, event);
 }
 
@@ -89,11 +100,14 @@ static void cv131_go_notice(void *scene, int kind, const void *text, _Bool flag,
  * screen opened from the list, Back instead goes to the evolution unit list, or to the village
  * and on into the Sphere List, the way a player would get there. */
 static long cv131_go_back(void *self, void *touch, void *event) {
-    if (self == cv131_go_jumped && *(void **)((char *)self + 0x350) == cv131_go_jumped_dungeon &&
+    /* Any quest screen for that dungeon: coming back from the helper list makes a new one. */
+    if (cv131_go_jumped && *(void **)((char *)self + 0x350) == cv131_go_jumped_dungeon &&
         cv131_go_touched(self, -2000, touch)) {
         cv131_go_jumped = 0;
         cv131_go_town = 0;
         cv131_go_to_spheres = !cv131_go_jumped_from_evo;
+        cv131_go_restore = cv131_go_to_spheres && cv131_go_spot_saved;
+        cv131_go_list = 0;
         cv131_go_cancel_sound(self);
         cv131_go_base_layer(self);
         if (cv131_go_jumped_from_evo) cv131_go_change_id(self, 317);
@@ -105,18 +119,59 @@ static long cv131_go_back(void *self, void *touch, void *event) {
 
 static void cv131_go_village(void *self) {
     cv131_go_orig_town(self);
+    cv131_go_jumped = 0;
     if (cv131_go_to_spheres) {
         cv131_go_to_spheres = 0;
         cv131_go_town = self;
         cv131_go_town_frames = 20; /* let the village finish appearing */
+    } else {
+        cv131_go_restore = 0;
     }
+}
+
+/* Reaching an area list the normal way ends the trip that started at a material. */
+static void cv131_go_area_list(void *self) {
+    cv131_go_jumped = 0;
+    cv131_go_orig_areas(self);
+}
+
+static void cv131_go_list_hidden(void *self) {
+    if (*((unsigned char *)self + 0x378)) {
+        cv131_go_spot = cv131_go_scroll_get(cv131_go_layer(cv131_go_layers(), 2));
+        cv131_go_spot_saved = 1;
+    }
+    if (self == cv131_go_list) cv131_go_list = 0;
+    cv131_go_orig_hide(self);
+}
+
+static void cv131_go_list_shown(void *self) {
+    cv131_go_orig_show(self);
+    if (cv131_go_restore) {
+        cv131_go_list = self;
+        cv131_go_restore_frames = 0;
+    }
+}
+
+/* The Sphere List adds its rows a few per frame; scroll once they are all there. */
+static void cv131_go_scroll_back(void) {
+    const unsigned char *list = cv131_go_list;
+    cv131_go_restore_frames++;
+    if (cv131_go_restore_frames < 20 || (list[0x350] && cv131_go_restore_frames < 240)) return;
+    float x, y;
+    memcpy(&x, (const char *)&cv131_go_spot + 0x18, sizeof(x));
+    memcpy(&y, (const char *)&cv131_go_spot + 0x1c, sizeof(y));
+    cv131_point point;
+    cv131_go_point_new(&point, x, y);
+    cv131_go_scroll_set(cv131_go_layer(cv131_go_layers(), 2), &point);
+    cv131_go_point_free(&point);
+    cv131_go_list = 0;
+    cv131_go_restore = 0;
 }
 
 /* The evolve screen's material popup: a unit (type 1) or an item (type 2). */
 static void cv131_go_detail(void *self, void *id, void *type) {
+    /* The game passes nothing useful as `self` here; the screen is the one touchBegS recorded. */
     int number = cv131_go_number(id), kind = cv131_go_number(type);
-    cv131_go_scene = self;
-    cv131_go_from_evo = 1;
     cv131_go_orig_detail(self, id, type);
     if (number && (kind == 1 || kind == 2)) cv131_go_tapped = kind == 1 ? number : -number;
 }
@@ -195,6 +250,7 @@ JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNI
         cv131_go_town = 0;
         cv131_go_step_id(village, 901);
     }
+    if (cv131_go_list) cv131_go_scroll_back();
     if (request > 0) {
         cv131_go_want = request;
         cv131_go_want_frames = 0;
@@ -257,6 +313,15 @@ static void cv131_go_bind(void) {
     CV131_GO(cv131_go_change_id, "_ZN9GameScene22changeSceneWithSceneIDEi", 0x1609ca8);
     CV131_GO(cv131_go_orig_town, "_ZN14MyTownTopScene14onSceneVisibleEv", 0x18f1ee8);
     CV131_GO(cv131_go_orig_detail, "_ZN18UnitEvoDetailScene17setElemUnitDetailENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES6_", 0x1bf1d44);
+    CV131_GO(cv131_go_orig_hide, "_ZN21MyTownSphereListScene16onSceneInvisibleEv", 0x19034c8);
+    CV131_GO(cv131_go_orig_show, "_ZN21MyTownSphereListScene14onSceneVisibleEv", 0x19030b4);
+    CV131_GO(cv131_go_orig_areas, "_ZN19DungeonSelectScene214onSceneVisibleEv", 0x1852e24);
+    CV131_GO(cv131_go_layers, "_ZN9GameLayer6sharedEv", 0xfdfcf8);
+    CV131_GO(cv131_go_layer, "_ZN9GameLayer8getLayerEi", 0xfe00ac);
+    CV131_GO(cv131_go_scroll_get, "_ZN9ScrlLayer17getScrollPositionEv", 0xfdd1cc);
+    CV131_GO(cv131_go_scroll_set, "_ZN9ScrlLayer17setScrollPositionEN7cocos2d7CCPointE", 0xfdc938);
+    CV131_GO(cv131_go_point_new, "_ZN7cocos2d7CCPointC1Eff", 0x1efe3e8);
+    CV131_GO(cv131_go_point_free, "_ZN7cocos2d8CCObjectD2Ev", 0x1f01e00);
 #undef CV131_GO
     cv131_go_ready = cv112_word(0x190c228, 0x97cd525eu) && cv112_word(0x1bf02b4, 0x97c1d087u) &&
         cv112_word(0x19099e0, 0x97cd7930u) && cv112_word(0x190c360, 0x97cc7228u) &&
@@ -264,6 +329,9 @@ static void cv131_go_bind(void) {
         cv112_word(0x18a22d0, 0x1280f9e1u) && /* Back is object -2000 */
         *(void **)((char *)game_base + 0x27a9b60) == (void *)cv131_go_orig_town &&
         *(void **)((char *)game_base + 0x2863880) == (void *)cv131_go_orig_detail &&
+        *(void **)((char *)game_base + 0x27ab438) == (void *)cv131_go_orig_hide &&
+        *(void **)((char *)game_base + 0x27ab420) == (void *)cv131_go_orig_show &&
+        *(void **)((char *)game_base + 0x27a19d8) == (void *)cv131_go_orig_areas &&
         *(void **)((char *)game_base + 0x2867690) == (void *)cv131_go_orig_type &&
         *(void **)((char *)game_base + 0x2847d40) == (void *)cv131_go_orig_notice &&
         *(void **)((char *)game_base + 0x27ab8c0) == (void *)cv131_go_orig_sphere &&
@@ -278,7 +346,10 @@ static void cv131_go_bind(void) {
         cv130_swap(0x2847d40, (void *)cv131_go_orig_notice, (void *)cv131_go_notice) &&
         cv130_swap(0x27a4d20, (void *)cv131_go_orig_back, (void *)cv131_go_back) &&
         cv130_swap(0x27a9b60, (void *)cv131_go_orig_town, (void *)cv131_go_village) &&
-        cv130_swap(0x2863880, (void *)cv131_go_orig_detail, (void *)cv131_go_detail);
+        cv130_swap(0x2863880, (void *)cv131_go_orig_detail, (void *)cv131_go_detail) &&
+        cv130_swap(0x27ab438, (void *)cv131_go_orig_hide, (void *)cv131_go_list_hidden) &&
+        cv130_swap(0x27ab420, (void *)cv131_go_orig_show, (void *)cv131_go_list_shown) &&
+        cv130_swap(0x27a19d8, (void *)cv131_go_orig_areas, (void *)cv131_go_area_list);
 off:
     logline(cv131_go_ready ? "PASS CV131: how to get bound" : "NOTE CV131: how to get inactive");
 }
