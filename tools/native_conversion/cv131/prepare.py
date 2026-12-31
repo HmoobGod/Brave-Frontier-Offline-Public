@@ -249,5 +249,22 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131025"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131026"))
+# CV131: the client deletes its data tables when it decides to "refresh" them, and
+# its re-download fails offline. Put back any missing one from the pinned pack.
+edit('MstCatalog.java','    public byte[] read(int id)throws IOException{','''    int restore(File directory)throws IOException{
+        Path base=directory.toPath().toRealPath();int restored=0;
+        for(int i=0;i<entries.size();i++){Entry e=entries.get(i);Path target=base.resolve(e.name);
+            if(Files.isRegularFile(target,LinkOption.NOFOLLOW_LINKS)&&Files.size(target)==e.size)continue;
+            Path temp=base.resolve(e.name+".restore");
+            Files.write(temp,read(i));
+            Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+            restored++;
+        }return restored;
+    }
+    public byte[] read(int id)throws IOException{''')
+edit('OfflineResourcePolicy.java',' static int mstCount(){',''' static int restoreMst(java.io.File root)throws IOException{if(mst==null)throw new IOException("MST catalog unavailable");return mst.restore(root);}
+ static int mstCount(){''')
+edit('RuntimeSupport.java','OfflineResourcePolicy.installMst(LocalData.root(app));',
+     'OfflineResourcePolicy.installMst(LocalData.root(app));record("CV131: data tables restored="+OfflineResourcePolicy.restoreMst(app.getFilesDir()));')
 print("CV131 client generated")
