@@ -13,6 +13,7 @@ EVENT = "server/gimuserver/gme/handlers/DungeonEventUpdate.cpp"
 CACHE = "server/gimuserver/drogon/ServerCache.cpp"
 PERMIT = "server/gimuserver/gme/common/PermitPlace.cpp"
 KEYS = "server/gimuserver/gme/handlers/DungeonKey.cpp"
+INIT = "server/gimuserver/gme/handlers/Initialize.cpp"
 
 CAPTION = ("<center>[<color=255:255:0>Honor Summon</color>]<br>"
            "Evolution units, EXP crystals,<br>Burst, Type and SP Frogs<center>")
@@ -235,26 +236,33 @@ def area_refresh(s):
 
 
 def parades(s):
-    """Parade Garden needs no keys: every parade is open and permits all its tiers."""
-    s = once(s, "const bool live = tier > 0 && nowEpoch < until;", "const bool live = true; // CV131: no keys needed")
-    s = once(s, 'std::to_string(until - nowEpoch) + R"(")";', 'std::to_string(86399) + R"(")";')
+    """Parade Garden needs no keys: ordinary open dungeons with every tier permitted."""
+    start = s.index("const auto st = co_await db->execSqlCoro(", s.index("int32_t keyTierMissions = 0;"))
+    end = s.index("// A parade is ENTERABLE", start)
+    s = s[:start] + "// CV131: no keys, so no key window to read.\n\n            " + s[end:]
+    # No countdown: the client has no key list, so this is a plain enterable dungeon.
+    s = once(s, 'if (live)\n                paradeRow += R"(,"qY49LBjw":")" + std::to_string(until - nowEpoch) + R"(")";\n', "")
+    s = once(s, "if (!live)\n                continue;   // never bought, or the window has lapsed\n", "")
     return once(s, "if (rung.keysRequired != tier)\n                    continue;\n", "")
 
 
 def keys(s):
-    anchor = "// Derived, never stored"
-    return once(s, anchor,
-                "// CV131: no keys needed, so every parade reads as open at its top tier.\n"
-                "\t\trow.cnt = 86399;\n"
-                "\t\tfor (const auto& rung : gme::parseUsagePatternTiers(key.usage_pattern))\n"
-                "\t\t\trow.active_type = std::max(row.active_type, static_cast<uint32_t>(rung.activeType));\n\n"
-                "\t\t" + anchor)
+    """The game is never told about any keys: no key bar, chains or timers."""
+    body = "const UserIdentity identity)\n{\n\tconst auto& keyMst"
+    return once(s, body, "const UserIdentity identity)\n{\n"
+                "\tco_return std::vector<::UserDungeonKeyInfo>{}; // CV131: keys are not used\n"
+                "\tconst auto& keyMst")
+
+
+def initialize(s):
+    anchor = "InitializeResp resp = theServer()->cache().initializeResp();\n"
+    return once(s, anchor, anchor + "\tresp.dungeon_keys.clear(); // CV131: the server still knows the parades\n")
 
 
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh), (PERMIT, parades), (KEYS, keys)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh), (PERMIT, parades), (KEYS, keys), (INIT, initialize)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
