@@ -26,7 +26,7 @@ assert read("route.c").count("!cv124_refresh(") == 2 and "kind==CV64_LIGHT&&" no
 manifest = ET.fromstring(read("AndroidManifest.xml"))
 ns = "{http://schemas.android.com/apk/res/android}"
 assert manifest.attrib["package"] == "org.bravefrontier.offlinenative"
-assert manifest.attrib[ns+"versionCode"] == "131026"
+assert manifest.attrib[ns+"versionCode"] == "131027"
 assert manifest.attrib[ns+"versionName"] == "CV131"
 assert all(e.attrib.get(ns+"name") != "android.permission.INTERNET" for e in manifest if e.tag.startswith("uses-permission"))
 print("PASS CV131 generated-source isolation and inherited safeguards")

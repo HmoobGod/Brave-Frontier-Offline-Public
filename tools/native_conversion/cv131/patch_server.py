@@ -11,7 +11,7 @@ ARCHIVE = "server/gimuserver/archive/GachaArchiver.cpp"
 MISSION = "server/gimuserver/gme/handlers/Mission.cpp"
 EVENT = "server/gimuserver/gme/handlers/DungeonEventUpdate.cpp"
 CACHE = "server/gimuserver/drogon/ServerCache.cpp"
-PERMIT = "server/gimuserver/gme/common/PermitPlace.cpp"
+KEYS = "server/gimuserver/gme/handlers/DungeonKey.cpp"
 
 CAPTION = ("<center>[<color=255:255:0>Honor Summon</color>]<br>"
            "Evolution units, EXP crystals,<br>Burst, Type and SP Frogs<center>")
@@ -233,10 +233,16 @@ def area_refresh(s):
         '    co_return HandleResult::success("{\\"3SG2wX0R\\":" + areas + "}");\n')
 
 
+def keys(s):
+    """Unlimited parade keys: every read tops each key back up to its own maximum."""
+    anchor = "// Derived, never stored"
+    return once(s, anchor, "row.possession = static_cast<uint32_t>(key.possession_limit); // CV131: unlimited keys\n\n\t\t" + anchor)
+
+
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, mission), (CACHE, lambda s: folders(banners(s))), (EVENT, area_refresh), (KEYS, keys)):
         done[name] = edit((root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
