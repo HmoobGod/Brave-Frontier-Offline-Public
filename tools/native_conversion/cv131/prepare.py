@@ -20,7 +20,6 @@ shutil.copyfile(here / "cv131_energy.inc", out / "cv131_energy.inc")
 shutil.copyfile(here / "cv131_go.inc", out / "cv131_go.inc")
 shutil.copyfile(here / "cv131_repeat.inc", out / "cv131_repeat.inc")
 shutil.copyfile(here / "GoList.java", out / "GoList.java")
-shutil.copyfile(here / "SelectorPicker.java", out / "SelectorPicker.java")
 shutil.copyfile(here / "GameButton.java", out / "GameButton.java")
 # After cv129's grey face, which would otherwise replace the game style.
 edit("AutoFusionBar.java", "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);",
@@ -255,7 +254,7 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131035"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131036"))
 # Unit pictures for the How to get list, from the local game files.
 edit("ContentCatalog.java", "    private int standInBase()", "    byte[] named(String file){return picture(file);}\n    private int standInBase()")
 edit("OfflineResourcePolicy.java", " static int contentCount(){", " static byte[] picture(String file){ContentCatalog c=content;return c==null?null:c.named(file);}\n static int contentCount(){")

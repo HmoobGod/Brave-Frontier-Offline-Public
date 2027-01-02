@@ -12,7 +12,6 @@ MISSION = "server/gimuserver/gme/handlers/Mission.cpp"
 EVENT = "server/gimuserver/gme/handlers/DungeonEventUpdate.cpp"
 CACHE = "server/gimuserver/drogon/ServerCache.cpp"
 KEYS = "server/gimuserver/gme/handlers/DungeonKey.cpp"
-PICK = "server/gimuserver/gme/handlers/UnitSelectorGachaTicket.cpp"
 USERINFO = "server/gimuserver/gme/handlers/UserInfo.cpp"
 
 CAPTION = ("<center>[<color=255:255:0>Honor Summon</color>]<br>"
@@ -227,192 +226,17 @@ def area_refresh(s):
     """The game reloads its saved area table at every start, over the one sent at login.
     Send the server's table again with the event info the home screen asks for."""
     old = '    LOG_INFO << "UpdateEventInfo: " << json;\n    co_return HandleResult::success("{}");\n'
-    s = once(s, old,
+    return once(s, old,
         '    LOG_INFO << "UpdateEventInfo: " << json;\n'
-        '    const std::string pick = co_await gme::cv131AppPick(std::string(json));\n'
         '    std::string areas;\n'
         '    if (const auto error = glz::write_json(theServer()->cache().clientAreaMst(), areas); error)\n'
-        '        co_return HandleResult::success(pick.empty() ? std::string("{}") : pick);\n'
-        '    if (pick.size() > 2)\n'
-        '        co_return HandleResult::success(pick.substr(0, pick.size() - 1) + ",\\"3SG2wX0R\\":" + areas + "}");\n'
+        '        co_return HandleResult::success("{}");\n'
         '    co_return HandleResult::success("{\\"3SG2wX0R\\":" + areas + "}");\n')
-    anchor = "HANDLEF(UpdateEventInfo)"
-    return once(s, anchor, "namespace gme { drogon::Task<std::string> cv131AppPick(std::string json); }\n\n" + anchor)
-
-
-# App selector picker: the game's own picker screens have no layout files, so the app draws one.
-APP_PICK = r'''
-// CV131: the app's selector picker.  The app leaves "ticket unit type" in save/cv131_pick.txt
-// and asks the game to refresh; this runs on that request, so the unit arrives at once.
-namespace
-{
-std::string cv131Clean(std::string text)
-{
-	for (auto& c : text)
-		if (c == '\t' || c == '\n' || c == '\r') c = ' ';
-	return text;
-}
-} // namespace
-
-namespace gme
-{
-drogon::Task<std::string> cv131AppPick(std::string json)
-{
-	std::string reply;
-	try
-	{
-		SelectorReq req{};
-		if (const auto& ec = glz::read<glz::opts{ .error_on_unknown_keys = false }>(req, json); ec)
-			co_return reply;
-		const auto identity = (co_await gme::getUserIdentity(theDb(), req.login_info)).nonEmpty();
-
-		std::string dir;
-		const auto files = co_await theDb()->execSqlCoro("PRAGMA database_list;");
-		for (const auto& row : files)
-			if (row["name"].as<std::string>() == "main")
-				dir = row["file"].as<std::string>();
-		const auto slash = dir.find_last_of('/');
-		if (slash == std::string::npos)
-			co_return reply;
-		dir.resize(slash + 1);
-
-		auto selectors = theServer()->cache().unitSelectorGacha();
-		gme::applyWeeklySelector(selectors);
-
-		// Once: one of every selector ticket, so there is something to pick with.
-		co_await theDb()->execSqlCoro("CREATE TABLE IF NOT EXISTS cv131_app (key TEXT PRIMARY KEY);");
-		{
-			auto transaction = co_await gme::newTransaction(theDb());
-			const auto first = co_await transaction->execSqlCoro(
-				"INSERT INTO cv131_app (key) VALUES ('tickets:' || $1) ON CONFLICT(key) DO NOTHING RETURNING key;",
-				identity.userId);
-			if (!first.empty())
-				for (const auto& selector : selectors)
-					co_await transaction->execSqlCoro(
-						"INSERT INTO user_selector_tickets (user_id, ticket_id, count) VALUES ($1, $2, 1)"
-						" ON CONFLICT(user_id, ticket_id) DO UPDATE SET count = count + 1;",
-						identity.userId, std::to_string(selector.selector_id));
-		}
-
-		uint32_t ticket = 0, unit = 0, type = 0;
-		{
-			std::ifstream in(dir + "cv131_pick.txt");
-			if (in)
-				in >> ticket >> unit >> type;
-		}
-		std::remove((dir + "cv131_pick.txt").c_str());
-		std::string outcome;
-		if (ticket && unit)
-		{
-			if (type < 1 || type > kMaxPickableUnitType)
-				type = 1;
-			if (const auto* offer = gme::unitPickOffer(ticket))
-			{
-				const auto result = co_await redeemUnitPick(*offer, identity, unit, type);
-				if (!result.isError())
-				{
-					reply = result.successJson;
-					outcome = "ok";
-				}
-				else
-					outcome = "no\tYou need 50 gems, and the Unit Pick works once.";
-			}
-			else
-			{
-				const auto sel = std::find_if(selectors.begin(), selectors.end(),
-					[ticket](const UnitSelectorGachaMst& s)
-					{ return static_cast<uint32_t>(s.selector_id) == ticket; });
-				if (sel == selectors.end() || std::find(sel->unit_pool.begin(), sel->unit_pool.end(),
-						static_cast<int32_t>(unit)) == sel->unit_pool.end())
-					outcome = "no\tThat unit is not in this ticket.";
-				else
-				{
-					auto transaction = co_await gme::newTransaction(theDb());
-					try
-					{
-						const auto spent = co_await transaction->execSqlCoro(
-							"UPDATE user_selector_tickets SET count = count - 1"
-							" WHERE user_id = $1 AND ticket_id = $2 AND count >= 1 RETURNING count;",
-							identity.userId, std::to_string(ticket));
-						if (spent.empty())
-						{
-							transaction->rollback();
-							outcome = "no\tYou have no ticket left for that one.";
-						}
-						else
-						{
-							auto resp = co_await grantPick(transaction, identity, unit, type);
-							co_await gme::addUnitPickTickets(transaction, identity, *resp.selector_ticket_info);
-							std::string buffer;
-							if (const auto& ec = glz::write_json(resp, buffer); ec)
-								throw std::runtime_error("serialize");
-							reply = std::move(buffer);
-							outcome = "ok";
-						}
-					}
-					catch (...)
-					{
-						transaction->rollback();
-						throw;
-					}
-				}
-			}
-			std::ofstream(dir + "cv131_pick_result.txt", std::ios::trunc) << outcome;
-		}
-
-		// What the app lists: ticket, title, gem cost, unit, unit name.
-		std::map<int32_t, std::string> names;
-		for (const auto& mst : theServer()->cache().unitMst())
-			names[static_cast<int32_t>(mst.id)] = mst.unit_name;
-		std::ofstream out(dir + "cv131_selectors.tmp", std::ios::trunc);
-		const auto list = [&](int64_t id, const std::string& title, int32_t cost, const auto& pool)
-		{
-			for (const auto member : pool)
-			{
-				const auto name = names.find(static_cast<int32_t>(member));
-				if (name != names.end())
-					out << id << '\t' << cv131Clean(title) << '\t' << cost << '\t' << member
-						<< '\t' << cv131Clean(name->second) << '\n';
-			}
-		};
-		const auto held = co_await theDb()->execSqlCoro(
-			"SELECT ticket_id FROM user_selector_tickets WHERE user_id = $1 AND count >= 1;", identity.userId);
-		for (const auto& selector : selectors)
-			for (const auto& row : held)
-				if (row["ticket_id"].as<std::string>() == std::to_string(selector.selector_id))
-					list(selector.selector_id, selector.name, 0, selector.unit_pool);
-		if (!(co_await gme::unitPickUsed(theDb(), identity)))
-			for (int32_t id = 9001; id <= 9024; ++id)
-				if (const auto* offer = gme::unitPickOffer(id))
-					list(id, "Unit Pick: " + offer->label, gme::kUnitPickPrice, offer->pool);
-		out.close();
-		std::rename((dir + "cv131_selectors.tmp").c_str(), (dir + "cv131_selectors.tsv").c_str());
-	}
-	catch (const std::exception& e)
-	{
-		LOG_ERROR << "CV131 app pick: " << e.what();
-	}
-	catch (...)
-	{
-		LOG_ERROR << "CV131 app pick failed";
-	}
-	co_return reply;
-}
-} // namespace gme
-'''
-
-
-def app_pick(s):
-    anchor = "HANDLEF(UnitSelectorGachaTicket)"
-    if anchor not in s or "redeemUnitPick(" not in s:
-        raise ValueError("Unexpected selector handler")
-    s = once(s, "#include <algorithm>\n", "#include <algorithm>\n#include <cstdio>\n#include <fstream>\n#include <map>\n")
-    return s + APP_PICK
 
 
 def pick_tiles(s):
     """The game's picker screen has no layout file and crashes, so no rail tile may lead to a
-    selector gate (the app has its own picker). Runs on the finished reply."""
+    selector gate. Runs on the finished reply."""
     start = s.index("co_await gme::addUnitPick(")
     anchor = "const auto& ec2 = glz::write_json(resp, buffer);"
     at = s.index(anchor, start)
@@ -517,7 +341,7 @@ def apply(root):
     root = pathlib.Path(root)
     done = {}
     for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: parades(mission(s))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
-                       (PICK, app_pick), (USERINFO, pick_tiles), (GACHA, pick_tiles)):
+                       (USERINFO, pick_tiles), (GACHA, pick_tiles)):
         done[name] = edit(done[name] if name in done else (root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
