@@ -117,11 +117,11 @@ edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,back
 
 # The frame is cut from a real area banner in the local archive (its name plate is dropped).
 edit("ContentCatalog.java", 'byte[] picture=picture("unit_ills_full_"+unit+".png");',
-     'byte[] picture=picture(unit.startsWith("sp_")?unit:"unit_ills_full_"+unit+".png");')
+     'byte[] picture=picture(unit.startsWith("sp_")||unit.endsWith(".jpg")?unit:"unit_ills_full_"+unit+".png");')
 # Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
 # (640 wide with clear margins). Farming and Paradise show their monsters facing each other on a sunburst.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","10647","51187","60317"},\n        {"star4","sp_quest_banner_worldcollabo.png","50775","10875","20515"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","10647","51187","60317","dungeon_battle_80050.jpg"},\n        {"star4","sp_quest_banner_worldcollabo.png","50775","10875","20515","dungeon_battle_80026.jpg"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,224,Bitmap.Config.ARGB_8888);
@@ -129,11 +129,11 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         android.graphics.RectF box=new android.graphics.RectF(30,37,610,193);
         if(label.startsWith("7")||label.startsWith("4"))canvas.translate(-20,0); // the summon rail sits right of centre
-        Bitmap frame=null;java.util.List<Bitmap> units=new java.util.ArrayList<>();
+        Bitmap frame=null,scene=null;java.util.List<Bitmap> units=new java.util.ArrayList<>();
         for(int i=0;art!=null&&i<art.length;i++){
             Bitmap picture=android.graphics.BitmapFactory.decodeByteArray(art[i],0,art[i].length);
             if(picture==null)continue;
-            if(picture.getWidth()==640&&picture.getHeight()==224&&frame==null)frame=picture;else units.add(picture);
+            if(picture.getWidth()==640&&picture.getHeight()==224&&frame==null)frame=picture;else if(picture.getWidth()==640&&picture.getHeight()==440)scene=picture;else units.add(picture);
         }
         if(frame!=null){
             // Top half of the real frame, then the same mirrored downwards.
@@ -151,13 +151,17 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         canvas.clipPath(clip);
         if(burst){
             paint.setColor(gold?Color.rgb(196,110,10):omni?Color.rgb(150,24,40):lower?Color.rgb(14,84,146):Color.rgb(62,24,150));canvas.drawRect(box,paint);
-            // Soft glow in the middle, then rays and sparkles.
-            for(int i=12;i>0;i--){
+            // Star gates show battle scenery; the others a soft glow and rays. All get sparkles.
+            if(scene!=null){
+                canvas.drawBitmap(scene,new android.graphics.Rect(0,40,640,212),box,paint);
+                canvas.drawColor(Color.argb(40,0,0,0));scene.recycle();
+            }
+            for(int i=12;scene==null&&i>0;i--){
                 paint.setColor(gold?Color.argb(34,255,246,170):omni?Color.argb(9,255,246,170):Color.argb(lower?9:34,170,250,255));
                 canvas.drawRoundRect(new android.graphics.RectF(320-i*24,115-i*9,320+i*24,115+i*9),i*9,i*9,paint);
             }
             paint.setColor(Color.argb(60,255,255,235));
-            for(int i=0;i<18;i++){
+            for(int i=0;scene==null&&i<18;i++){
                 double turn=i*Math.PI/9;
                 android.graphics.Path ray=new android.graphics.Path();
                 ray.moveTo(320,115);
