@@ -276,6 +276,65 @@ def farm_buff(s):
                 "\t\t\t\t\tqty += (qty * 25 + std::random_device{}() % 100) / 100;\n")
 
 
+def hit_drops(s):
+    """Items a monster carried in chests drop from hits instead, as the client supports."""
+    s = "#include <cmath>\n#include <format>\n#include <map>\n" + s
+    s = once(s, "\tif (!MissionArchiver::populatePacket(*missionRecord, resp.mission_num)\n",
+             r"""	// CV131: item drops on hits.  Each drop check picks one of the monster's
+	// items, so about ten checks per monster are shared between them.  Without
+	// drop boosts this averages about what the chests paid.
+	auto served = *missionRecord;
+	std::map<std::pair<uint32_t, uint32_t>, std::string> hitItems;
+	for (size_t stageIdx = 0; stageIdx < served.stages.size(); ++stageIdx)
+		for (size_t monsterIdx = 0; monsterIdx < served.stages[stageIdx].battle_monsters.size(); ++monsterIdx)
+		{
+			auto& monster = served.stages[stageIdx].battle_monsters[monsterIdx];
+			double total = 0;
+			std::map<std::string, std::pair<double, uint32_t>> items; // weight, most per monster
+			for (const auto& drop : monster.treasure_drops)
+			{
+				if (drop.weight == 0 || drop.amount == 0)
+					continue;
+				total += drop.weight;
+				if (drop.target_type != 4 || drop.target_id.empty())
+					continue;
+				auto& item = items[drop.target_id];
+				item.first += drop.weight;
+				item.second = std::max(item.second, static_cast<uint32_t>(drop.amount));
+			}
+			if (items.empty() || monster.treasure_chest_chance == 0)
+				continue;
+			std::string encoded;
+			const double exponent = std::min(1.0, items.size() / 10.0);
+			for (const auto& [id, item] : items)
+			{
+				const double chance = std::min(1.0, monster.treasure_chest_chance / 100.0 * item.first / total);
+				// The client rolls 1..100, so a value of v comes up (v-1)/99 of the time.
+				const double perCheck = 1.0 + 99.0 * (1.0 - std::pow(1.0 - chance, exponent));
+				if (!encoded.empty())
+					encoded += ',';
+				encoded += std::format("{:.2f}:{}:{}", perCheck, id, item.second);
+			}
+			hitItems[{ static_cast<uint32_t>(stageIdx + 1), static_cast<uint32_t>(monsterIdx) }] = encoded;
+			std::erase_if(monster.treasure_drops, [](const auto& drop) { return drop.target_type == 4; });
+		}
+
+	if (!MissionArchiver::populatePacket(served, resp.mission_num)
+""")
+    return once(s, "\t\tco_return HandleResult::error(\"Archive error\", \"Unable to populate mission start response\");\n\t}\n",
+                "\t\tco_return HandleResult::error(\"Archive error\", \"Unable to populate mission start response\");\n\t}\n"
+                "\tfor (auto& row : resp.battle_monster_groups)\n"
+                "\t\tif (const auto found = hitItems.find({ row.battle_monster_group_id, row.group_order }); found != hitItems.end())\n"
+                "\t\t\trow.item_drop = found->second;\n")
+
+
+def drop_field(s):
+    return once(s, 'doc "Encoded unit drop data for this monster."\n    }\n',
+                'doc "Encoded unit drop data for this monster."\n    }\n\n'
+                '    field item_drop type=str {\n        key "i30R8TAs"\n'
+                '        doc "Items dropped by hits: chance:item_id:max, comma separated."\n    }\n')
+
+
 def once(s, old, new):
     if s.count(old) != 1:
         raise ValueError(f"Unexpected server source near: {old[:70]!r}")
@@ -618,9 +677,10 @@ def parades(s):
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: farm_buff(pin(parades(mission(s))))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: hit_drops(farm_buff(pin(parades(mission(s)))))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
                        (USERINFO, pick_tiles), (GACHA, pick_tiles),
-                       (FRIENDS, friends), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get)):
+                       (FRIENDS, friends), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get),
+                       ("server/packet-generator/assets/net/mission.kdl", drop_field)):
         done[name] = edit(done[name] if name in done else (root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)
