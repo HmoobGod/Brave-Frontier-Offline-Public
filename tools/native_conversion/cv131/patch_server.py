@@ -411,9 +411,24 @@ def hit_drops(s):
     """Items a monster carried in chests drop from hits instead, as the client supports."""
     s = "#include <cmath>\n#include <format>\n#include <map>\n" + s
     s = once(s, "\tif (!MissionArchiver::populatePacket(*missionRecord, resp.mission_num)\n",
-             r"""	// CV131: item drops on hits.  Each drop check picks one of the monster's
-	// items, so about ten checks per monster are shared between them.  Without
-	// drop boosts this averages about what the chests paid.
+             r"""	// CV131: item drops on hits.  Which monsters carry which items is rolled here
+	// and sent as certain drops, so the amount does not grow with the hit count.
+	// Per clear this is 1.35 times what the chests paid; 2.15 times with the farm
+	// friend or her as leader (with her +25% at quest end that makes twice as much).
+	bool farmDrops = req.start_info.reinforce_user_id == "DCF00001";
+	if (!farmDrops)
+	{
+		const auto identity = (co_await gme::getUserIdentity(theDb(), req.login_info)).nonEmpty();
+		const auto leader = co_await theDb()->execSqlCoro(
+			"SELECT u.unit_id FROM user_decks d"
+			" JOIN user_units u ON u.user_id = d.user_id AND u.user_unit_id = d.user_unit_id"
+			" WHERE d.user_id = $1 AND d.deck_type = 1 AND d.deck_num = $2 AND d.member_type = 0;",
+			identity.userId, req.start_info.deck_num);
+		farmDrops = !leader.empty() && leadingNumber(leader[0]["unit_id"].as<std::string>()) == 830118;
+	}
+	const double dropFactor = farmDrops ? 2.15 : 1.35;
+	std::mt19937 dropRng{ std::random_device{}() };
+	std::uniform_real_distribution<double> dropRoll(0.0, 1.0);
 	auto served = *missionRecord;
 	std::map<std::pair<uint32_t, uint32_t>, std::string> hitItems;
 	for (size_t stageIdx = 0; stageIdx < served.stages.size(); ++stageIdx)
@@ -421,7 +436,7 @@ def hit_drops(s):
 		{
 			auto& monster = served.stages[stageIdx].battle_monsters[monsterIdx];
 			double total = 0;
-			std::map<std::string, std::pair<double, uint32_t>> items; // weight, most per monster
+			std::map<std::string, std::pair<double, uint32_t>> items; // weight, amount per drop
 			for (const auto& drop : monster.treasure_drops)
 			{
 				if (drop.weight == 0 || drop.amount == 0)
@@ -436,17 +451,20 @@ def hit_drops(s):
 			if (items.empty() || monster.treasure_chest_chance == 0)
 				continue;
 			std::string encoded;
-			const double exponent = std::min(1.0, items.size() / 10.0);
 			for (const auto& [id, item] : items)
 			{
-				const double chance = std::min(1.0, monster.treasure_chest_chance / 100.0 * item.first / total);
-				// The client rolls 1..100, so a value of v comes up (v-1)/99 of the time.
-				const double perCheck = 1.0 + 99.0 * (1.0 - std::pow(1.0 - chance, exponent));
+				const double expected = monster.treasure_chest_chance / 100.0 * item.first / total * dropFactor;
+				auto copies = static_cast<uint32_t>(expected);
+				if (dropRoll(dropRng) < expected - copies)
+					++copies;
+				if (copies == 0)
+					continue;
 				if (!encoded.empty())
 					encoded += ',';
-				encoded += std::format("{:.2f}:{}:{}", perCheck, id, item.second);
+				encoded += std::format("100.00:{}:{}", id, copies * item.second);
 			}
-			hitItems[{ static_cast<uint32_t>(stageIdx + 1), static_cast<uint32_t>(monsterIdx) }] = encoded;
+			if (!encoded.empty())
+				hitItems[{ static_cast<uint32_t>(stageIdx + 1), static_cast<uint32_t>(monsterIdx) }] = encoded;
 			std::erase_if(monster.treasure_drops, [](const auto& drop) { return drop.target_type == 4; });
 		}
 

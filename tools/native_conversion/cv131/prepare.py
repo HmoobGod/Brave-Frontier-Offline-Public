@@ -315,7 +315,7 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131043"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131044"))
 # Unit pictures for the How to get list, from the local game files.
 edit("ContentCatalog.java", "    private int standInBase()", "    byte[] named(String file){return picture(file);}\n    private int standInBase()")
 edit("OfflineResourcePolicy.java", " static int contentCount(){", " static byte[] picture(String file){ContentCatalog c=content;return c==null?null:c.named(file);}\n static int contentCount(){")
