@@ -157,10 +157,11 @@ const std::vector<DevFriend>& devFriends()
 				out.push_back(FriendRow{ g_pinnedId, unit->name, base, 0, 0 });
 	}
 ''')
-    return s
+    return strongest(s)
 
 
 def friends_header(s):
+    s = unit_fields(s)
     return once(s, "const std::vector<DevFriend>& devFriends();\n",
         "const std::vector<DevFriend>& devFriends();\n\n"
         "/*! CV131: redraw the computer-run helpers, keeping the pinned one. */\n"
@@ -168,6 +169,9 @@ def friends_header(s):
 
 
 def friend_get(s):
+    s = helper_cards(s)
+    s = once(s, "#include <gimuserver/gme/common/Friends.hpp>\n",
+             "#include <gimuserver/gme/common/Friends.hpp>\n#include <gimuserver/gme/common/ExtraSkills.hpp>\n")
     return once(s, "    ::FriendGetResp resp{};\n\n    // THE ROSTER",
                 "    ::FriendGetResp resp{};\n    gme::reshuffleHelpers(); // CV131\n\n    // THE ROSTER")
 
@@ -176,6 +180,81 @@ def pin(s):
     return once(s, "\tif ((co_await gme::helperLeader(theDb(), identity, helperId)).unit_id != 0)\n\t\tco_return helperId;\n",
                 "\tif ((co_await gme::helperLeader(theDb(), identity, helperId)).unit_id != 0)\n\t{\n"
                 "\t\tgme::pinHelper(helperId); // CV131\n\t\tco_return helperId;\n\t}\n")
+
+
+def strongest(s):
+    """Computer-run helpers at their best; the first AI friend is a farming leader."""
+    s = once(s, "#include <algorithm>\n",
+             "#include <gimuserver/gme/common/ExtraSkills.hpp>\n"
+             "#include <gimuserver/gme/common/OmniPlus.hpp>\n#include <algorithm>\n")
+    s = once(s, "out.unit_id = chainFormAtRarity(row.base_unit_id, peak.rarity);",
+             "out.unit_id = chainFormAtRarity(row.base_unit_id, chainTopRarity(row.base_unit_id));")
+    start = s.index("\t// A level near the player's, decided once")
+    end = s.index("\tconst auto maxLv = std::max(mst->max_lv, 1);", start)
+    s = s[:start] + "\tout.level = std::max(mst->max_lv, 1); // CV131: max level\n\n" + s[end:]
+    s = once(s, "\tout.sbb_lvl = out.sbb_id != 0 ? 10 : 0;\n",
+             "\tout.sbb_lvl = out.sbb_id != 0 ? 10 : 0;\n" + r"""
+	// CV131: full imps, and Omni+3 with its raised caps for omni units.
+	out.omni = mst->rarity >= 8 ? kOmniPlusMaxLevel : 0;
+	const auto bonus = omniImpBonus(mst->cost, out.omni);
+	for (size_t i = 0; i < 4; ++i)
+		out.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];
+""")
+    s = once(s, "\tout.level = std::clamp(peak.level + jitter(rng), 1, maxLv);\n\n", "")
+    # Only chains that end in an omni form, so every drawn helper can be Omni+3.
+    s = once(s, "chainTopRarity(candidate) >= std::max(5, bestRarity)", "chainTopRarity(candidate) >= 8")
+    s = once(s, "if (chainTopRarity(base) < peak.rarity)\n\t\t\tcontinue;", "if (chainTopRarity(base) < 8)\n\t\t\tcontinue;")
+    # The farming friend: Doombringer Azurai with Fairy Fate and Yue'yuan, listed first.
+    s = once(s, "\t\t// CV131: the computer-run friends field a new unit after each reshuffle.\n\t\tif (",
+             r"""		if (entry.friend_id == "DCF00001")
+		{
+			if (const auto unit = archivedUnit(810337))
+			{
+				entry.base_unit_id = 810337;
+				entry.handle_name = "Farm - " + unit->name;
+				entry.favorite = 1;
+				// Farming spheres, found by name in the item table.  Two spheres
+				// of the same type cannot be worn together.
+				const auto& items = theServer()->cache().itemMst();
+				int32_t firstType = 0;
+				const auto wear = [&](std::initializer_list<const char*> names) {
+					for (const char* name : names)
+						for (const auto& item : items)
+							if (item.sphere_type > 0 && item.sphere_type != firstType && item.name == name)
+							{
+								if (firstType == 0) firstType = item.sphere_type;
+								return static_cast<int32_t>(item.id);
+							}
+					return 0;
+				};
+				if (const auto id = wear({ "Fairy Fate", "Stroke of Luck", "Fairy Fortune" })) entry.sphere_1 = id;
+				if (const auto id = wear({ "Yue'yuan", "Stroke of Luck", "Lucky Crescent" })) entry.sphere_2 = id;
+				LOG_INFO << "Friends: farm spheres " << entry.sphere_1 << " / " << entry.sphere_2;
+			}
+		}
+
+		// CV131: the computer-run friends field a new unit after each reshuffle.
+		if (entry.friend_id != "DCF00001" && """)
+    fields = "".join(f"\t\tfi.ext_{n:<5} = unit.imp[{i}];\n" for i, n in enumerate(("hp", "atk", "def", "heal")))
+    return once(s, "\t\tfi.base_heal       = unit.base_rec;\n",
+                "\t\tfi.base_heal       = unit.base_rec;\n" + fields)
+
+
+def unit_fields(s):
+    return once(s, "\tint32_t sbb_lvl = 1;\n};", "\tint32_t sbb_lvl = 1;\n\tint32_t omni = 0;\n\tint32_t imp[4] = { 0, 0, 0, 0 };\n};")
+
+
+def helper_cards(s):
+    old = [line for line in s.splitlines() if line.strip().startswith("ri.base_heal") and "unit.base_rec" in line]
+    if len(old) != 2:
+        raise ValueError("Unexpected helper cards")
+    for line in set(old):
+        pad = line[:len(line) - len(line.lstrip())]
+        extra = "".join(f"\n{pad}ri.ext_{n} = unit.imp[{i}];" for i, n in enumerate(("hp", "atk", "def", "heal")))
+        extra += f"\n{pad}ri.omni_level = unit.omni;"
+        extra += f"\n{pad}ri.extra_passive_skill_id = gme::unitOwnExtraSkill(static_cast<uint32_t>(unit.unit_id));"
+        s = s.replace(line, line + extra)
+    return s
 
 
 def once(s, old, new):
