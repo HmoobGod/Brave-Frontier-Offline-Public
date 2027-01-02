@@ -231,11 +231,30 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(8);paint.setColor(Color.rgb(214,166,54));
             canvas.drawRoundRect(box,10,10,paint);paint.setStyle(Paint.Style.FILL);
         }
-        paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(58);
+        paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(omni||lower?48:58);
         float wide=paint.measureText(label);
         float most=burst?380:500;
-        if(wide>most)paint.setTextSize(58*most/wide);
-        float line=(omni||lower?150:115)-(paint.ascent()+paint.descent())/2;
+        if(wide>most)paint.setTextSize(paint.getTextSize()*most/wide);
+        float line=(omni||lower?165:115)-(paint.ascent()+paint.descent())/2;
+        if(omni||lower){
+            // The name melts into the scenery: a fade at the foot, a soft shadow and colors from the picture.
+            int dark=omni?Color.rgb(40,4,2):Color.rgb(3,16,40);
+            Paint fade=new Paint();
+            fade.setShader(new android.graphics.LinearGradient(0,120,0,193,dark&0x00ffffff,dark&0x00ffffff|0xd2000000,
+                android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(30,120,610,193,fade);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(5);paint.setColor(dark);
+            paint.setShadowLayer(12,0,0,dark);
+            canvas.drawText(label,320,line,paint);
+            paint.clearShadowLayer();
+            paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);
+            paint.setShader(new android.graphics.LinearGradient(0,line+paint.ascent(),0,line,
+                omni?Color.rgb(255,240,190):Color.rgb(244,253,255),omni?Color.rgb(255,132,40):Color.rgb(110,190,255),
+                android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawText(label,320,line,paint);
+            paint.setShader(null);
+        }else{
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeWidth(burst?16:10);paint.setColor(Color.rgb(40,14,10));
         canvas.drawText(label,320,line,paint);
@@ -245,6 +264,7 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
             Color.rgb(255,250,200),Color.rgb(255,160,20),android.graphics.Shader.TileMode.CLAMP));
         canvas.drawText(label,320,line,paint);
         paint.setShader(null);
+        }
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
         boolean ok=bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();
         if(!ok)throw new java.io.IOException("folder tile");
