@@ -79,6 +79,105 @@ def helper():
         "}\n\n")
 
 
+FRIENDS = "server/gimuserver/gme/common/Friends.cpp"
+FRIENDS_H = "server/gimuserver/gme/common/Friends.hpp"
+FRIEND_GET = "server/gimuserver/gme/handlers/FriendGet.cpp"
+
+
+def shuffle_state(s):
+    return once(s, "std::vector<SphereRow> g_spheres;\n",
+        "std::vector<SphereRow> g_spheres;\n" + r'''
+// CV131: helpers are redrawn on every list reload. The one last taken on a quest stays,
+// so Quest Repeat can keep it.
+std::atomic<uint32_t> g_shuffle{ std::random_device{}() };
+std::mutex g_pinLock;
+std::string g_pinnedId;
+int32_t g_pinnedBase = 0;
+std::map<std::string, int32_t> g_shownBase;
+''')
+
+
+def friends(s):
+    s = shuffle_state(s)
+    s = once(s, "#include <algorithm>\n",
+             "#include <algorithm>\n#include <atomic>\n#include <map>\n#include <mutex>\n")
+    s = once(s, "const std::vector<DevFriend>& devFriends()\n",
+        r'''void reshuffleHelpers()
+{
+	++g_shuffle;
+}
+
+void pinHelper(const std::string& helperId)
+{
+	std::lock_guard<std::mutex> lock(g_pinLock);
+	const auto shown = g_shownBase.find(helperId);
+	g_pinnedId = helperId;
+	g_pinnedBase = shown == g_shownBase.end() ? 0 : shown->second;
+}
+
+const std::vector<DevFriend>& devFriends()
+''')
+    # The seeded AI friends change units too. Nothing is written to the save.
+    s = once(s, "\t\t// STALE: this friend's species cannot reach",
+        r'''		// CV131: the computer-run friends field a new unit after each reshuffle.
+		if (entry.is_dev == 0 && entry.friend_id.rfind("DCF", 0) == 0 && !g_chainBases.empty())
+		{
+			std::lock_guard<std::mutex> lock(g_pinLock);
+			int32_t base = entry.friend_id == g_pinnedId ? g_pinnedBase : 0;
+			std::seed_seq seed{ static_cast<uint32_t>(std::hash<std::string>{}(entry.friend_id)),
+								g_shuffle.load() };
+			std::mt19937 rng(seed);
+			std::uniform_int_distribution<size_t> pick(0, g_chainBases.size() - 1);
+			for (int32_t tries = 0; base == 0 && tries < 400; ++tries)
+			{
+				const auto candidate = g_chainBases[pick(rng)];
+				if (chainTopRarity(candidate) >= std::max(5, bestRarity)
+					&& std::none_of(roster.begin(), roster.end(),
+						[candidate](const FriendRow& r) { return r.base_unit_id == candidate; }))
+					base = candidate;
+			}
+			if (const auto unit = base ? archivedUnit(base) : std::nullopt)
+			{
+				entry.base_unit_id = base;
+				entry.handle_name = unit->name;
+				g_shownBase[entry.friend_id] = base;
+			}
+		}
+
+		// STALE: this friend's species cannot reach''')
+    # The other Summoners.
+    s = once(s, "static_cast<uint32_t>(std::hash<std::string>{}(day)) };\n\tstd::mt19937 rng(seed);\n\tstd::uniform_int_distribution<size_t> pick(0, g_chainBases.size() - 1);\n",
+        "static_cast<uint32_t>(std::hash<std::string>{}(day)), g_shuffle.load() };\n"
+        "\tstd::mt19937 rng(seed);\n\tstd::uniform_int_distribution<size_t> pick(0, g_chainBases.size() - 1);\n" + r'''
+	{
+		std::lock_guard<std::mutex> lock(g_pinLock);
+		const auto base = strangerChainBase(g_pinnedId);
+		if (base != 0 && std::find(claimed.begin(), claimed.end(), base) == claimed.end())
+			if (const auto unit = archivedUnit(base))
+				out.push_back(FriendRow{ g_pinnedId, unit->name, base, 0, 0 });
+	}
+''')
+    return s
+
+
+def friends_header(s):
+    return once(s, "const std::vector<DevFriend>& devFriends();\n",
+        "const std::vector<DevFriend>& devFriends();\n\n"
+        "/*! CV131: redraw the computer-run helpers, keeping the pinned one. */\n"
+        "void reshuffleHelpers();\nvoid pinHelper(const std::string& helperId);\n")
+
+
+def friend_get(s):
+    return once(s, "    ::FriendGetResp resp{};\n\n    // THE ROSTER",
+                "    ::FriendGetResp resp{};\n    gme::reshuffleHelpers(); // CV131\n\n    // THE ROSTER")
+
+
+def pin(s):
+    return once(s, "\tif ((co_await gme::helperLeader(theDb(), identity, helperId)).unit_id != 0)\n\t\tco_return helperId;\n",
+                "\tif ((co_await gme::helperLeader(theDb(), identity, helperId)).unit_id != 0)\n\t{\n"
+                "\t\tgme::pinHelper(helperId); // CV131\n\t\tco_return helperId;\n\t}\n")
+
+
 def once(s, old, new):
     if s.count(old) != 1:
         raise ValueError(f"Unexpected server source near: {old[:70]!r}")
@@ -421,8 +520,9 @@ def parades(s):
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: parades(mission(s))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
-                       (USERINFO, pick_tiles), (GACHA, pick_tiles)):
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: pin(parades(mission(s)))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
+                       (USERINFO, pick_tiles), (GACHA, pick_tiles),
+                       (FRIENDS, friends), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get)):
         done[name] = edit(done[name] if name in done else (root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
         (root / name).write_text(text)

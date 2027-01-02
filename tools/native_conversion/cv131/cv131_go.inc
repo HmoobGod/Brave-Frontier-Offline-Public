@@ -325,7 +325,40 @@ JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNI
     return tapped;
 }
 
+/* Leader skill of a helper who is not a friend. The game asks "is this a friend?" before it
+ * turns the skill on, in battle and on the squad previews; those callers are told yes. Every
+ * other caller (the add-as-friend prompt, Honor) still gets the real answer. */
+static int (*cv131_ld_orig)(void *, void *);
+static int cv131_ld_friend(void *list, void *id) {
+    static const uintptr_t asks[] = {
+        0x115a940, /* PlayerUnit::initializeStatus(ReinforcementInfo) */
+        0x188de90, 0x1890a40, 0x1890a78, /* MissionCheckScroll */
+        0x1874420, 0x1876e1c, 0x1876e54, /* AnotherMissionCheckScroll */
+        0x1a87308, 0x1a8bd00, 0x1a8bd38, /* NewTrialMissionCheckScroll */
+    };
+    uintptr_t from = (uintptr_t)__builtin_return_address(0) - (uintptr_t)game_base;
+    for (size_t i = 0; i < sizeof(asks) / sizeof(asks[0]); i++)
+        if (from == asks[i]) return 1;
+    return cv131_ld_orig(list, id);
+}
+
+static void cv131_ld_bind(void) {
+    static const uintptr_t asks[] = {0x115a93c, 0x188de8c, 0x1890a3c, 0x1890a74, 0x187441c,
+                                     0x1876e18, 0x1876e50, 0x1a87304, 0x1a8bcfc, 0x1a8bd34};
+    int ready;
+    *(void **)(&cv131_ld_orig) = sym(game_handle,
+        "_ZN14FriendInfoList11existTypeOKENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE",
+        game_base);
+    ready = cv112_at((void *)cv131_ld_orig, 0x12607cc);
+    /* Each listed call must still be a branch to the friend check's stub at 0xc64030. */
+    for (size_t i = 0; ready && i < sizeof(asks) / sizeof(asks[0]); i++)
+        ready = cv112_word(asks[i], 0x94000000u | ((uint32_t)((0xc64030 - (int64_t)asks[i]) >> 2) & 0x03ffffffu));
+    ready = ready && cv130_swap(0x2865758, (void *)cv131_ld_orig, (void *)cv131_ld_friend);
+    logline(ready ? "PASS CV131: helper leader skill bound" : "NOTE CV131: helper leader skill inactive");
+}
+
 static void cv131_go_bind(void) {
+    cv131_ld_bind();
     cv131_rp_bind();
     cv131_lb_bind();
     cv131_in_bind();
