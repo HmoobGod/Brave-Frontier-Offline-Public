@@ -328,6 +328,50 @@ edit("cv127_auto.inc", "pass < (want == 3 ? 2 : 1); pass++)", "pass < (want == 3
 edit("cv127_auto.inc", "} else if (cv127_kind(*u) != want) continue;",
      "} else if (cv127_kind(*u) != want) continue;\n        if (want == 0 && cv127_arton(*u) != (pass == 0)) continue;")
 
+# Auto Frog: Sphere Frog, then Burst Emperor, then the other Burst Frogs, stopping once BB/SBB are covered.
+edit("cv127_auto.inc", "static void cv127_pick(void *scene, int want) {", """/* Burst levels a Burst Frog gives; 0 for anything else (SP and omni frogs stay with Auto SP). */
+static int cv127_burst(void *unit) {
+    cv121_str (*unit_id)(void *) = (cv121_str (*)(void *))(*(void ***)unit)[0x90 / 8];
+    cv121_str id = unit_id(unit);
+    size_t len;
+    const char *text = cv121_text(&id, &len);
+    int omni = len == 6 && !memcmp(text, "75000", 5);
+    void *mst = cv127_mst(cv127_msts(), id);
+    int levels = !omni && mst ? cv127_adjust(mst) : 0;
+    cv121_free(&id);
+    return levels > 0 ? levels : 0;
+}
+
+/* Burst levels the base unit can still gain: BB and SBB each stop at 10. */
+static int cv127_burst_room(void *unit) {
+    void **vt = *(void ***)unit;
+    int room = 0;
+    for (int k = 0; k < 2; k++) {
+        cv121_str (*skill_id)(void *) = (cv121_str (*)(void *))vt[(k ? 0xd0 : 0xc0) / 8];
+        int (*skill_lv)(void *) = (int (*)(void *))vt[(k ? 0x50 : 0x40) / 8];
+        cv121_str id = skill_id(unit);
+        size_t len;
+        const char *text = cv121_text(&id, &len);
+        int has = len > 0 && !(len == 1 && text[0] == '0');
+        cv121_free(&id);
+        if (!has) break;
+        int lv = skill_lv(unit);
+        room += 10 - (lv < 1 ? 1 : lv > 10 ? 10 : lv);
+    }
+    return room;
+}
+
+static void cv127_pick(void *scene, int want) {""")
+edit("cv127_auto.inc", "pass < (want == 3 || want == 0 ? 2 : 1); pass++)", "pass < (want == 3 || want == 0 ? 2 : want == 1 ? 3 : 1); pass++)")
+edit("cv127_auto.inc", "if (frog) break; /*", "if (frog && pass == 0) break; /*")
+edit("cv127_auto.inc", "} else if (cv127_kind(*u) != want) continue;",
+     """} else if (want == 1 && pass) {
+            int levels = cv127_burst(*u), picked = 0;
+            if (!base || !levels || (pass == 1) != (levels > 4)) continue;
+            for (void **s = first; s < end; s++) picked += cv127_burst(*s);
+            if (picked >= cv127_burst_room(base)) break;
+        } else if (cv127_kind(*u) != want) continue;""")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
