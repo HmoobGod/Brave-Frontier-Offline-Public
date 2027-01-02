@@ -88,6 +88,9 @@ def once(s, old, new):
 def gacha(s):
     if "// CV131:" in s:
         raise ValueError("Already patched")
+    # Omni units (rarity 8) have no summon animation of their own; use the 7 star one.
+    s = once(s, "\tif (effects.empty())\n\t{\n",
+             "\tif (effects.empty() && rarity > 7)\n\t\treturn getGachaEffect(7);\n\n\tif (effects.empty())\n\t{\n")
     s = once(s, "} // namespace\n\nHANDLEF(GachaAction)", helper() + "} // namespace\n\nHANDLEF(GachaAction)")
     s = once(s, "\tif (count > maxCount)\n",
              "\tif (count > (req.gacha_action_info.gacha_id == kHonorGate && maxCount > 1\n"
@@ -103,7 +106,52 @@ def gacha(s):
     return s
 
 
+# The summon pools come from the game's own files on the phone, so they are filtered at start.
+STAR_POOLS = r'''	// CV131: summon banners give 4-6 star units only; gate 99100 gives 7 star and Omni only.
+	{
+		std::vector<GachaPull> mid, top;
+		for (const auto& [id, unit] : UnitArchiver::instance().all())
+		{
+			GachaPull pull{};
+			pull.unit_id = id;
+			pull.weight = 1;
+			if (unit.rarity >= 4 && unit.rarity <= 6)
+				mid.push_back(pull);
+			else if (unit.rarity == 7 || unit.rarity == 8)
+				top.push_back(pull);
+		}
+		for (auto& record : records)
+		{
+			const auto row = std::find_if(gachas.begin(), gachas.end(),
+				[&record](const GachaMst& g) { return static_cast<uint32_t>(g.id) == record.id; });
+			if (record.id == 1000 || row == gachas.end() || row->need_friend_point > 0)
+				continue; // Honor Summon and friend-point gates keep their pools
+			std::erase_if(record.pool, [](const GachaPull& pull) {
+				const auto unit = UnitArchiver::instance().lookup(pull.unit_id);
+				return !unit || unit->rarity < 4 || unit->rarity > 6;
+			});
+			if (record.pool.empty())
+				record.pool = mid;
+		}
+		const auto rare = std::find_if(records.begin(), records.end(),
+			[](const GachaRecord& r) { return r.id == 2000; });
+		if (rare != records.end() && !top.empty())
+		{
+			GachaRecord record = *rare;
+			record.id = 99100;
+			record.pool = top;
+			record.caption_msg = "<center>[<color=255:255:0>7 Star and Omni Summon</color>]<br>Only 7 star and Omni units<center>";
+			record.detail_msg = "<center>Only 7 star and Omni units<center>";
+			records.push_back(std::move(record));
+		}
+	}
+
+'''
+
+
 def archive(s):
+    s = once(s, "\tcache_.clear();\n\tcache_.reserve(records.size());\n",
+             STAR_POOLS + "\tcache_.clear();\n\tcache_.reserve(records.size());\n")
     old = "\tmst.detail_msg = record.detail_msg.value_or(gachaMst.detail_msg);\n"
     return once(s, old, old +
                 "\tif (record.id == 1000) // CV131: the banner text names the new pool\n"
@@ -139,6 +187,27 @@ def banners(s):
     old = ('m_gachaListRsp.gacha_categories = forge::LoadMst<GachaCategoryCache>'
            '(mstRoot, "gacha_category_mst.json").data;\n')
     return once(s, old, old +
+        "\t\t{\n"
+        "\t\t\t// CV131: the 7 star and Omni gate, priced like the Rare Summon, first on the rail.\n"
+        "\t\t\tauto& rows = m_initrsp.gachas;\n"
+        "\t\t\tauto& rail = m_gachaListRsp.gacha_categories;\n"
+        "\t\t\tconst auto rare = std::find_if(rows.begin(), rows.end(), [](const auto& g) { return g.id == 2000; });\n"
+        "\t\t\tif (rare != rows.end() && !rail.empty())\n"
+        "\t\t\t{\n"
+        "\t\t\t\tauto row = *rare;\n"
+        "\t\t\t\trow.id = 99100;\n"
+        '\t\t\t\trow.name = "7 Star and Omni Summon";\n'
+        "\t\t\t\trows.push_back(row);\n"
+        "\t\t\t\tauto tile = rail.front();\n"
+        "\t\t\t\tfor (const auto& other : rail)\n"
+        '\t\t\t\t\tif (("," + other.gacha_id_list + ",").find(",2000,") != std::string::npos)\n'
+        "\t\t\t\t\t\ttile = other;\n"
+        "\t\t\t\ttile.id = 1310001;\n"
+        "\t\t\t\ttile.disp_order = 1;\n"
+        '\t\t\t\ttile.gacha_id_list = "99100";\n'
+        "\t\t\t\trail.push_back(tile);\n"
+        "\t\t\t}\n"
+        "\t\t}\n"
         "\t\t{\n"
         "\t\t\t// CV131: make sure a summon banner opens the Honor Summon (gate 1000).\n"
         "\t\t\tauto& tiles = m_gachaListRsp.gacha_categories;\n"
