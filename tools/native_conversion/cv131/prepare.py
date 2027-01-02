@@ -311,11 +311,28 @@ edit("gameplay_sequence.inc", " if(cv111_aux(b))return ready;\n",
 edit("route.c", "(kind>=CV123_CHALLENGE_BASE&&kind<=CV123_FRIEND_FAVORITE))return phase==0?",
      "(kind>=CV123_CHALLENGE_BASE&&kind<=CV123_FRIEND_FAVORITE)||(kind>=CV131_FG_INFO&&kind<=CV131_FG_RESTART))return phase==0?")
 
+
+# Auto Imp takes Almighty Imp Arton (50612) before the single-stat imps.
+edit("cv127_auto.inc", "static void cv127_pick(void *scene, int want) {", """static int cv127_arton(void *unit) {
+    cv121_str (*unit_id)(void *) = (cv121_str (*)(void *))(*(void ***)unit)[0x90 / 8];
+    cv121_str id = unit_id(unit);
+    size_t len;
+    const char *text = cv121_text(&id, &len);
+    int yes = len == 5 && !memcmp(text, "50612", 5);
+    cv121_free(&id);
+    return yes;
+}
+
+static void cv127_pick(void *scene, int want) {""")
+edit("cv127_auto.inc", "pass < (want == 3 ? 2 : 1); pass++)", "pass < (want == 3 || want == 0 ? 2 : 1); pass++)")
+edit("cv127_auto.inc", "} else if (cv127_kind(*u) != want) continue;",
+     "} else if (cv127_kind(*u) != want) continue;\n        if (want == 0 && cv127_arton(*u) != (pass == 0)) continue;")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131045"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131046"))
 # Unit pictures for the How to get list, from the local game files.
 edit("ContentCatalog.java", "    private int standInBase()", "    byte[] named(String file){return picture(file);}\n    private int standInBase()")
 edit("OfflineResourcePolicy.java", " static int contentCount(){", " static byte[] picture(String file){ContentCatalog c=content;return c==null?null:c.named(file);}\n static int contentCount(){")
