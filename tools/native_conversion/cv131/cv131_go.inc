@@ -357,8 +357,53 @@ static void cv131_ld_bind(void) {
     logline(ready ? "PASS CV131: helper leader skill bound" : "NOTE CV131: helper leader skill inactive");
 }
 
+/* The user's SP prices for Zeruiah's options and 10 points for her item drop, matching the
+ * server (patch_server.py sp_prices). */
+static cv131_image (*cv131_sp_id)(void *);
+static int (*cv131_sp_cost_orig)(void *);
+static cv131_image (*cv131_sp_param_orig)(void *);
+
+static int cv131_sp_number(void *skill) {
+    cv131_image id = cv131_sp_id(skill);
+    int number = cv131_go_number(&id);
+    if (id.word[0] & 1) free((void *)(uintptr_t)id.word[2]);
+    return number;
+}
+
+static int cv131_sp_cost(void *skill) {
+    switch (cv131_sp_number(skill)) {
+    case 750003: case 620000: return 5;
+    case 1000010054: case 1000010051: return 20;
+    case 1000010150: return 10;
+    default: return cv131_sp_cost_orig(skill);
+    }
+}
+
+static cv131_image cv131_sp_param(void *skill) {
+    cv131_image value = cv131_sp_param_orig(skill);
+    unsigned char *raw = (unsigned char *)&value;
+    if (cv131_sp_number(skill) == 1000010049 && !(raw[0] & 1)) { /* short string, in place */
+        static const char ten[] = "0,0,10,0,0";
+        raw[0] = (sizeof(ten) - 1) << 1;
+        memcpy(raw + 1, ten, sizeof(ten));
+    }
+    return value;
+}
+
+static void cv131_sp_bind(void) {
+    *(void **)(&cv131_sp_id) = sym(game_handle, "_ZN10FESkillMst11getFeSkillIDEv", game_base);
+    *(void **)(&cv131_sp_cost_orig) = sym(game_handle, "_ZN10FESkillMst9getNeedBPEv", game_base);
+    *(void **)(&cv131_sp_param_orig) = sym(game_handle, "_ZN10FESkillMst15getProcessParamEv", game_base);
+    int ready = cv112_at((void *)cv131_sp_id, 0x138cec8) && cv112_at((void *)cv131_sp_cost_orig, 0x138d038) &&
+        cv112_at((void *)cv131_sp_param_orig, 0x138d0d0);
+    ready = ready && cv130_swap(0x28746d8, (void *)cv131_sp_cost_orig, (void *)cv131_sp_cost) &&
+        cv130_swap(0x284e628, (void *)cv131_sp_param_orig, (void *)cv131_sp_param);
+    logline(ready ? "PASS CV131: Zeruiah SP prices bound" : "NOTE CV131: Zeruiah SP prices inactive");
+}
+
 static void cv131_go_bind(void) {
     cv131_ld_bind();
+    cv131_sp_bind();
     cv131_rp_bind();
     cv131_lb_bind();
     cv131_in_bind();

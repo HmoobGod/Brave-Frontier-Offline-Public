@@ -272,14 +272,17 @@ static std::string helperEnhancements(int32_t unitId, int32_t budget)
 	{
 		if (node.unit_id != unitId)
 			continue;
-		std::string text = node.description;
-		std::transform(text.begin(), text.end(), text.begin(),
-			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		const auto has = [&text](const char* word) { return text.find(word) != std::string::npos; };
-		int rank = 3;
-		if (has("all parameters") || has("全パラメータ") || has("全ステータス")) rank = 0;
-		else if (has("spark") || has("スパーク")) rank = 1;
-		else if (has("ailment") || has("状態異常")) rank = 2;
+		int rank = 3; // by the skill's passive codes: 1 stats, 31 spark, 4 ailments
+		for (const auto& skill : cache.feSkillMst())
+			if (skill.id == node.skill_id)
+			{
+				const auto effect = skill.effect_type.substr(0, skill.effect_type.find('@'));
+				const auto process = skill.process_type.substr(0, skill.process_type.find('@'));
+				if (effect == "1" && process == "1") rank = 0;
+				else if (effect == "1" && process == "31") rank = 1;
+				else if (effect == "1" && process == "4") rank = 2;
+				break;
+			}
 		nodes.emplace_back(rank, &node);
 	}
 	std::sort(nodes.begin(), nodes.end(), [](const auto& a, const auto& b) {
@@ -321,40 +324,6 @@ static std::string helperEnhancements(int32_t unitId, int32_t budget)
 	return bought.str();
 }
 
-// CV131: the SP the player picked for the farm friend (Infinity Starsage
-// Zeruiah): both 10 SP stat boosts, item drop, ailment block, SBB elemental,
-// BB gauge refill, OD gauge and the leader skill's EXP boost.  The player set
-// their own prices, so the normal SP limit is not applied to this helper.
-static std::string farmEnhancements(int32_t unitId)
-{
-	const auto& cache = theServer()->cache();
-	gme::FeSkillSet bought;
-	for (const auto& node : cache.unitFeSkillMst())
-	{
-		if (node.unit_id != unitId)
-			continue;
-		std::string text = node.description;
-		std::transform(text.begin(), text.end(), text.begin(),
-			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		const auto has = [&text](const char* word) { return text.find(word) != std::string::npos; };
-		const bool od = has("od gauge") || has("odゲージ") || has("オーバードライブ");
-		for (const auto& skill : cache.feSkillMst())
-		{
-			if (skill.id != node.skill_id)
-				continue;
-			const auto sp = skill.need_bp;
-			if (sp == 10 || sp == 80
-				|| (sp == 20 && (has("item") || has("アイテム") || has("ailment") || has("状態異常")
-					|| has("element") || has("属性")))
-				|| (sp == 30 && (od || has("gauge") || has("ゲージ"))))
-				bought.add(std::to_string(node.category_id), std::to_string(node.skill_id));
-			break;
-		}
-	}
-	LOG_INFO << "Friends: farm SP nodes " << bought.size();
-	return bought.str();
-}
-
 FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
 {""")
     # The farm friend's SP is the player's own choice.
@@ -362,7 +331,7 @@ FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
              "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n"
              "\tif (out.omni > 0 && row.friend_id != \"DCF00001\")\n\t\tout.fe = helperEnhancements(out.unit_id, 100 + omniSpStep(mst->cost, 1)"
              " + omniSpStep(mst->cost, 2) + omniSpStep(mst->cost, 3));\n"
-             "\telse if (out.unit_id == 830118 && row.friend_id == \"DCF00001\")\n\t\tout.fe = farmEnhancements(out.unit_id);\n")
+             "\telse if (out.unit_id == 830118 && row.friend_id == \"DCF00001\")\n\t\tout.fe = \"1@750003:620000/7@1000010049/8@7020001/11@1000010050:1000010051:1000010150:1000010054\"; // CV131: the player's picks\n")
     # Mark of Spire plus a second sphere of another type, found by name.
     start = s.index("FriendSpheres rollFriendSpheres(const std::string& seedKey, int32_t maxRarity)\n{")
     end = s.index("\n\treturn out;\n}\n", start)
@@ -394,6 +363,20 @@ FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
                 "\tco_return HelperLeader{ lent.unit_id, lent.fe };")
 
 
+def sp_prices(s):
+    """The user's SP prices for Zeruiah's options, and 10 points for her item drop
+    (the client makes the same changes in cv131_go.inc)."""
+    load = 'm_feSkillMst = forge::LoadMst<FeSkillMstCache>(mstRoot, "fe_skill_mst.json").data;\n'
+    return once(s, load, load + r"""		for (auto& skill : m_feSkillMst) // CV131
+		{
+			if (skill.id == 750003 || skill.id == 620000) skill.need_bp = 5;
+			else if (skill.id == 1000010054 || skill.id == 1000010051) skill.need_bp = 20;
+			else if (skill.id == 1000010150) skill.need_bp = 10;
+			else if (skill.id == 1000010049) skill.process_param = "0,0,10,0,0";
+		}
+""")
+
+
 def farm_buff(s):
     """Clearing with the farming friend pays +200% EXP, +70% Zel and Karma, +25% items."""
     s = once(s, "const auto rewardZel = req.battle_result.zel + (payClear ? missionRecord->zel : 0);",
@@ -421,9 +404,6 @@ def hit_drops(s):
 	// items, so about ten checks per monster are shared between them.  Without
 	// drop boosts this averages about what the chests paid.
 	auto served = *missionRecord;
-	// Zeruiah's item-drop SP gives 2 points in the client's table; the user
-	// wants 10, so the other 8 are added to the chances when she is borrowed.
-	const double farmPoints = req.start_info.reinforce_user_id == "DCF00001" ? 8.0 : 0.0;
 	std::map<std::pair<uint32_t, uint32_t>, std::string> hitItems;
 	for (size_t stageIdx = 0; stageIdx < served.stages.size(); ++stageIdx)
 		for (size_t monsterIdx = 0; monsterIdx < served.stages[stageIdx].battle_monsters.size(); ++monsterIdx)
@@ -450,7 +430,7 @@ def hit_drops(s):
 			{
 				const double chance = std::min(1.0, monster.treasure_chest_chance / 100.0 * item.first / total);
 				// The client rolls 1..100, so a value of v comes up (v-1)/99 of the time.
-				const double perCheck = std::min(100.0, farmPoints + 1.0 + 99.0 * (1.0 - std::pow(1.0 - chance, exponent)));
+				const double perCheck = 1.0 + 99.0 * (1.0 - std::pow(1.0 - chance, exponent));
 				if (!encoded.empty())
 					encoded += ',';
 				encoded += std::format("{:.2f}:{}:{}", perCheck, id, item.second);
@@ -817,7 +797,7 @@ def parades(s):
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: hit_drops(farm_buff(pin(parades(mission(s)))))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: hit_drops(farm_buff(pin(parades(mission(s)))))), (CACHE, lambda s: sp_prices(speed(folders(banners(s))))), (EVENT, area_refresh), (KEYS, keys),
                        (USERINFO, pick_tiles), (GACHA, pick_tiles),
                        (FRIENDS, lambda s: helper_gear(friends(s))), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get),
                        ("server/packet-generator/assets/net/mission.kdl", drop_field)):
