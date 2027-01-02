@@ -2,6 +2,16 @@ package org.bravefrontier.cv29activity;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.TextView;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.SpannableStringBuilder;
@@ -43,6 +53,7 @@ public final class GoList {
 
     private static final class Row implements Comparable<Row> {
         final int mission; final String quest,monster; final double chance;
+        int unit; // the monster's unit, for its picture
         String area="",dungeon=""; // filled on the render thread when the row is shown
         Row(int mission,String quest,String monster,double chance){
             this.mission=mission;this.quest=quest;this.monster=monster;this.chance=chance;
@@ -235,15 +246,51 @@ public final class GoList {
         }
         AlertDialog.Builder box=new AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle((showLocked?"Locked":"Unlocked")+" ("+rows.size()+")")
-            .setItems(lines,(dialog,which)->{
-                if(showLocked)say("Quest not unlocked yet");
-                else request.set(rows.get(which).mission);
-            })
             .setNegativeButton("Close",null);
+        box.setAdapter(new ArrayAdapter<CharSequence>(box.getContext(),android.R.layout.select_dialog_item,android.R.id.text1,lines){
+            @Override public View getView(int position,View old,ViewGroup parent){
+                TextView view=(TextView)super.getView(position,old,parent);
+                Drawable face=face(getContext(),rows.get(position).unit);
+                view.setCompoundDrawables(face,null,null,null);
+                view.setCompoundDrawablePadding((int)(10*getContext().getResources().getDisplayMetrics().density));
+                return view;
+            }
+        },(dialog,which)->{
+            if(showLocked)say("Quest not unlocked yet");
+            else request.set(rows.get(which).mission);
+        });
         final List<Row> other=showLocked?open:locked;
         if(!other.isEmpty())box.setNeutralButton((showLocked?"Show unlocked (":"Show locked (")+other.size()+")",
             (dialog,which)->show(open,locked,!showLocked));
         box.show();
+    }
+    private static final Map<Integer,Bitmap> faces=new HashMap<>(); // main thread only
+    /** The monster's unit picture from the game's own files; an empty space when there is none. */
+    private static Drawable face(Context context,int unit){
+        int side=(int)(48*context.getResources().getDisplayMetrics().density);
+        Bitmap picture=faces.get(unit);
+        if(picture==null&&unit>0&&!faces.containsKey(unit)){
+            byte[] bytes=OfflineResourcePolicy.picture("unit_ills_thum_"+unit+".png");
+            if(bytes==null&&StandIns.assets!=null)try(java.io.InputStream in=StandIns.assets.open("unit_ills_thum_"+unit+".png")){
+                picture=BitmapFactory.decodeStream(in);
+            }catch(IOException missing){picture=null;}
+            if(bytes==null&&picture==null)bytes=OfflineResourcePolicy.picture("unit_ills_full_"+unit+".png");
+            if(bytes!=null)picture=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+            if(picture!=null){ // keep only a small copy
+                float scale=side/(float)Math.max(picture.getWidth(),picture.getHeight());
+                if(scale<1)picture=Bitmap.createScaledBitmap(picture,Math.max(1,Math.round(picture.getWidth()*scale)),
+                    Math.max(1,Math.round(picture.getHeight()*scale)),true);
+            }
+            faces.put(unit,picture);
+        }
+        Drawable face=picture==null?new ColorDrawable(0):new BitmapDrawable(context.getResources(),picture);
+        int wide=side,tall=side;
+        if(picture!=null){ // keep the picture's shape
+            int long_=Math.max(picture.getWidth(),picture.getHeight());
+            wide=side*picture.getWidth()/long_;tall=side*picture.getHeight()/long_;
+        }
+        face.setBounds((side-wide)/2,0,(side-wide)/2+wide,tall);
+        return face;
     }
     private static void span(SpannableStringBuilder line,String text,Object style){
         int from=line.length();
@@ -271,6 +318,7 @@ public final class GoList {
         int id=0;String name="";
         Map<Integer,Double> miss=new HashMap<>();
         Map<Integer,String> who=new HashMap<>();
+        Map<Integer,Integer> looks=new HashMap<>();
         in.beginObject();
         while(in.hasNext()){
             String key=in.nextName();
@@ -283,7 +331,7 @@ public final class GoList {
                     while(in.hasNext()){
                         if(in.nextName().equals("battle_monsters")){
                             in.beginArray();
-                            while(in.hasNext())monster(in,miss,who);
+                            while(in.hasNext())monster(in,miss,who,looks);
                             in.endArray();
                         }else in.skipValue();
                     }
@@ -296,17 +344,22 @@ public final class GoList {
         for(Map.Entry<Integer,Double> drop:miss.entrySet()){
             List<Row> rows=found.get(drop.getKey());
             if(rows==null){rows=new ArrayList<>();found.put(drop.getKey(),rows);}
-            rows.add(new Row(id,name,who.get(drop.getKey()),1-drop.getValue()));
+            Row row=new Row(id,name,who.get(drop.getKey()),1-drop.getValue());
+            Integer look=looks.get(drop.getKey());
+            row.unit=look==null?0:look;
+            rows.add(row);
             if(rows.size()>KEEP*3)trim(rows);
         }
     }
-    private static void monster(JsonReader in,Map<Integer,Double> miss,Map<Integer,String> who)throws IOException{
-        String name="";int unit=0;double unitChance=0,chest=0,total=0;
+    private static void monster(JsonReader in,Map<Integer,Double> miss,Map<Integer,String> who,
+                                Map<Integer,Integer> looks)throws IOException{
+        String name="";int unit=0,face=0;double unitChance=0,chest=0,total=0;
         List<int[]> items=new ArrayList<>();
         in.beginObject();
         while(in.hasNext()){
             String key=in.nextName();
             if(key.equals("name"))name=in.nextString();
+            else if(key.equals("unit_id"))face=number(in);
             else if(key.equals("unit_drop_id"))unit=number(in);
             else if(key.equals("unit_drop_chance"))unitChance=number(in)/100.0;
             else if(key.equals("treasure_chest_chance"))chest=number(in)/100.0;
@@ -329,14 +382,15 @@ public final class GoList {
             }else in.skipValue();
         }
         in.endObject();
-        add(miss,who,unit,unitChance,name);
-        for(int[] item:items)add(miss,who,-item[0],chest*item[1]/total,name);
+        add(miss,who,looks,unit,unitChance,name,face);
+        for(int[] item:items)add(miss,who,looks,-item[0],chest*item[1]/total,name,face);
     }
-    private static void add(Map<Integer,Double> miss,Map<Integer,String> who,int key,double chance,String name){
+    private static void add(Map<Integer,Double> miss,Map<Integer,String> who,Map<Integer,Integer> looks,
+                            int key,double chance,String name,int face){
         if(key==0||chance<=0)return;
         Double before=miss.get(key);
         miss.put(key,(before==null?1:before)*(1-Math.min(1,chance)));
-        if(!who.containsKey(key))who.put(key,name);
+        if(!who.containsKey(key)){who.put(key,name);looks.put(key,face);}
     }
     /** A whole number, whether written as a number or as text; 0 for anything else. */
     private static int number(JsonReader in)throws IOException{

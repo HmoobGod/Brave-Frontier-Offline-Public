@@ -255,6 +255,10 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     s = p.read_text()
     assert "CV130" in s, name
     p.write_text(s.replace("CV130", "CV131").replace("130001", "131033"))
+# Unit pictures for the How to get list, from the local game files.
+edit("ContentCatalog.java", "    private int standInBase()", "    byte[] named(String file){return picture(file);}\n    private int standInBase()")
+edit("OfflineResourcePolicy.java", " static int contentCount(){", " static byte[] picture(String file){ContentCatalog c=content;return c==null?null:c.named(file);}\n static int contentCount(){")
+
 # CV131: the client deletes its data tables when it decides to "refresh" them, and
 # its re-download fails offline. Put back any missing one from the pinned pack.
 edit('MstCatalog.java','    public byte[] read(int id)throws IOException{','''    int restore(File directory)throws IOException{

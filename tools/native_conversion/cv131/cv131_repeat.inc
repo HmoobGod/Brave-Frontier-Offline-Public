@@ -256,3 +256,41 @@ static void cv131_lb_bind(void) {
 off:
     logline("NOTE CV131: skill label fix inactive");
 }
+
+/* Summons: go straight to the unit reveal, as if the door animation's script had finished.
+ * The script gets one frame first, so it is set up before the game closes it. */
+static _Bool (*cv131_in_done)(void *), (*cv131_in_tutorial)(void *);
+static void *(*cv131_in_user)(void);
+static void *cv131_in_seen;
+static int cv131_in_frames;
+
+static _Bool cv131_in_finished(void *engine) {
+    _Bool done = cv131_in_done(engine);
+    /* 0x169d0c4: the return address of the summon animation screen's own check. */
+    if (__builtin_return_address(0) != (void *)((char *)game_base + 0x169d0c4)) return done;
+    if (done || cv131_in_tutorial(cv131_in_user())) return done;
+    if (cv131_in_seen != engine) { cv131_in_seen = engine; cv131_in_frames = 0; }
+    if (!cv131_in_frames++) return 0;
+    cv131_in_frames = 0;
+    return 1;
+}
+
+static void cv131_in_bind(void) {
+    *(void **)(&cv131_in_done) = sym(game_handle, "_ZN12ScriptEngine10isFinishedEv", game_base);
+    *(void **)(&cv131_in_user) = sym(game_handle, "_ZN8UserInfo6sharedEv", game_base);
+    *(void **)(&cv131_in_tutorial) = sym(game_handle, "_ZN8UserInfo13isTutoPlayingEv", game_base);
+    void **slot = (void **)((char *)game_base + 0x2871db8); /* GOT: ScriptEngine::isFinished */
+    if ((char *)(uintptr_t)cv131_in_done != (char *)game_base + 0xfce9ec ||
+        (char *)(uintptr_t)cv131_in_user != (char *)game_base + 0x1295158 ||
+        (char *)(uintptr_t)cv131_in_tutorial != (char *)game_base + 0x1295afc ||
+        *slot != (void *)cv131_in_done) goto off;
+    uintptr_t size = (uintptr_t)sysconf(_SC_PAGESIZE);
+    void *page = (void *)((uintptr_t)slot & ~(size - 1));
+    if (mprotect(page, size, PROT_READ | PROT_WRITE)) goto off;
+    *slot = (void *)cv131_in_finished;
+    if (mprotect(page, size, PROT_READ)) logline("NOTE CV131: table page left writable");
+    logline("PASS CV131: summon intro skip bound");
+    return;
+off:
+    logline("NOTE CV131: summon intro skip inactive");
+}
