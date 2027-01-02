@@ -21,6 +21,7 @@ shutil.copyfile(here / "cv131_go.inc", out / "cv131_go.inc")
 shutil.copyfile(here / "cv131_repeat.inc", out / "cv131_repeat.inc")
 shutil.copyfile(here / "GoList.java", out / "GoList.java")
 shutil.copyfile(here / "GameButton.java", out / "GameButton.java")
+shutil.copyfile(here / "CraftableButton.java", out / "CraftableButton.java")
 # After cv129's grey face, which would otherwise replace the game style.
 edit("AutoFusionBar.java", "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);",
      "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);GameButton.style(button);")
@@ -290,6 +291,15 @@ edit(adapter + "ObservedRenderer.java", "NativeRoute.afterFrame();",
      "NativeRoute.afterFrame();org.bravefrontier.cv29activity.GoList.frame("
      "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),this);")
 edit("RuntimeSupport.java", "AutoFusionBar.attach(a);", "AutoFusionBar.attach(a);GoList.attach(a);")
+# "Craftable Only" on the sphere crafting filter.
+edit(adapter + "NativeRoute.java", "    public static native int goTick(int request);\n",
+     "    public static native int goTick(int request);\n"
+     "    public static native int craftTick(int on);\n")
+edit(adapter + "ObservedRenderer.java", "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),this);",
+     "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),this);"
+     "org.bravefrontier.cv29activity.CraftableButton.frame("
+     "NativeRoute.craftTick(org.bravefrontier.cv29activity.CraftableButton.pending()));")
+edit("RuntimeSupport.java", "GoList.attach(a);", "GoList.attach(a);CraftableButton.attach(a);")
 
 # Frontier Gate (Survey Office): its requests were never admitted, so entering it stopped the
 # game. The embedded server already answers them. Like the CV123 menu requests they never

@@ -426,6 +426,76 @@ static int cv131_craft_cap(void *recipe) {
     return -1;
 }
 
+/* "Craftable Only" on the sphere crafting Filter screen: drops recipes the game itself would
+ * mark as not craftable. Display list only; nothing is saved. */
+static void (*cv131_cf_orig_list_update)(void *), (*cv131_cf_orig_sort_update)(void *);
+static void *(*cv131_cf_orig_build)(void *), *(*cv131_cf_orig_filter)(void *);
+static _Bool (*cv131_cf_can)(void *);
+static int cv131_cf_only, cv131_cf_in_town, cv131_cf_town_idle = 1000, cv131_cf_sort_seen,
+    cv131_cf_sort_idle = 100, cv131_cf_show;
+
+static void cv131_cf_list_update(void *self) {
+    cv131_cf_town_idle = 0;
+    cv131_cf_orig_list_update(self);
+}
+
+static void cv131_cf_sort_update(void *self) {
+    cv131_cf_sort_seen = 1;
+    cv131_cf_orig_sort_update(self);
+}
+
+static void *cv131_cf_build(void *self) {
+    cv131_cf_in_town = 1;
+    void *result = cv131_cf_orig_build(self);
+    cv131_cf_in_town = 0;
+    return result;
+}
+
+static void *cv131_cf_filter(void *recipes) {
+    void *list = cv131_cf_orig_filter(recipes);
+    if (!cv131_cf_in_town || !cv131_cf_only || !list) return list;
+    void **keep = at(list, 0x18), **end = at(list, 0x20);
+    if (!keep) return list;
+    for (void **r = keep; r < end; r++) {
+        if (*r && cv131_cf_can(*r)) *keep++ = *r;
+        else if (*r) cv130_release(*r); /* the array held one reference */
+    }
+    *(void ***)((char *)list + 0x20) = keep;
+    return list;
+}
+
+JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_craftTick(JNIEnv *e, jclass k, jint on) {
+    (void)e; (void)k;
+    cv131_cf_only = on;
+    if (cv131_cf_town_idle < 1000) cv131_cf_town_idle++;
+    if (cv131_cf_sort_seen) {
+        cv131_cf_sort_seen = 0;
+        /* Only the filter opened from the crafting list; other sphere screens share this one. */
+        if (cv131_cf_sort_idle >= 10) cv131_cf_show = cv131_cf_town_idle < 100;
+        cv131_cf_sort_idle = 0;
+    } else if (cv131_cf_sort_idle < 100) {
+        cv131_cf_sort_idle++;
+    }
+    return cv131_cf_show && cv131_cf_sort_idle < 10;
+}
+
+static void cv131_cf_bind(void) {
+    *(void **)(&cv131_cf_orig_list_update) = sym(game_handle, "_ZN21MyTownSphereListScene11updateEventEv", game_base);
+    *(void **)(&cv131_cf_orig_sort_update) = sym(game_handle, "_ZN19ItemSphereSortScene11updateEventEv", game_base);
+    *(void **)(&cv131_cf_orig_build) = sym(game_handle, "_ZN21MyTownSphereListScene19setFilterRecipeListEv", game_base);
+    *(void **)(&cv131_cf_orig_filter) = sym(game_handle, "_ZN9GameUtils18filterSphereRecipeEPN7cocos2d14CCMutableArrayIP9RecipeMstEE", game_base);
+    *(void **)(&cv131_cf_can) = sym(game_handle, "_ZN9GameUtils11isMixSphereEP9RecipeMst", game_base);
+    if (!(cv130_release && cv112_at((void *)cv131_cf_orig_list_update, 0x1903d90) &&
+          cv112_at((void *)cv131_cf_orig_sort_update, 0x173ca48) &&
+          cv112_at((void *)cv131_cf_orig_build, 0x19063e4) &&
+          cv112_at((void *)cv131_cf_orig_filter, 0x11863ac) && cv112_at((void *)cv131_cf_can, 0x1177420) &&
+          cv130_swap(0x27ab598, (void *)cv131_cf_orig_list_update, (void *)cv131_cf_list_update) &&
+          cv130_swap(0x2789a28, (void *)cv131_cf_orig_sort_update, (void *)cv131_cf_sort_update) &&
+          cv130_swap(0x28741d0, (void *)cv131_cf_orig_build, (void *)cv131_cf_build) &&
+          cv130_swap(0x2840140, (void *)cv131_cf_orig_filter, (void *)cv131_cf_filter)))
+        logline("NOTE CV131: craftable filter not hooked");
+}
+
 static void cv131_craft_bind(void) {
     *(void **)(&cv131_craft_cap_orig) = sym(game_handle, "_ZNK9RecipeMst6getCntEv", game_base);
     *(void **)(&cv131_craft_id) = sym(game_handle, "_ZN9RecipeMst11getRecipeIDEv", game_base);
@@ -453,7 +523,7 @@ static void cv131_sp_bind(void) {
 
 static void cv131_go_bind(void) {
     cv131_ld_bind();
-    cv131_sp_bind(); cv131_craft_bind();
+    cv131_sp_bind(); cv131_craft_bind(); cv131_cf_bind();
     cv131_rp_bind();
     cv131_rp_align();
     cv131_lb_bind();
