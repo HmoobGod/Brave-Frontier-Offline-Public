@@ -261,10 +261,10 @@ def helper_cards(s):
 
 def helper_gear(s):
     """Helpers arrive with SP bought, Mark of Spire and a second strong sphere."""
-    s = once(s, "FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)\n{", r"""// CV131: up to 100 SP from the unit's own list.  No per-unit community builds are
+    s = once(s, "FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)\n{", r"""// CV131: the unit's SP (100, plus what Omni+ grants) from its own list.  No per-unit community builds are
 // available, so the usual order is used: all parameters, spark, ailment negation,
 // then the rest of the list in its own order.
-static std::string helperEnhancements(int32_t unitId)
+static std::string helperEnhancements(int32_t unitId, int32_t budget)
 {
 	const auto& cache = theServer()->cache();
 	std::vector<std::pair<int, const UnitFeSkillMst*>> nodes;
@@ -287,7 +287,7 @@ static std::string helperEnhancements(int32_t unitId)
 			< std::tie(b.first, b.second->category_id, b.second->display_order);
 	});
 	gme::FeSkillSet bought;
-	int32_t left = 100;
+	int32_t left = budget;
 	for (bool again = true; again;)
 	{
 		again = false;
@@ -326,7 +326,8 @@ FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
     # The farm friend's SP is the player's own choice.
     s = once(s, "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n",
              "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n"
-             "\tif (out.omni > 0 && row.friend_id != \"DCF00001\")\n\t\tout.fe = helperEnhancements(out.unit_id);\n")
+             "\tif (out.omni > 0 && row.friend_id != \"DCF00001\")\n\t\tout.fe = helperEnhancements(out.unit_id, 100 + omniSpStep(mst->cost, 1)"
+             " + omniSpStep(mst->cost, 2) + omniSpStep(mst->cost, 3));\n")
     # Mark of Spire plus a second sphere of another type, found by name.
     start = s.index("FriendSpheres rollFriendSpheres(const std::string& seedKey, int32_t maxRarity)\n{")
     end = s.index("\n\treturn out;\n}\n", start)
