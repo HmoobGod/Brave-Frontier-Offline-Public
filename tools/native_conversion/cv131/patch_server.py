@@ -208,9 +208,9 @@ def strongest(s):
     s = once(s, "\t\t// CV131: the computer-run friends field a new unit after each reshuffle.\n\t\tif (",
              r"""		if (entry.friend_id == "DCF00001")
 		{
-			if (const auto unit = archivedUnit(810337))
+			if (const auto unit = archivedUnit(830538))
 			{
-				entry.base_unit_id = 810337;
+				entry.base_unit_id = 830537; // Bjorn & Linlin line
 				entry.handle_name = "Farm - " + unit->name;
 				entry.favorite = 1;
 				// Farming spheres, found by name in the item table.  Two spheres
