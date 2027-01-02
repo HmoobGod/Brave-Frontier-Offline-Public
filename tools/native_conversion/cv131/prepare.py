@@ -121,7 +121,7 @@ edit("ContentCatalog.java", 'byte[] picture=picture("unit_ills_full_"+unit+".png
 # Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
 # (640 wide with clear margins). Farming and Paradise show their monsters facing each other on a sunburst.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","10017","20017","50017"},\n        {"star4","sp_quest_banner_worldcollabo.png","30015","40015","60015"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","10647","51187","60317"},\n        {"star4","sp_quest_banner_worldcollabo.png","50775","10875","20515"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,224,Bitmap.Config.ARGB_8888);
@@ -153,7 +153,7 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
             paint.setColor(gold?Color.rgb(196,110,10):omni?Color.rgb(150,24,40):lower?Color.rgb(14,84,146):Color.rgb(62,24,150));canvas.drawRect(box,paint);
             // Soft glow in the middle, then rays and sparkles.
             for(int i=12;i>0;i--){
-                paint.setColor(gold?Color.argb(34,255,246,170):Color.argb(34,170,250,255));
+                paint.setColor(gold?Color.argb(34,255,246,170):omni?Color.argb(9,255,246,170):Color.argb(lower?9:34,170,250,255));
                 canvas.drawRoundRect(new android.graphics.RectF(320-i*24,115-i*9,320+i*24,115+i*9),i*9,i*9,paint);
             }
             paint.setColor(Color.argb(60,255,255,235));
@@ -196,7 +196,22 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         // Each is {centre, height, mirrored}; the art mostly looks left, so the left side is turned round.
         float[][] places=gold?new float[][]{{95,150,1},{545,128,0},{445,82,0}}:new float[][]{{100,155,1},{548,152,0},{438,105,0}};
         paint.setColor(Color.rgb(255,255,255));
-        for(int i=2;burst&&i>=0;i--){
+        // Star gates: close-ups behind the name, in draw order (inner, left, outer right).
+        // Each is {face x, face y in the art, art height, banner x, banner y, mirrored}.
+        float[][] close=omni?new float[][]{{.48f,.42f,240,425,96,0},{.48f,.44f,380,112,96,1},{.52f,.33f,290,570,92,0}}
+            :new float[][]{{.54f,.34f,200,425,88,0},{.45f,.43f,270,108,94,1},{.43f,.57f,300,565,100,0}};
+        for(int i=0;(omni||lower)&&i<units.size()&&i<3;i++){
+            Bitmap picture=units.get(i);
+            float[] at=close[i];
+            float h=at[2],w=picture.getWidth()*h/picture.getHeight(),fx=at[5]==1?1-at[0]:at[0];
+            float x=at[3]-fx*w,y=at[4]-at[1]*h;
+            canvas.save();
+            if(at[5]==1){canvas.translate(2*x+w,0);canvas.scale(-1,1);}
+            canvas.drawBitmap(picture,null,new android.graphics.RectF(x,y,x+w,y+h),paint);
+            canvas.restore();
+            picture.recycle();
+        }
+        for(int i=2;burst&&!omni&&!lower&&i>=0;i--){
             if(i>=units.size())continue;
             Bitmap picture=units.get(i);
             float scale=Math.min(places[i][1]/picture.getHeight(),175f/picture.getWidth());
@@ -216,7 +231,7 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         float wide=paint.measureText(label);
         float most=burst?380:500;
         if(wide>most)paint.setTextSize(58*most/wide);
-        float line=115-(paint.ascent()+paint.descent())/2;
+        float line=(omni||lower?150:115)-(paint.ascent()+paint.descent())/2;
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeWidth(burst?16:10);paint.setColor(Color.rgb(40,14,10));
         canvas.drawText(label,320,line,paint);
