@@ -66,6 +66,7 @@ public final class GoList {
 
     static void attach(final Activity activity){
         host=activity;
+        SelectorPicker.attach(activity);
         final File file=new File(activity.getFilesDir(),"cv32-local-root/archive/mission.json");
         Thread reader=new Thread(()->{
             try{
@@ -174,10 +175,11 @@ public final class GoList {
 
     /** Render thread: tapped is a unit id, minus an item id, or 0. */
     public static void frame(int tapped,Check check){
+        SelectorPicker.frame(check);
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131033: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131034: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
@@ -266,7 +268,7 @@ public final class GoList {
     }
     private static final Map<Integer,Bitmap> faces=new HashMap<>(); // main thread only
     /** The monster's unit picture from the game's own files; an empty space when there is none. */
-    private static Drawable face(Context context,int unit){
+    static Drawable face(Context context,int unit){
         int side=(int)(48*context.getResources().getDisplayMetrics().density);
         Bitmap picture=faces.get(unit);
         if(picture==null&&unit>0&&!faces.containsKey(unit)){

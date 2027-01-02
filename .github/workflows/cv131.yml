@@ -57,7 +57,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Reuse the server library when its inputs are unchanged
+        uses: actions/cache/restore@v4
+        id: server
+        with:
+          path: native-output
+          key: bfserver-${{ matrix.target }}-${{ hashFiles('.github/workflows/cv131.yml','triplets/**','CV05_compile_candidate.zip','tools/native_conversion/cv117/**','tools/native_conversion/cv119/**','tools/native_conversion/cv130/patch_server.py','tools/native_conversion/cv131/patch_server.py') }}
       - name: Install build tools
+        if: steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p logs .vcpkg-bincache .ccache .cargo-target
@@ -74,7 +81,7 @@ jobs:
           cargo --version | tee -a logs/rust.txt
           gcc-14 --version | head -n 1
       - name: Install Android NDK r29
-        if: matrix.target == 'android-arm64'
+        if: matrix.target == 'android-arm64' && steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           # The hosted runner had no sdkmanager on PATH. Fetch the pinned
@@ -92,6 +99,7 @@ jobs:
           echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
           "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version | tee logs/ndk.txt
       - name: Recover exact public source
+        if: steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           git clone --no-checkout --filter=blob:none https://github.com/joppe2001/bf-private-server.git upstream
@@ -111,6 +119,7 @@ jobs:
           PY
           printf '%s\n' "$BF_SERVER_COMMIT" "$VCPKG_COMMIT" > logs/source-pins.txt
       - name: Restore reusable dependency and compiler caches
+        if: steps.server.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v4
         id: cache
         with:
@@ -125,7 +134,7 @@ jobs:
             cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}-cv06-
             cv05-${{ matrix.target }}-ndk${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('triplets/**','upstream/server/packet-generator/Cargo.lock','upstream/server/vcpkg.json','upstream/server/vcpkg-configuration.json','CV05_compile_candidate.zip') }}
       - name: Prepare exact Android embedded candidate
-        if: matrix.target == 'android-arm64'
+        if: matrix.target == 'android-arm64' && steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           printf '%s  %s\n' c5449ee9308a93dad02c682258a729290f73734b4fe2c50de5d26cc225ea5618 CV05_compile_candidate.zip | sha256sum -c -
@@ -233,7 +242,7 @@ jobs:
           test -f drogon-source/lib/src/HttpRequestImpl.h
           sha256sum drogon-source/lib/src/HttpRequestImpl.h drogon-source/lib/src/HttpAppFrameworkImpl.h drogon-source/lib/src/AOPAdvice.h >> logs/source-pins.txt
       - name: Preserve generated private Drogon configuration
-        if: matrix.target == 'android-arm64'
+        if: matrix.target == 'android-arm64' && steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           test "$(git -C "$VCPKG_ROOT" rev-parse HEAD:ports/drogon)" = 17f810b66556e76f71d4c2e8c36e88ce4fe5095d
@@ -256,6 +265,7 @@ jobs:
           PY
           sha256sum overlay-ports/drogon/portfile.cmake | tee logs/drogon-overlay.txt
       - name: Configure real server
+        if: steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           cmake --version | tee logs/cmake.txt
@@ -296,6 +306,7 @@ jobs:
             grep -F '#define USE_SQLITE3 1' build/vcpkg_installed/bf-arm64-android/include/drogon/config.h
           fi
       - name: Compile and link
+        if: steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           target=gimuserverw
@@ -303,6 +314,7 @@ jobs:
           # Collect independent failures in one run; Ninja still exits nonzero on any failure.
           cmake --build build --target "$target" --parallel 2 -- -k 0 2>&1 | tee logs/build.txt
       - name: Verify compiled output
+        if: steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           if [[ '${{ matrix.target }}' == linux-host ]]; then
@@ -323,7 +335,7 @@ jobs:
           ccache -s | tee logs/ccache.txt
           printf '%s\n' 'COMPILE_LINK_PASS_ONLY: no server startup, APK, or native gameplay executed.' >> logs/output.txt
       - name: Preserve successful native library and build-source receipt
-        if: success() && matrix.target == 'android-arm64'
+        if: success() && matrix.target == 'android-arm64' && steps.server.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p native-output
@@ -347,8 +359,14 @@ jobs:
           path: native-output/
           if-no-files-found: error
           retention-days: 90
+      - name: Keep the server library for the next build
+        if: success() && steps.server.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: native-output
+          key: ${{ steps.server.outputs.cache-primary-key }}
       - name: Save reusable caches even if compilation failed
-        if: always() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' && steps.server.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |

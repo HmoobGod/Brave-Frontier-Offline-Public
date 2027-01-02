@@ -227,10 +227,39 @@ static void *cv131_go_find(int mission) {
     return found;
 }
 
+/* App selector picker: shown while the home screen is running; a pick asks for event news at once. */
+static void (*cv131_home_orig)(void *);
+static void *(*cv131_home_news)(void);
+static unsigned cv131_home_frame, cv131_home_seen;
+
+static void cv131_home_update(void *self) {
+    cv131_home_seen = cv131_home_frame;
+    cv131_home_orig(self);
+}
+
+static void cv131_home_bind(void) {
+    *(void **)(&cv131_home_orig) = sym(game_handle, "_ZN10HomeScene211updateEventEv", game_base);
+    *(void **)(&cv131_home_news) = sym(game_handle, "_ZN15UpdateEventInfo6sharedEv", game_base);
+    if ((char *)(uintptr_t)cv131_home_orig == (char *)game_base + 0x16f0a70 &&
+        (char *)(uintptr_t)cv131_home_news == (char *)game_base + 0x1285c30 &&
+        cv112_word(0x1285d24, 0xb9401a68u) && /* the last-asked time is at 0x18 */
+        cv130_swap(0x2783500, (void *)cv131_home_orig, (void *)cv131_home_update)) {
+        logline("PASS CV131: selector picker bound");
+        return;
+    }
+    cv131_home_news = 0;
+    logline("NOTE CV131: selector picker inactive");
+}
+
 JNIEXPORT jboolean JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goCheck(JNIEnv *e, jclass k, jint mission) {
     (void)e; (void)k;
     if (mission == -1) return (jboolean)cv131_go_ready; /* are the tap hooks in place */
     if (mission == -2) return (jboolean)cv131_art_missing; /* button picture not in the game files */
+    if (mission == -3) return cv131_home_news && cv131_home_seen && cv131_home_frame - cv131_home_seen < 10;
+    if (mission == -4) { /* ask for event news now */
+        if (cv131_home_news) *(int *)((char *)cv131_home_news() + 0x18) = 0;
+        return 1;
+    }
     return cv131_go_ready && cv131_go_find(mission) ? 1 : 0;
 }
 
@@ -287,6 +316,7 @@ JNIEXPORT jbyteArray JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goPl
 JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNIEnv *e, jclass k, jint request) {
     (void)e; (void)k;
     int repeat = cv131_rp_tick(request);
+    cv131_home_frame++;
     if (!cv131_go_ready) return repeat;
     if (cv131_go_town && --cv131_go_town_frames <= 0) {
         void *village = cv131_go_town;
@@ -329,6 +359,7 @@ static void cv131_go_bind(void) {
     cv131_rp_bind();
     cv131_lb_bind();
     cv131_in_bind();
+    cv131_home_bind();
 #define CV131_GO(var, name, offset) \
     do { *(void **)(&var) = sym(game_handle, name, game_base); \
          if ((char *)(uintptr_t)var != (char *)game_base + (offset)) goto off; } while (0)
