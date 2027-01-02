@@ -138,15 +138,24 @@ public final class GoList {
         if(!show)return;
         android.widget.LinearLayout row=new android.widget.LinearLayout(activity);
         row.setGravity(android.view.Gravity.CENTER);
+        // The same size as the Auto fusion buttons.
+        final int wide=activity.getResources().getDisplayMetrics().widthPixels,tall=wide*72/1000;
         for(final int count:new int[]{10,50,100,300}){
             android.widget.Button button=new android.widget.Button(activity);
             button.setText(count+"x");
             GameButton.style(button);
             button.setOnClickListener(view->request.set(-(1000+count)));
-            row.addView(button);
+            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,wide*0.032f);
+            button.setIncludeFontPadding(false);
+            button.setMinWidth(0);button.setMinimumWidth(0);button.setMinHeight(0);button.setMinimumHeight(0);
+            button.setPadding(0,0,0,0);
+            android.widget.LinearLayout.LayoutParams room=new android.widget.LinearLayout.LayoutParams(wide*22/100,tall);
+            room.leftMargin=room.rightMargin=wide/100;
+            row.addView(button,room);
         }
         android.widget.FrameLayout.LayoutParams place=new android.widget.FrameLayout.LayoutParams(
             -1,-2,android.view.Gravity.BOTTOM);
+        place.bottomMargin=wide*4/100; // in the middle of the black strip under the game
         activity.addContentView(row,place);
         row.bringToFront(); // above the dimmer's touch watcher
         quick=row;
@@ -157,7 +166,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131032: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131033: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
