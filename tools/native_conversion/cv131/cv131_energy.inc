@@ -168,61 +168,19 @@ static void cv131_header_add(void *host, int layer, int z, void *node) {
     cv131_add(host, layer, z, node);
 }
 
-static void cv131_show(void *label, int visible) {
-    ((void (*)(void *, _Bool))(*(void ***)label)[0xc8 / 8])(label, visible);
-}
-
-/* Only called when this header refresh wrote or created the value label, so it is alive. */
-static void cv131_apply(void) {
-    void *value = *cv131_value, *limit = *cv131_limit;
-    if (!value || !limit) return;
-    /* The infinity sign is not wanted: energy keeps its numbers and only the plus button goes. */
-    int unlimited = 0 && cv131_points(cv131_team()) >= 9999;
-    void *host = cv131_layer_host();
-    void *layer = cv131_layer(host, 59);
-    if (layer) {
-        cv130_remove_tag(layer, CV131_TAG, 1);
-        cv130_remove_tag(layer, CV131_TAG + 1, 1);
-    }
-    cv131_show(value, !unlimited);
-    cv131_show(limit, !unlimited);
-    if (!unlimited) return;
-    float *size = ((float *(*)(void *))(*(void ***)value)[0xe8 / 8])(value); /* CCSize */
-    float height = size[0x1c / 4];
-    float x = cv131_get_x(value) + (cv131_width(value) + cv131_width(limit)) * 0.5f;
-    float y = cv131_get_y(value) - height * 0.5f; /* number labels hang from their top */
-    static const unsigned char black[3] = {0, 0, 0};
-    for (int pass = 0; pass < 2; pass++) {
-        void *label = cv130_text("\xe2\x88\x9e", "Helvetica-Bold", height * 1.6f);
-        if (!label) return;
-        if (!pass) cv130_color(label, black);
-        cv130_set_x(label, x + (pass ? 0.0f : 1.5f));
-        cv130_set_y(label, y - (pass ? 0.0f : 1.5f));
-        ((void (*)(void *, int))(*(void ***)label)[0x110 / 8])(label, CV131_TAG + pass);
-        cv131_add(host, 59, 2 + pass, label);
-    }
-}
-
+/* The header hooks only mark the refresh so the energy plus button is never added.
+ * They must not touch the energy labels: those pointers can be left over from a screen
+ * that is gone (Frontier Gate), and calling into them closed the game. */
 static void cv131_update(void *self) {
-    int before = cv131_seen;
-    cv131_seen = 0;
     cv131_depth++;
     cv131_orig_update(self);
     cv131_depth--;
-    if (cv131_seen) cv131_apply();
-    cv131_seen = before;
 }
 
 static void cv131_header(void *self, void *batch, void *control) {
-    cv131_made_count = 0;
     cv131_depth++;
     cv131_orig_header(self, batch, control);
     cv131_depth--;
-    for (int i = 0; i < cv131_made_count; i++)
-        if (cv131_made[i] == *cv131_value) {
-            cv131_apply();
-            break;
-        }
 }
 
 static void cv131_go_bind(void);
