@@ -377,6 +377,7 @@ edit("cv127_auto.inc", "} else if (cv127_kind(*u) != want) continue;",
 S = "cv130_stack.inc"
 edit(S, "static void cv130_sort(void *self) {\n    cv130_orig_sort(self);\n    if (*(void **)self != cv130_box_vptr) return;",
 """static void *cv130_party_vptr, *cv130_mix_vptr, *cv130_evo_vptr;
+static int cv130_hide_circle(void *scene, void *unit);
 static void (*cv130_orig_party_sort)(void *), (*cv130_orig_mix_sort)(void *);
 static void (*cv130_orig_sphere2)(void *, cv121_str, int, void *, float, float, float, float, int, _Bool, void **, void **);
 
