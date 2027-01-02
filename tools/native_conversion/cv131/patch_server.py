@@ -386,6 +386,9 @@ def hit_drops(s):
 	// items, so about ten checks per monster are shared between them.  Without
 	// drop boosts this averages about what the chests paid.
 	auto served = *missionRecord;
+	// Zeruiah's item-drop SP gives 2 points in the client's table; the user
+	// wants 10, so the other 8 are added to the chances when she is borrowed.
+	const double farmPoints = req.start_info.reinforce_user_id == "DCF00001" ? 8.0 : 0.0;
 	std::map<std::pair<uint32_t, uint32_t>, std::string> hitItems;
 	for (size_t stageIdx = 0; stageIdx < served.stages.size(); ++stageIdx)
 		for (size_t monsterIdx = 0; monsterIdx < served.stages[stageIdx].battle_monsters.size(); ++monsterIdx)
@@ -412,7 +415,7 @@ def hit_drops(s):
 			{
 				const double chance = std::min(1.0, monster.treasure_chest_chance / 100.0 * item.first / total);
 				// The client rolls 1..100, so a value of v comes up (v-1)/99 of the time.
-				const double perCheck = 1.0 + 99.0 * (1.0 - std::pow(1.0 - chance, exponent));
+				const double perCheck = std::min(100.0, farmPoints + 1.0 + 99.0 * (1.0 - std::pow(1.0 - chance, exponent)));
 				if (!encoded.empty())
 					encoded += ',';
 				encoded += std::format("{:.2f}:{}:{}", perCheck, id, item.second);
