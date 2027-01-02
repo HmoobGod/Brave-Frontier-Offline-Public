@@ -407,6 +407,33 @@ static cv131_image cv131_sp_text(void *skill, cv131_image value) {
 static cv131_image cv131_sp_name(void *skill) { return cv131_sp_text(skill, cv131_sp_name_orig(skill)); }
 static cv131_image cv131_sp_desc(void *skill) { return cv131_sp_text(skill, cv131_sp_desc_orig(skill)); }
 
+/* Once-only sphere recipes can be crafted again: the game reads the craft cap
+   through RecipeMst's table entry, and -1 means no cap. */
+static int (*cv131_craft_cap_orig)(void *);
+static cv131_text (*cv131_craft_id)(void *);
+
+static int cv131_craft_cap(void *recipe) {
+    int cap = cv131_craft_cap_orig(recipe);
+    if (cap != 1) return cap;
+    cv131_text id = cv131_craft_id(recipe);
+    size_t size = 0;
+    const unsigned char *raw = cv131_rp_chars(&id, &size);
+    int number = 0;
+    for (size_t i = 0; i < size && i < 9; ++i) number = number * 10 + (raw[i] - '0');
+    cv131_rp_drop(&id);
+    /* Not spheres: Memory Fragment, Toy Medal and the summoner gear stay once-only. */
+    if (number == 8 || number == 13 || (number >= 100021 && number <= 100038)) return cap;
+    return -1;
+}
+
+static void cv131_craft_bind(void) {
+    *(void **)(&cv131_craft_cap_orig) = sym(game_handle, "_ZNK9RecipeMst6getCntEv", game_base);
+    *(void **)(&cv131_craft_id) = sym(game_handle, "_ZN9RecipeMst11getRecipeIDEv", game_base);
+    if (!(cv112_at((void *)cv131_craft_cap_orig, 0x133dfa4) && cv112_at((void *)cv131_craft_id, 0x133dcd4) &&
+          cv130_swap(0x2739460, (void *)cv131_craft_cap_orig, (void *)cv131_craft_cap)))
+        logline("NOTE CV131: craft cap not hooked");
+}
+
 static void cv131_sp_bind(void) {
     *(void **)(&cv131_sp_id) = sym(game_handle, "_ZN10FESkillMst11getFeSkillIDEv", game_base);
     *(void **)(&cv131_sp_cost_orig) = sym(game_handle, "_ZN10FESkillMst9getNeedBPEv", game_base);
@@ -426,7 +453,7 @@ static void cv131_sp_bind(void) {
 
 static void cv131_go_bind(void) {
     cv131_ld_bind();
-    cv131_sp_bind();
+    cv131_sp_bind(); cv131_craft_bind();
     cv131_rp_bind();
     cv131_rp_align();
     cv131_lb_bind();

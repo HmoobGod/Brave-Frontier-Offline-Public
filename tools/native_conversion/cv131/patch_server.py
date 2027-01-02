@@ -363,6 +363,15 @@ FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
                 "\tco_return HelperLeader{ lent.unit_id, lent.fe };")
 
 
+def craft_caps(s):
+    """Once-only sphere recipes can be crafted again (the client does the same in
+    cv131_go.inc).  Only Memory Fragment, Toy Medal and summoner gear keep the cap."""
+    return once(s, "if (recipe->required_material_amount > 0)\n",
+                "if (recipe->required_material_amount > 0 // CV131\n"
+                "\t\t\t\t&& (order.recipeId == 8 || order.recipeId == 13\n"
+                "\t\t\t\t\t|| (order.recipeId >= 100021 && order.recipeId <= 100038)))\n")
+
+
 def sp_prices(s):
     """The user's SP prices for Zeruiah's options, and 10 points for her item drop
     (the client makes the same changes in cv131_go.inc)."""
@@ -827,6 +836,7 @@ def apply(root):
     root = pathlib.Path(root)
     done = {}
     for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: hit_drops(farm_buff(pin(parades(mission(s)))))), (CACHE, lambda s: sp_prices(speed(folders(banners(s))))), (EVENT, area_refresh), (KEYS, keys),
+                       ("server/gimuserver/gme/handlers/ItemMix.cpp", craft_caps),
                        (USERINFO, pick_tiles), (GACHA, pick_tiles),
                        (FRIENDS, lambda s: helper_gear(friends(s))), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get),
                        ("server/packet-generator/assets/net/mission.kdl", drop_field)):
