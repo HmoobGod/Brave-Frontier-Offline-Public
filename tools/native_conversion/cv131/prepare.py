@@ -109,10 +109,10 @@ edit("RuntimeSupport.java", "        NameTile.evictCached(a.getFilesDir(),3);\n"
 edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP route: overlapping unpublished original request");', "")
 
 # Vortex folder pictures: the server names three banners no archive holds, drawn here with their names.
-edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Power-Up Paradise"},{"collab","Collaborations"}};')
+edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Power-Up Paradise"},{"collab","Collaborations"},\n        {"star7","7 Star & Omni"},{"star4","4-6 Star"}};')
 edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;',
      'if(file.startsWith("cv131_folder_v4_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
-edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*13,")
+edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*15,")
 edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,background?632:band?150:i>=10?200:440,art")
 
 # The frame is cut from a real area banner in the local archive (its name plate is dropped).
@@ -121,7 +121,7 @@ edit("ContentCatalog.java", 'byte[] picture=picture("unit_ills_full_"+unit+".png
 # Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
 # (640 wide with clear margins). Farming and Paradise show their monsters facing each other on a sunburst.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png"},{"star4","sp_quest_banner_worldcollabo.png"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,224,Bitmap.Config.ARGB_8888);

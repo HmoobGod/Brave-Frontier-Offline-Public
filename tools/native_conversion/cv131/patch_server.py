@@ -107,7 +107,7 @@ def gacha(s):
 
 
 # The summon pools come from the game's own files on the phone, so they are filtered at start.
-STAR_POOLS = r'''	// CV131: summon banners give 4-6 star units only; gate 99100 gives 7 star and Omni only.
+STAR_POOLS = r'''	// CV131: two summon gates of our own: 99100 is 7 star and Omni only, 99101 is 4 to 6 star only.
 	{
 		std::vector<GachaPull> mid, top;
 		for (const auto& [id, unit] : UnitArchiver::instance().all())
@@ -120,29 +120,26 @@ STAR_POOLS = r'''	// CV131: summon banners give 4-6 star units only; gate 99100 
 			else if (unit.rarity == 7 || unit.rarity == 8)
 				top.push_back(pull);
 		}
-		for (auto& record : records)
-		{
-			const auto row = std::find_if(gachas.begin(), gachas.end(),
-				[&record](const GachaMst& g) { return static_cast<uint32_t>(g.id) == record.id; });
-			if (record.id == 1000 || row == gachas.end() || row->need_friend_point > 0)
-				continue; // Honor Summon and friend-point gates keep their pools
-			std::erase_if(record.pool, [](const GachaPull& pull) {
-				const auto unit = UnitArchiver::instance().lookup(pull.unit_id);
-				return !unit || unit->rarity < 4 || unit->rarity > 6;
-			});
-			if (record.pool.empty())
-				record.pool = mid;
-		}
-		const auto rare = std::find_if(records.begin(), records.end(),
+		auto base = std::find_if(records.begin(), records.end(),
 			[](const GachaRecord& r) { return r.id == 2000; });
-		if (rare != records.end() && !top.empty())
+		if (base == records.end())
+			base = std::find_if(records.begin(), records.end(),
+				[](const GachaRecord& r) { return r.id != 1000; });
+		if (base != records.end())
 		{
-			GachaRecord record = *rare;
-			record.id = 99100;
-			record.pool = top;
-			record.caption_msg = "<center>[<color=255:255:0>7 Star and Omni Summon</color>]<br>Only 7 star and Omni units<center>";
-			record.detail_msg = "<center>Only 7 star and Omni units<center>";
-			records.push_back(std::move(record));
+			const GachaRecord model = *base;
+			const auto add = [&records, &model](uint32_t id, const std::vector<GachaPull>& pool, const std::string& text) {
+				if (pool.empty())
+					return;
+				GachaRecord record = model;
+				record.id = id;
+				record.pool = pool;
+				record.caption_msg = "<center>[<color=255:255:0>" + text + " Summon</color>]<br>Only " + text + " units<center>";
+				record.detail_msg = "<center>Only " + text + " units<center>";
+				records.push_back(std::move(record));
+			};
+			add(99100, top, "7 Star and Omni");
+			add(99101, mid, "4 to 6 Star");
 		}
 	}
 
@@ -188,24 +185,30 @@ def banners(s):
            '(mstRoot, "gacha_category_mst.json").data;\n')
     return once(s, old, old +
         "\t\t{\n"
-        "\t\t\t// CV131: the 7 star and Omni gate, priced like the Rare Summon, first on the rail.\n"
+        "\t\t\t// CV131: the 7 star and Omni gate and the 4 to 6 star gate, priced like the Rare Summon.\n"
         "\t\t\tauto& rows = m_initrsp.gachas;\n"
         "\t\t\tauto& rail = m_gachaListRsp.gacha_categories;\n"
-        "\t\t\tconst auto rare = std::find_if(rows.begin(), rows.end(), [](const auto& g) { return g.id == 2000; });\n"
+        "\t\t\tauto rare = std::find_if(rows.begin(), rows.end(), [](const auto& g) { return g.id == 2000; });\n"
+        "\t\t\tif (rare == rows.end())\n"
+        "\t\t\t\trare = std::find_if(rows.begin(), rows.end(), [](const auto& g) { return g.need_gems == 5; });\n"
         "\t\t\tif (rare != rows.end() && !rail.empty())\n"
         "\t\t\t{\n"
-        "\t\t\t\tauto row = *rare;\n"
-        "\t\t\t\trow.id = 99100;\n"
-        '\t\t\t\trow.name = "7 Star and Omni Summon";\n'
-        "\t\t\t\trows.push_back(row);\n"
-        "\t\t\t\tauto tile = rail.front();\n"
-        "\t\t\t\tfor (const auto& other : rail)\n"
-        '\t\t\t\t\tif (("," + other.gacha_id_list + ",").find(",2000,") != std::string::npos)\n'
-        "\t\t\t\t\t\ttile = other;\n"
-        "\t\t\t\ttile.id = 1310001;\n"
-        "\t\t\t\ttile.disp_order = 1;\n"
-        '\t\t\t\ttile.gacha_id_list = "99100";\n'
-        "\t\t\t\trail.push_back(tile);\n"
+        "\t\t\t\tconst auto model = *rare;\n"
+        "\t\t\t\tconst auto shown = rail.front();\n"
+        "\t\t\t\tconst auto add = [&](int id, int order, const char* name, const char* image) {\n"
+        "\t\t\t\t\tauto row = model;\n"
+        "\t\t\t\t\trow.id = id;\n"
+        "\t\t\t\t\trow.name = name;\n"
+        "\t\t\t\t\trows.push_back(row);\n"
+        "\t\t\t\t\tauto tile = shown;\n"
+        "\t\t\t\t\ttile.id = 1310000 + order;\n"
+        "\t\t\t\t\ttile.disp_order = order;\n"
+        "\t\t\t\t\ttile.img = image;\n"
+        "\t\t\t\t\ttile.gacha_id_list = std::to_string(id);\n"
+        "\t\t\t\t\trail.push_back(tile);\n"
+        "\t\t\t\t};\n"
+        '\t\t\t\tadd(99100, 1, "7 Star and Omni Summon", "cv131_folder_v4_star7.png");\n'
+        '\t\t\t\tadd(99101, 2, "4 to 6 Star Summon", "cv131_folder_v4_star4.png");\n'
         "\t\t\t}\n"
         "\t\t}\n"
         "\t\t{\n"
@@ -304,36 +307,32 @@ def area_refresh(s):
 
 
 def pick_tiles(s):
-    """The game's picker screen has no layout file and crashes, so no rail tile may lead to a
-    selector gate. Runs on the finished reply."""
+    """Trim the finished rail. This also keeps out the selector gates, whose screen crashes."""
     start = s.index("co_await gme::addUnitPick(")
     anchor = "const auto& ec2 = glz::write_json(resp, buffer);"
     at = s.index(anchor, start)
-    s = s[:at] + NO_PICKER + s[at:]
-    return once(s, "#include <algorithm>\n", "#include <algorithm>\n#include <set>\n")
+    return s[:at] + NO_PICKER + s[at:]
 
 
-NO_PICKER = r'''// CV131: drop selector gates from the rail, and tiles left with none.
+NO_PICKER = r'''// CV131: the rail holds our two gates and one Honor Summon tile. Left as it is when ours are
+	// not there (the tutorial's own rail).
 	{
-		std::set<std::string> blocked;
-		for (const auto& selector : resp.unit_selector_gacha)
-			blocked.insert(std::to_string(selector.gacha_id));
-		for (auto& tile : resp.gacha_categories)
+		const auto ours = [](const auto& tile) {
+			return tile.gacha_id_list == "99100" || tile.gacha_id_list == "99101";
+		};
+		if (std::any_of(resp.gacha_categories.begin(), resp.gacha_categories.end(), ours))
 		{
-			std::string kept;
-			for (size_t from = 0; from <= tile.gacha_id_list.size();)
-			{
-				auto to = tile.gacha_id_list.find(',', from);
-				if (to == std::string::npos)
-					to = tile.gacha_id_list.size();
-				const auto id = tile.gacha_id_list.substr(from, to - from);
-				if (!id.empty() && !blocked.contains(id))
-					kept += (kept.empty() ? "" : ",") + id;
-				from = to + 1;
-			}
-			tile.gacha_id_list = kept;
+			bool honor = false;
+			std::erase_if(resp.gacha_categories, [&](auto& tile) {
+				if (ours(tile))
+					return false;
+				if (honor || tile.gacha_id_list != "1000")
+					return true;
+				honor = true;
+				tile.disp_order = 3;
+				return false;
+			});
 		}
-		std::erase_if(resp.gacha_categories, [](const auto& tile) { return tile.gacha_id_list.empty(); });
 	}
 	'''
 
