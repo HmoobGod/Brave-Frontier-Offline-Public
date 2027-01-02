@@ -121,7 +121,7 @@ edit("ContentCatalog.java", 'byte[] picture=picture("unit_ills_full_"+unit+".png
 # Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
 # (640 wide with clear margins). Farming and Paradise show their monsters facing each other on a sunburst.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","10647","51187","60317","dungeon_battle_80050.jpg"},\n        {"star4","sp_quest_banner_worldcollabo.png","50775","10875","20515","dungeon_battle_80026.jpg"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","860808","850808","21107","dungeon_battle_80050.jpg"},\n        {"star4","sp_quest_banner_worldcollabo.png","810146","60946","820116","dungeon_battle_80026.jpg"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,224,Bitmap.Config.ARGB_8888);
@@ -202,8 +202,8 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
         paint.setColor(Color.rgb(255,255,255));
         // Star gates: close-ups behind the name, in draw order (inner, left, outer right).
         // Each is {face x, face y in the art, art height, banner x, banner y, mirrored}.
-        float[][] close=omni?new float[][]{{.48f,.42f,240,425,96,0},{.48f,.44f,380,112,96,1},{.52f,.33f,290,570,92,0}}
-            :new float[][]{{.54f,.34f,200,425,88,0},{.45f,.43f,270,108,94,1},{.43f,.57f,300,565,100,0}};
+        float[][] close=omni?new float[][]{{.47f,.22f,250,432,92,0},{.38f,.37f,330,135,88,1},{.49f,.31f,290,548,88,0}}
+            :new float[][]{{.45f,.52f,215,425,96,0},{.50f,.48f,270,120,92,1},{.34f,.64f,200,552,104,0}};
         for(int i=0;(omni||lower)&&i<units.size()&&i<3;i++){
             Bitmap picture=units.get(i);
             float[] at=close[i];
