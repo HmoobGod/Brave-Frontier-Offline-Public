@@ -390,6 +390,23 @@ static cv131_image cv131_sp_param(void *skill) {
     return value;
 }
 
+/* The skill list draws the name and the dialog the description; both say what she now gets. */
+static cv131_image (*cv131_sp_name_orig)(void *), (*cv131_sp_desc_orig)(void *);
+
+static cv131_image cv131_sp_text(void *skill, cv131_image value) {
+    static const char text[] = "Item drop rate +10%"; /* fits a short libc++ string */
+    if (cv131_sp_number(skill) != 1000010049) return value;
+    if (value.word[0] & 1) free((void *)(uintptr_t)value.word[2]);
+    memset(&value, 0, sizeof(value));
+    unsigned char *raw = (unsigned char *)&value;
+    raw[0] = (sizeof(text) - 1) << 1;
+    memcpy(raw + 1, text, sizeof(text));
+    return value;
+}
+
+static cv131_image cv131_sp_name(void *skill) { return cv131_sp_text(skill, cv131_sp_name_orig(skill)); }
+static cv131_image cv131_sp_desc(void *skill) { return cv131_sp_text(skill, cv131_sp_desc_orig(skill)); }
+
 static void cv131_sp_bind(void) {
     *(void **)(&cv131_sp_id) = sym(game_handle, "_ZN10FESkillMst11getFeSkillIDEv", game_base);
     *(void **)(&cv131_sp_cost_orig) = sym(game_handle, "_ZN10FESkillMst9getNeedBPEv", game_base);
@@ -399,6 +416,12 @@ static void cv131_sp_bind(void) {
     ready = ready && cv130_swap(0x28746d8, (void *)cv131_sp_cost_orig, (void *)cv131_sp_cost) &&
         cv130_swap(0x284e628, (void *)cv131_sp_param_orig, (void *)cv131_sp_param);
     logline(ready ? "PASS CV131: Zeruiah SP prices bound" : "NOTE CV131: Zeruiah SP prices inactive");
+    *(void **)(&cv131_sp_name_orig) = sym(game_handle, "_ZN10FESkillMst14getFeSkillNameEv", game_base);
+    *(void **)(&cv131_sp_desc_orig) = sym(game_handle, "_ZN10FESkillMst14getDescriptionEv", game_base);
+    ready = ready && cv112_at((void *)cv131_sp_name_orig, 0x138cf0c) && cv112_at((void *)cv131_sp_desc_orig, 0x138d114) &&
+        cv130_swap(0x284b7e8, (void *)cv131_sp_name_orig, (void *)cv131_sp_name) &&
+        cv130_swap(0x286d460, (void *)cv131_sp_desc_orig, (void *)cv131_sp_desc);
+    logline(ready ? "PASS CV131: Zeruiah SP text bound" : "NOTE CV131: Zeruiah SP text inactive");
 }
 
 static void cv131_go_bind(void) {

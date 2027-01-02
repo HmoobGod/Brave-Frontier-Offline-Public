@@ -378,9 +378,20 @@ def sp_prices(s):
 
 
 def farm_buff(s):
-    """Clearing with the farming friend pays +200% EXP, +70% Zel and Karma, +25% items."""
+    """Clearing with the farming friend, or with her as own leader, pays +200% EXP,
+    +70% Zel and Karma, +25% items (once, even with both)."""
     s = once(s, "const auto rewardZel = req.battle_result.zel + (payClear ? missionRecord->zel : 0);",
-             "const bool farmHelper = payClear && helperUserId == \"DCF00001\"; // CV131\n"
+             "// CV131: her farm bonus, from the farm friend or from the player's own as leader.\n"
+             "\t\t\tbool farmLead = helperUserId == \"DCF00001\";\n"
+             "\t\t\tfor (const auto& member : req.party_deck_info)\n"
+             "\t\t\t\tif (member.member_type == 0 && !farmLead)\n"
+             "\t\t\t\t{\n"
+             "\t\t\t\t\tconst auto rows = co_await transaction->execSqlCoro(\n"
+             "\t\t\t\t\t\t\"SELECT unit_id FROM user_units WHERE user_id = $1 AND user_unit_id = $2;\",\n"
+             "\t\t\t\t\t\tidentity.userId, static_cast<int64_t>(member.user_unit_id));\n"
+             "\t\t\t\t\tfarmLead = !rows.empty() && leadingNumber(rows[0][\"unit_id\"].as<std::string>()) == 830118;\n"
+             "\t\t\t\t}\n"
+             "\t\t\tconst bool farmHelper = payClear && farmLead;\n"
              "\t\t\tconst auto rewardZel = (req.battle_result.zel + (payClear ? missionRecord->zel : 0))\n"
              "\t\t\t\t* (farmHelper ? 170 : 100) / 100;")
     s = once(s, "const auto rewardKarma = req.battle_result.karma + (payClear ? missionRecord->karma : 0);",
