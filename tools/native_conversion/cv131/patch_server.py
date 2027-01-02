@@ -487,12 +487,12 @@ def hit_drops(s):
 
 
 def rare_drops(s):
-    """3% per clear for recipe materials that no quest drops (rare_drops.txt), from the boss."""
+    """8% per clear for recipe materials that no quest drops (rare_drops.txt), from the boss."""
     text = pathlib.Path(__file__).with_name("rare_drops.txt").read_text()
     rows = [line.split() for line in text.splitlines()]
     table = "".join(f"\t\t{{ {int(m)}, {int(i)} }},\n" for i, m in rows)
     return once(s, "\tif (!MissionArchiver::populatePacket(served, resp.mission_num)\n",
-                "\t// CV131: materials nothing else gives, 3% per clear, off the boss.\n"
+                "\t// CV131: materials nothing else gives, 8% per clear, off the boss.\n"
                 "\tstatic const std::multimap<uint32_t, uint32_t> rareDrops{\n" + table + "\t};\n"
                 "\tif (!served.stages.empty())\n"
                 "\t{\n"
@@ -502,7 +502,7 @@ def rare_drops(s):
                 "\t\t\t\tboss = i;\n"
                 "\t\tconst auto range = rareDrops.equal_range(static_cast<uint32_t>(served.id));\n"
                 "\t\tfor (auto it = range.first; it != range.second; ++it)\n"
-                "\t\t\tif (dropRoll(dropRng) < 0.03)\n"
+                "\t\t\tif (dropRoll(dropRng) < 0.08)\n"
                 "\t\t\t{\n"
                 "\t\t\t\tauto& encoded = hitItems[{ static_cast<uint32_t>(boss + 1), 0u }];\n"
                 "\t\t\t\tif (!encoded.empty())\n"

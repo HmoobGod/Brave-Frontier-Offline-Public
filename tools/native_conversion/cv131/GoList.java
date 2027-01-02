@@ -302,7 +302,7 @@ public final class GoList {
     }
 
     /** Key: unit id, or minus the item id. Chance: at least one drop in one run of the quest. */
-    /** "item mission" pairs for materials that drop at 3% from a quest's boss; filled by prepare.py. */
+    /** "item mission" pairs for materials that drop at 8% from a quest's boss; filled by prepare.py. */
     private static final String RARE="@RARE@";
     private static String boss; // loader thread only: first monster of the latest stage
     private static int bossFace;
@@ -360,7 +360,7 @@ public final class GoList {
             }else in.skipValue();
         }
         in.endObject();
-        if(rare.containsKey(id))for(int item:rare.get(id))add(miss,who,looks,-item,0.03,boss,bossFace);
+        if(rare.containsKey(id))for(int item:rare.get(id))add(miss,who,looks,-item,0.08,boss,bossFace);
         for(Map.Entry<Integer,Double> drop:miss.entrySet()){
             List<Row> rows=found.get(drop.getKey());
             if(rows==null){rows=new ArrayList<>();found.put(drop.getKey(),rows);}
