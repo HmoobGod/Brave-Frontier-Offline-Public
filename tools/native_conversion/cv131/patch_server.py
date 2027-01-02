@@ -321,13 +321,48 @@ static std::string helperEnhancements(int32_t unitId, int32_t budget)
 	return bought.str();
 }
 
+// CV131: the SP the player picked for the farm friend (Infinity Starsage
+// Zeruiah): both 10 SP stat boosts, item drop, ailment block, SBB elemental,
+// BB gauge refill, OD gauge and the leader skill's EXP boost.  The player set
+// their own prices, so the normal SP limit is not applied to this helper.
+static std::string farmEnhancements(int32_t unitId)
+{
+	const auto& cache = theServer()->cache();
+	gme::FeSkillSet bought;
+	for (const auto& node : cache.unitFeSkillMst())
+	{
+		if (node.unit_id != unitId)
+			continue;
+		std::string text = node.description;
+		std::transform(text.begin(), text.end(), text.begin(),
+			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		const auto has = [&text](const char* word) { return text.find(word) != std::string::npos; };
+		const bool od = has("od gauge") || has("odゲージ") || has("オーバードライブ");
+		for (const auto& skill : cache.feSkillMst())
+		{
+			if (skill.id != node.skill_id)
+				continue;
+			const auto sp = skill.need_bp;
+			if (sp == 10 || sp == 80
+				|| (sp == 20 && (has("item") || has("アイテム") || has("ailment") || has("状態異常")
+					|| has("element") || has("属性")))
+				|| (sp == 30 && (od || has("gauge") || has("ゲージ"))))
+				bought.add(std::to_string(node.category_id), std::to_string(node.skill_id));
+			break;
+		}
+	}
+	LOG_INFO << "Friends: farm SP nodes " << bought.size();
+	return bought.str();
+}
+
 FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
 {""")
     # The farm friend's SP is the player's own choice.
     s = once(s, "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n",
              "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n"
              "\tif (out.omni > 0 && row.friend_id != \"DCF00001\")\n\t\tout.fe = helperEnhancements(out.unit_id, 100 + omniSpStep(mst->cost, 1)"
-             " + omniSpStep(mst->cost, 2) + omniSpStep(mst->cost, 3));\n")
+             " + omniSpStep(mst->cost, 2) + omniSpStep(mst->cost, 3));\n"
+             "\telse if (out.unit_id == 830118 && row.friend_id == \"DCF00001\")\n\t\tout.fe = farmEnhancements(out.unit_id);\n")
     # Mark of Spire plus a second sphere of another type, found by name.
     start = s.index("FriendSpheres rollFriendSpheres(const std::string& seedKey, int32_t maxRarity)\n{")
     end = s.index("\n\treturn out;\n}\n", start)
