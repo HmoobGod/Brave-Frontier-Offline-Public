@@ -177,7 +177,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131038: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131039: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;

@@ -250,11 +250,31 @@ edit(adapter + "ObservedRenderer.java", "NativeRoute.afterFrame();",
      "NativeRoute.goTick(org.bravefrontier.cv29activity.GoList.pending()),this);")
 edit("RuntimeSupport.java", "AutoFusionBar.attach(a);", "AutoFusionBar.attach(a);GoList.attach(a);")
 
+# Frontier Gate (Survey Office): its requests were never admitted, so entering it stopped the
+# game. The embedded server already answers them. Like the CV123 menu requests they never
+# advance the completed request; a run can also continue or retry from inside a battle.
+edit("reward_route.h", "CV123_FRIEND_REFUSE,CV123_FRIEND_FAVORITE};",
+     "CV123_FRIEND_REFUSE,CV123_FRIEND_FAVORITE};\nenum {CV131_FG_INFO=100,CV131_FG_START,CV131_FG_CONTINUE,CV131_FG_SAVE,CV131_FG_END,CV131_FG_RETRY,CV131_FG_RESTART};")
+p = out / "reward_routes.inc"
+p.write_text(p.read_text() + "".join(
+    f'CV78_ROUTE(CV131_FG_{kind},"{ident}","{leaf}","FrontierGate{name}")\n' for kind, ident, leaf, name in (
+        ("INFO", "M17pPotk", "sochkegz", "Info"), ("START", "l3lkDBSc", "vYPCD34q", "Start"),
+        ("CONTINUE", "uiFIMUH6", "ZiosS4cd", "Continue"), ("SAVE", "Ng73nFHJ", "4SdtoczN", "Save"),
+        ("END", "cAJp7U4l", "Vvpy7qZR", "End"), ("RETRY", "9pzHMBzq", "njsKMqGT", "Retry"),
+        ("RESTART", "v0m1FU0g", "whb7Y2wX", "Restart"))))
+edit("gameplay_sequence.inc", "(k>=CV123_CHALLENGE_BASE&&k<=CV123_FRIEND_FAVORITE);}",
+     "(k>=CV123_CHALLENGE_BASE&&k<=CV123_FRIEND_FAVORITE)||(k>=CV131_FG_INFO&&k<=CV131_FG_RESTART);}")
+edit("gameplay_sequence.inc", " if(cv111_aux(b))return ready;\n",
+     " if(b>=CV131_FG_INFO&&b<=CV131_FG_RESTART)return ready||a==CV68_MISSION_START||cv78_battle(a);\n"
+     " if(cv111_aux(b))return ready;\n")
+edit("route.c", "(kind>=CV123_CHALLENGE_BASE&&kind<=CV123_FRIEND_FAVORITE))return phase==0?",
+     "(kind>=CV123_CHALLENGE_BASE&&kind<=CV123_FRIEND_FAVORITE)||(kind>=CV131_FG_INFO&&kind<=CV131_FG_RESTART))return phase==0?")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131038"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131039"))
 # Unit pictures for the How to get list, from the local game files.
 edit("ContentCatalog.java", "    private int standInBase()", "    byte[] named(String file){return picture(file);}\n    private int standInBase()")
 edit("OfflineResourcePolicy.java", " static int contentCount(){", " static byte[] picture(String file){ContentCatalog c=content;return c==null?null:c.named(file);}\n static int contentCount(){")
