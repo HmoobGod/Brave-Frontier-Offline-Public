@@ -302,7 +302,22 @@ public final class GoList {
     }
 
     /** Key: unit id, or minus the item id. Chance: at least one drop in one run of the quest. */
+    /** "item mission" pairs for materials that drop at 3% from a quest's boss; filled by prepare.py. */
+    private static final String RARE="@RARE@";
+    private static String boss; // loader thread only: first monster of the latest stage
+    private static int bossFace;
+    private static boolean first;
+    private static final Map<Integer,List<Integer>> rare=new HashMap<>();
+
     private static Map<Integer,List<Row>> read(File file)throws IOException{
+        rare.clear();
+        for(String pair:RARE.split(",")){
+            String[] ids=pair.split(" ");
+            if(ids.length!=2)continue;
+            int mission=Integer.parseInt(ids[1]);
+            if(!rare.containsKey(mission))rare.put(mission,new ArrayList<>());
+            rare.get(mission).add(Integer.parseInt(ids[0]));
+        }
         Map<Integer,List<Row>> found=new HashMap<>();
         try(JsonReader in=new JsonReader(new InputStreamReader(new FileInputStream(file),StandardCharsets.UTF_8))){
             in.setLenient(true);
@@ -334,6 +349,7 @@ public final class GoList {
                     while(in.hasNext()){
                         if(in.nextName().equals("battle_monsters")){
                             in.beginArray();
+                            first=true;
                             while(in.hasNext())monster(in,miss,who,looks);
                             in.endArray();
                         }else in.skipValue();
@@ -344,6 +360,7 @@ public final class GoList {
             }else in.skipValue();
         }
         in.endObject();
+        if(rare.containsKey(id))for(int item:rare.get(id))add(miss,who,looks,-item,0.03,boss,bossFace);
         for(Map.Entry<Integer,Double> drop:miss.entrySet()){
             List<Row> rows=found.get(drop.getKey());
             if(rows==null){rows=new ArrayList<>();found.put(drop.getKey(),rows);}
@@ -385,6 +402,7 @@ public final class GoList {
             }else in.skipValue();
         }
         in.endObject();
+        if(first){boss=name;bossFace=face;first=false;}
         add(miss,who,looks,unit,unitChance,name,face);
         for(int[] item:items)add(miss,who,looks,-item[0],chest*item[1]/total,name,face);
     }

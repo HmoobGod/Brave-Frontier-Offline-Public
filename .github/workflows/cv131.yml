@@ -62,7 +62,7 @@ jobs:
         id: server
         with:
           path: native-output
-          key: bfserver-${{ matrix.target }}-${{ hashFiles('.github/workflows/cv131.yml','triplets/**','CV05_compile_candidate.zip','tools/native_conversion/cv117/**','tools/native_conversion/cv119/**','tools/native_conversion/cv130/patch_server.py','tools/native_conversion/cv131/patch_server.py') }}
+          key: bfserver-${{ matrix.target }}-${{ hashFiles('.github/workflows/cv131.yml','triplets/**','CV05_compile_candidate.zip','tools/native_conversion/cv117/**','tools/native_conversion/cv119/**','tools/native_conversion/cv130/patch_server.py','tools/native_conversion/cv131/patch_server.py','tools/native_conversion/cv131/rare_drops.txt') }}
       - name: Install build tools
         if: steps.server.outputs.cache-hit != 'true'
         run: |

@@ -22,6 +22,8 @@ shutil.copyfile(here / "cv131_repeat.inc", out / "cv131_repeat.inc")
 shutil.copyfile(here / "GoList.java", out / "GoList.java")
 shutil.copyfile(here / "GameButton.java", out / "GameButton.java")
 shutil.copyfile(here / "CraftableButton.java", out / "CraftableButton.java")
+# How to get also lists the 3% material drops the server adds.
+edit("GoList.java", "@RARE@", ",".join((here / "rare_drops.txt").read_text().splitlines()))
 # After cv129's grey face, which would otherwise replace the game style.
 edit("AutoFusionBar.java", "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);",
      "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);GameButton.style(button);")

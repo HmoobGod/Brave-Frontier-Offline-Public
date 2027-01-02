@@ -486,6 +486,33 @@ def hit_drops(s):
                 "\t\t\trow.item_drop = found->second;\n")
 
 
+def rare_drops(s):
+    """3% per clear for recipe materials that no quest drops (rare_drops.txt), from the boss."""
+    text = pathlib.Path(__file__).with_name("rare_drops.txt").read_text()
+    rows = [line.split() for line in text.splitlines()]
+    table = "".join(f"\t\t{{ {int(m)}, {int(i)} }},\n" for i, m in rows)
+    return once(s, "\tif (!MissionArchiver::populatePacket(served, resp.mission_num)\n",
+                "\t// CV131: materials nothing else gives, 3% per clear, off the boss.\n"
+                "\tstatic const std::multimap<uint32_t, uint32_t> rareDrops{\n" + table + "\t};\n"
+                "\tif (!served.stages.empty())\n"
+                "\t{\n"
+                "\t\tsize_t boss = served.stages.size() - 1;\n"
+                "\t\tfor (size_t i = 0; i < served.stages.size(); ++i)\n"
+                "\t\t\tif (served.stages[i].is_boss)\n"
+                "\t\t\t\tboss = i;\n"
+                "\t\tconst auto range = rareDrops.equal_range(static_cast<uint32_t>(served.id));\n"
+                "\t\tfor (auto it = range.first; it != range.second; ++it)\n"
+                "\t\t\tif (dropRoll(dropRng) < 0.03)\n"
+                "\t\t\t{\n"
+                "\t\t\t\tauto& encoded = hitItems[{ static_cast<uint32_t>(boss + 1), 0u }];\n"
+                "\t\t\t\tif (!encoded.empty())\n"
+                "\t\t\t\t\tencoded += ',';\n"
+                "\t\t\t\tencoded += std::format(\"100.00:{}:1\", it->second);\n"
+                "\t\t\t}\n"
+                "\t}\n\n"
+                "\tif (!MissionArchiver::populatePacket(served, resp.mission_num)\n")
+
+
 def drop_field(s):
     return once(s, 'doc "Encoded unit drop data for this monster."\n    }\n',
                 'doc "Encoded unit drop data for this monster."\n    }\n\n'
@@ -835,7 +862,7 @@ def parades(s):
 def apply(root):
     root = pathlib.Path(root)
     done = {}
-    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: hit_drops(farm_buff(pin(parades(mission(s)))))), (CACHE, lambda s: sp_prices(speed(folders(banners(s))))), (EVENT, area_refresh), (KEYS, keys),
+    for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: rare_drops(hit_drops(farm_buff(pin(parades(mission(s))))))), (CACHE, lambda s: sp_prices(speed(folders(banners(s))))), (EVENT, area_refresh), (KEYS, keys),
                        ("server/gimuserver/gme/handlers/ItemMix.cpp", craft_caps),
                        (USERINFO, pick_tiles), (GACHA, pick_tiles),
                        (FRIENDS, lambda s: helper_gear(friends(s))), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get),
