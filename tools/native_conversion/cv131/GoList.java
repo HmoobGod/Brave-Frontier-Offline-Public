@@ -177,7 +177,7 @@ public final class GoList {
         final String now=state;
         if(!told&&now!=null){
             told=true;
-            say("131041: How to get "+(check.open(-1)?now:"taps are not hooked"));
+            say("131042: How to get "+(check.open(-1)?now:"taps are not hooked"));
         }
         if(!artTold&&check.open(-2)){
             artTold=true;
@@ -227,6 +227,7 @@ public final class GoList {
         });
     }
 
+    private static AlertDialog open_; // one list at a time, never stacked
     /** One list at a time: green rows open their quest, red rows only say they are locked. */
     private static void show(final List<Row> open,final List<Row> locked,final boolean showLocked){
         Activity activity=host;
@@ -257,12 +258,13 @@ public final class GoList {
             }
         },(dialog,which)->{
             if(showLocked)say("Quest not unlocked yet");
-            else request.set(rows.get(which).mission);
+            else{request.set(rows.get(which).mission);dialog.dismiss();}
         });
         final List<Row> other=showLocked?open:locked;
         if(!other.isEmpty())box.setNeutralButton((showLocked?"Show unlocked (":"Show locked (")+other.size()+")",
             (dialog,which)->show(open,locked,!showLocked));
-        box.show();
+        if(open_!=null)open_.dismiss();
+        open_=box.show();
     }
     private static final Map<Integer,Bitmap> faces=new HashMap<>(); // main thread only
     /** The monster's unit picture from the game's own files; an empty space when there is none. */

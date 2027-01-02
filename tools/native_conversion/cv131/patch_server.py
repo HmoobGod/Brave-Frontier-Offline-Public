@@ -186,7 +186,8 @@ def strongest(s):
     """Computer-run helpers at their best; the first AI friend is a farming leader."""
     s = once(s, "#include <algorithm>\n",
              "#include <gimuserver/gme/common/ExtraSkills.hpp>\n"
-             "#include <gimuserver/gme/common/OmniPlus.hpp>\n#include <algorithm>\n")
+             "#include <gimuserver/gme/common/OmniPlus.hpp>\n"
+             "#include <gimuserver/gme/common/FeSkills.hpp>\n#include <tuple>\n#include <algorithm>\n")
     s = once(s, "out.unit_id = chainFormAtRarity(row.base_unit_id, peak.rarity);",
              "out.unit_id = chainFormAtRarity(row.base_unit_id, chainTopRarity(row.base_unit_id));")
     start = s.index("\t// A level near the player's, decided once")
@@ -241,7 +242,7 @@ def strongest(s):
 
 
 def unit_fields(s):
-    return once(s, "\tint32_t sbb_lvl = 1;\n};", "\tint32_t sbb_lvl = 1;\n\tint32_t omni = 0;\n\tint32_t imp[4] = { 0, 0, 0, 0 };\n};")
+    return once(s, "\tint32_t sbb_lvl = 1;\n};", "\tint32_t sbb_lvl = 1;\n\tint32_t omni = 0;\n\tint32_t imp[4] = { 0, 0, 0, 0 };\n\tstd::string fe;\n};")
 
 
 def helper_cards(s):
@@ -252,9 +253,109 @@ def helper_cards(s):
         pad = line[:len(line) - len(line.lstrip())]
         extra = "".join(f"\n{pad}ri.ext_{n} = unit.imp[{i}];" for i, n in enumerate(("hp", "atk", "def", "heal")))
         extra += f"\n{pad}ri.omni_level = unit.omni;"
+        extra += f"\n{pad}ri.fe_skill_info = unit.fe;"
         extra += f"\n{pad}ri.extra_passive_skill_id = gme::unitOwnExtraSkill(static_cast<uint32_t>(unit.unit_id));"
         s = s.replace(line, line + extra)
     return s
+
+
+def helper_gear(s):
+    """Helpers arrive with SP bought, Mark of Spire and a second strong sphere."""
+    s = once(s, "FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)\n{", r"""// CV131: up to 100 SP from the unit's own list.  No per-unit community builds are
+// available, so the usual order is used: all parameters, spark, ailment negation,
+// then the rest of the list in its own order.
+static std::string helperEnhancements(int32_t unitId)
+{
+	const auto& cache = theServer()->cache();
+	std::vector<std::pair<int, const UnitFeSkillMst*>> nodes;
+	for (const auto& node : cache.unitFeSkillMst())
+	{
+		if (node.unit_id != unitId)
+			continue;
+		std::string text = node.description;
+		std::transform(text.begin(), text.end(), text.begin(),
+			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		const auto has = [&text](const char* word) { return text.find(word) != std::string::npos; };
+		int rank = 3;
+		if (has("all parameters") || has("全パラメータ") || has("全ステータス")) rank = 0;
+		else if (has("spark") || has("スパーク")) rank = 1;
+		else if (has("ailment") || has("状態異常")) rank = 2;
+		nodes.emplace_back(rank, &node);
+	}
+	std::sort(nodes.begin(), nodes.end(), [](const auto& a, const auto& b) {
+		return std::tie(a.first, a.second->category_id, a.second->display_order)
+			< std::tie(b.first, b.second->category_id, b.second->display_order);
+	});
+	gme::FeSkillSet bought;
+	int32_t left = 100;
+	for (bool again = true; again;)
+	{
+		again = false;
+		for (const auto& [rank, node] : nodes)
+		{
+			const auto id = std::to_string(node->skill_id);
+			if (bought.has(id))
+				continue;
+			bool ready = true; // "1@skill" entries: that skill must already be owned
+			if (!node->term_skill.empty() && node->term_skill != "0")
+				for (const auto& term : gme::FeSkillSet::split(node->term_skill, '/'))
+				{
+					const auto fields = gme::FeSkillSet::split(term, '@');
+					if (fields.size() == 2 && fields[0] == "1" && !bought.has(fields[1]))
+						ready = false;
+				}
+			if (!ready)
+				continue;
+			for (const auto& skill : cache.feSkillMst())
+				if (skill.id == node->skill_id && skill.need_bp <= left)
+				{
+					left -= skill.need_bp;
+					bought.add(std::to_string(node->category_id), id);
+					again = true;
+					break;
+				}
+			if (again)
+				break;
+		}
+	}
+	return bought.str();
+}
+
+FriendUnit friendUnitFor(const FriendRow& row, const PlayerPeak& peak)
+{""")
+    # The farm friend's SP is the player's own choice.
+    s = once(s, "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n",
+             "\t\tout.imp[i] = (i < mst->param_max.size() ? mst->param_max[i] : 0) + bonus[i];\n"
+             "\tif (out.omni > 0 && row.friend_id != \"DCF00001\")\n\t\tout.fe = helperEnhancements(out.unit_id);\n")
+    # Mark of Spire plus a second sphere of another type, found by name.
+    start = s.index("FriendSpheres rollFriendSpheres(const std::string& seedKey, int32_t maxRarity)\n{")
+    end = s.index("\n\treturn out;\n}\n", start)
+    s = s[:end] + r"""
+	{ // CV131
+		const auto& items = theServer()->cache().itemMst();
+		const auto named = [&items](const char* name) {
+			for (const auto& item : items)
+				if (item.sphere_type > 0 && item.name == name)
+					return static_cast<int32_t>(item.id);
+			return 0;
+		};
+		const auto mark = named("Mark of Spire");
+		const char* const strong[] = { "Formless Chroma", "Ortus" };
+		auto other = named(strong[std::hash<std::string>{}(seedKey) % 2]);
+		if (other == 0) other = named("Formless Chroma");
+		if (other == 0) other = named("Ortus");
+		if (mark != 0 && other != 0)
+		{
+			out.first = mark;
+			out.second = other;
+		}
+		else
+			LOG_WARN << "Friends: helper spheres not in the item table " << mark << " / " << other;
+	}
+""" + s[end:]
+    return once(s, "co_return HelperLeader{ friendUnitFor(FriendRow{ helperId, {}, base }, peak).unit_id, {} };",
+                "const auto lent = friendUnitFor(FriendRow{ helperId, {}, base }, peak);\n"
+                "\tco_return HelperLeader{ lent.unit_id, lent.fe };")
 
 
 def farm_buff(s):
@@ -679,7 +780,7 @@ def apply(root):
     done = {}
     for name, edit in ((GACHA, gacha), (ARCHIVE, archive), (MISSION, lambda s: hit_drops(farm_buff(pin(parades(mission(s)))))), (CACHE, lambda s: speed(folders(banners(s)))), (EVENT, area_refresh), (KEYS, keys),
                        (USERINFO, pick_tiles), (GACHA, pick_tiles),
-                       (FRIENDS, friends), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get),
+                       (FRIENDS, lambda s: helper_gear(friends(s))), (FRIENDS_H, friends_header), (FRIEND_GET, friend_get),
                        ("server/packet-generator/assets/net/mission.kdl", drop_field)):
         done[name] = edit(done[name] if name in done else (root / name).read_text())
     for name, text in done.items():  # written only once every edit has matched
