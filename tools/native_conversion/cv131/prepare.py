@@ -20,6 +20,10 @@ shutil.copyfile(here / "cv131_energy.inc", out / "cv131_energy.inc")
 shutil.copyfile(here / "cv131_go.inc", out / "cv131_go.inc")
 shutil.copyfile(here / "cv131_repeat.inc", out / "cv131_repeat.inc")
 shutil.copyfile(here / "GoList.java", out / "GoList.java")
+shutil.copyfile(here / "GameButton.java", out / "GameButton.java")
+# After cv129's grey face, which would otherwise replace the game style.
+edit("AutoFusionBar.java", "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);",
+     "button.setBackground(face);button.setTextColor(0xffffffff);button.setIncludeFontPadding(false);GameButton.style(button);")
 edit("cv112_native.inc", '#include "cv130_stack.inc"', '#include "cv130_stack.inc"\n#include "cv131_energy.inc"\n#include "cv131_go.inc"')
 edit("route.c", "||!cv130_bind())return 13;", "||!cv130_bind()||!cv131_bind())return 13;")
 edit("build.sh", '"$here/cv130_stack.inc"', '"$here/cv130_stack.inc" "$here/cv131_energy.inc" "$here/cv131_go.inc" "$here/cv131_repeat.inc"')

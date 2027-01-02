@@ -141,6 +141,7 @@ public final class GoList {
         for(final int count:new int[]{10,50,100,300}){
             android.widget.Button button=new android.widget.Button(activity);
             button.setText(count+"x");
+            GameButton.style(button);
             button.setOnClickListener(view->request.set(-(1000+count)));
             row.addView(button);
         }
