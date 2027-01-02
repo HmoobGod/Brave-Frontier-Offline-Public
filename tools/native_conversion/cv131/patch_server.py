@@ -258,20 +258,22 @@ def helper_cards(s):
 
 
 def farm_buff(s):
-    """Clearing with the farming friend pays 3x EXP, Zel and Karma and 2x items."""
+    """Clearing with the farming friend pays +200% EXP, +70% Zel and Karma, +25% items."""
     s = once(s, "const auto rewardZel = req.battle_result.zel + (payClear ? missionRecord->zel : 0);",
              "const bool farmHelper = payClear && helperUserId == \"DCF00001\"; // CV131\n"
              "\t\t\tconst auto rewardZel = (req.battle_result.zel + (payClear ? missionRecord->zel : 0))\n"
-             "\t\t\t\t* (farmHelper ? 3 : 1);")
+             "\t\t\t\t* (farmHelper ? 170 : 100) / 100;")
     s = once(s, "const auto rewardKarma = req.battle_result.karma + (payClear ? missionRecord->karma : 0);",
              "const auto rewardKarma = (req.battle_result.karma + (payClear ? missionRecord->karma : 0))\n"
-             "\t\t\t\t* (farmHelper ? 3 : 1);")
+             "\t\t\t\t* (farmHelper ? 170 : 100) / 100;")
     s = once(s, "static_cast<uint64_t>(baseExp) * static_cast<uint64_t>(100 + expBoostPercent) / 100);",
              "static_cast<uint64_t>(baseExp) * static_cast<uint64_t>(100 + expBoostPercent) / 100\n"
              "\t\t\t\t\t* (farmHelper ? 3 : 1));")
+    s = "#include <random>\n" + s
     return once(s, "for (const auto& [itemId, qty] : parseItemDrops(req.battle_result.item_rewards))\n\t\t\t{\n",
                 "for (auto [itemId, qty] : parseItemDrops(req.battle_result.item_rewards))\n\t\t\t{\n"
-                "\t\t\t\tif (farmHelper) qty *= 2; // CV131\n")
+                "\t\t\t\tif (farmHelper) // CV131: +25%, the fraction paid by chance\n"
+                "\t\t\t\t\tqty += (qty * 25 + std::random_device{}() % 100) / 100;\n")
 
 
 def once(s, old, new):
