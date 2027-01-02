@@ -372,6 +372,95 @@ edit("cv127_auto.inc", "} else if (cv127_kind(*u) != want) continue;",
             if (picked >= cv127_burst_room(base)) break;
         } else if (cv127_kind(*u) != want) continue;""")
 
+# Unit stacks also on Manage Squad, the fusion base list and Evolve Unit (all pick one unit at a time).
+# Sell and fusion materials stay unstacked, so several copies can still be picked.
+S = "cv130_stack.inc"
+edit(S, "static void cv130_sort(void *self) {\n    cv130_orig_sort(self);\n    if (*(void **)self != cv130_box_vptr) return;",
+"""static void *cv130_party_vptr, *cv130_mix_vptr, *cv130_evo_vptr;
+static void (*cv130_orig_party_sort)(void *), (*cv130_orig_mix_sort)(void *);
+static void (*cv130_orig_sphere2)(void *, cv121_str, int, void *, float, float, float, float, int, _Bool, void **, void **);
+
+static int cv130_mine(void *self) {
+    void *vptr = *(void **)self;
+    return vptr == cv130_box_vptr || vptr == cv130_party_vptr || vptr == cv130_mix_vptr ||
+        vptr == cv130_evo_vptr;
+}
+
+static void cv130_trim(void *self) {""")
+edit(S, "    for (void **u = keep; u < end; u++) {\n        struct cv130_stack *next",
+     "    for (void **u = keep; u < end; u++) {\n        if (!*u) { *keep++ = *u; continue; }\n        struct cv130_stack *next")
+edit(S, "/* Thumbnails are shared between screens", """/* Also reached from the squad screen's own sort, which has not finished filtering yet. */
+static void cv130_sort(void *self) {
+    cv130_orig_sort(self);
+    if (*(void **)self == cv130_box_vptr || *(void **)self == cv130_evo_vptr) cv130_trim(self);
+}
+
+static void cv130_party_sort(void *self) {
+    cv130_orig_party_sort(self);
+    if (*(void **)self == cv130_party_vptr) cv130_trim(self);
+}
+
+static void cv130_mix_sort(void *self) {
+    cv130_orig_mix_sort(self);
+    if (*(void **)self == cv130_mix_vptr) cv130_trim(self);
+}
+
+/* Thumbnails are shared between screens""")
+edit(S, "if (*(void **)self != cv130_box_vptr || !buffer) return;", "if (!cv130_mine(self) || !buffer) return;")
+edit(S, "static int cv130_swap(uintptr_t offset", """/* 1 when this tile's empty sphere circle should be left out. */
+static int cv130_hide_circle(void *scene, void *unit) {
+    int duplicate = 0;
+    for (int i = 0; i < cv130_dupe_count && !duplicate; i++) duplicate = cv130_dupes[i] == unit;
+    if (!duplicate || !cv130_mine(scene)) return 0;
+    char unused[64];
+    size_t used = 0;
+    int equipped = cv130_put(unused, sizeof(unused), &used, cv130_str[0](unit));
+    equipped |= cv130_put(unused, sizeof(unused), &used, cv130_str[1](unit));
+    return !equipped;
+}
+
+/* The fusion base and evolve lists draw their sphere icons through a second form. */
+static void cv130_sphere2(void *scene, cv121_str name, int layer, void *unit, float x, float y,
+                          float w, float h, int z, _Bool flag, void **first, void **second) {
+    if (cv130_hide_circle(scene, unit)) {
+        if (first) *first = 0;
+        if (second) *second = 0;
+        return;
+    }
+    cv130_orig_sphere2(scene, name, layer, unit, x, y, w, h, z, flag, first, second);
+}
+
+static int cv130_swap(uintptr_t offset""")
+s0 = (here.parent / "cv130" / S).read_text()
+a = s0.index("    int duplicate = 0;", s0.index("static void cv130_sphere(void *scene"))
+b = s0.index("    cv130_orig_sphere(scene, name", a)
+edit(S, s0[a:b], """    if (cv130_hide_circle(scene, unit)) {
+        if (first) *first = 0;
+        if (second) *second = 0;
+        return;
+    }
+""")
+edit(S, "    logline(ready ? \"PASS CV130: unit stacking bound\"", """    /* The other screens are added only once the shared hooks are in. */
+    if (ready) {
+        *(void **)(&cv130_orig_party_sort) = sym(game_handle, "_ZN19PartyEditListScene212sortUnitListEv", game_base);
+        *(void **)(&cv130_orig_mix_sort) = sym(game_handle, "_ZN22UnitMixBaseSelectScene12sortUnitListEv", game_base);
+        *(void **)(&cv130_orig_sphere2) = sym(game_handle, "_ZN9GameUtils18setEquipSphereIconEP9GameSceneNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEiP12UserUnitInfoffffibPP10GameSpriteSD_", game_base);
+        if (cv112_at((void *)cv130_orig_party_sort, 0x1911a20) &&
+            cv130_swap(0x27abe78, (void *)cv130_orig_party_sort, (void *)cv130_party_sort))
+            cv130_party_vptr = (char *)game_base + 0x27aba70 + 0x10;
+        if (cv112_at((void *)cv130_orig_mix_sort, 0x1c043b8) &&
+            cv130_swap(0x27e4930, (void *)cv130_orig_mix_sort, (void *)cv130_mix_sort))
+            cv130_mix_vptr = (char *)game_base + 0x27e4528 + 0x10;
+        if (cv130_swap(0x27e3bd0, (void *)cv130_orig_sort, (void *)cv130_sort))
+            cv130_evo_vptr = (char *)game_base + 0x27e37c8 + 0x10;
+        if (!cv130_orig_sphere2 ||
+            !cv130_swap(0x286d208, (void *)cv130_orig_sphere2, (void *)cv130_sphere2))
+            logline("NOTE CV131: second sphere icon form not hooked");
+        if (!cv130_party_vptr || !cv130_mix_vptr || !cv130_evo_vptr)
+            logline("NOTE CV131: unit stacking missing on a squad, fusion or evolve list");
+    }
+    logline(ready ? \"PASS CV130: unit stacking bound\"""")
+
 for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "build.sh"):
     p = out / name
     s = p.read_text()
