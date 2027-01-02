@@ -229,25 +229,41 @@ static void *cv131_go_find(int mission) {
 
 /* App selector picker: shown while the home screen is running; a pick asks for event news at once. */
 static void (*cv131_home_orig)(void *);
-static void *(*cv131_home_news)(void);
+static int cv131_home_ready;
 static unsigned cv131_home_frame, cv131_home_seen;
+/* The game's own check rarely sends the event request offline, so send it the way it would. */
+static void (*cv131_home_news_new)(void *), (*cv131_home_send)(void *, void *);
+static int cv131_home_ask, cv131_home_runs;
 
 static void cv131_home_update(void *self) {
     cv131_home_seen = cv131_home_frame;
     cv131_home_orig(self);
+    /* Once after the home screen settles, then whenever the picker asks. */
+    if (cv131_home_runs < 120) {
+        if (++cv131_home_runs == 120) cv131_home_ask = 1;
+        return;
+    }
+    if (!cv131_home_ask) return;
+    void *request = malloc(0x20);
+    if (!request) return;
+    cv131_home_ask = 0;
+    cv131_home_news_new(request);
+    cv131_home_send(self, request);
+    logline("PASS CV131: selector picker asked");
 }
 
 static void cv131_home_bind(void) {
     *(void **)(&cv131_home_orig) = sym(game_handle, "_ZN10HomeScene211updateEventEv", game_base);
-    *(void **)(&cv131_home_news) = sym(game_handle, "_ZN15UpdateEventInfo6sharedEv", game_base);
+    *(void **)(&cv131_home_news_new) = sym(game_handle, "_ZN22UpdateEventInfoRequestC1Ev", game_base);
+    *(void **)(&cv131_home_send) = sym(game_handle, "_ZN9GameScene9accessPhpEP11RequestData", game_base);
     if ((char *)(uintptr_t)cv131_home_orig == (char *)game_base + 0x16f0a70 &&
-        (char *)(uintptr_t)cv131_home_news == (char *)game_base + 0x1285c30 &&
-        cv112_word(0x1285d24, 0xb9401a68u) && /* the last-asked time is at 0x18 */
+        (char *)(uintptr_t)cv131_home_news_new == (char *)game_base + 0x13af8d0 &&
+        (char *)(uintptr_t)cv131_home_send == (char *)game_base + 0x1607e48 &&
         cv130_swap(0x2783500, (void *)cv131_home_orig, (void *)cv131_home_update)) {
+        cv131_home_ready = 1;
         logline("PASS CV131: selector picker bound");
         return;
     }
-    cv131_home_news = 0;
     logline("NOTE CV131: selector picker inactive");
 }
 
@@ -255,9 +271,9 @@ JNIEXPORT jboolean JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goChec
     (void)e; (void)k;
     if (mission == -1) return (jboolean)cv131_go_ready; /* are the tap hooks in place */
     if (mission == -2) return (jboolean)cv131_art_missing; /* button picture not in the game files */
-    if (mission == -3) return cv131_home_news && cv131_home_seen && cv131_home_frame - cv131_home_seen < 10;
+    if (mission == -3) return cv131_home_ready && cv131_home_seen && cv131_home_frame - cv131_home_seen < 10;
     if (mission == -4) { /* ask for event news now */
-        if (cv131_home_news) *(int *)((char *)cv131_home_news() + 0x18) = 0;
+        cv131_home_ask = 1;
         return 1;
     }
     return cv131_go_ready && cv131_go_find(mission) ? 1 : 0;

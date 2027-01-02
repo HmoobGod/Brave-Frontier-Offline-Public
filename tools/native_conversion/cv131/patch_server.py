@@ -411,11 +411,38 @@ def app_pick(s):
 
 
 def pick_tiles(s):
-    """The game's picker screen cannot open, so its rail tiles go; the app has the picker."""
-    anchor = "resp.gacha_categories, resp.gacha_info, resp.unit_selector_gacha);\n"
-    return once(s, anchor, anchor +
-        "std::erase_if(resp.gacha_categories, [](const auto& tile)"
-        " { return tile.img == \"gacha_hero_selector_banner.png\"; });\n")
+    """The game's picker screen has no layout file and crashes, so no rail tile may lead to a
+    selector gate (the app has its own picker). Runs on the finished reply."""
+    start = s.index("co_await gme::addUnitPick(")
+    anchor = "const auto& ec2 = glz::write_json(resp, buffer);"
+    at = s.index(anchor, start)
+    s = s[:at] + NO_PICKER + s[at:]
+    return once(s, "#include <algorithm>\n", "#include <algorithm>\n#include <set>\n")
+
+
+NO_PICKER = r'''// CV131: drop selector gates from the rail, and tiles left with none.
+	{
+		std::set<std::string> blocked;
+		for (const auto& selector : resp.unit_selector_gacha)
+			blocked.insert(std::to_string(selector.gacha_id));
+		for (auto& tile : resp.gacha_categories)
+		{
+			std::string kept;
+			for (size_t from = 0; from <= tile.gacha_id_list.size();)
+			{
+				auto to = tile.gacha_id_list.find(',', from);
+				if (to == std::string::npos)
+					to = tile.gacha_id_list.size();
+				const auto id = tile.gacha_id_list.substr(from, to - from);
+				if (!id.empty() && !blocked.contains(id))
+					kept += (kept.empty() ? "" : ",") + id;
+				from = to + 1;
+			}
+			tile.gacha_id_list = kept;
+		}
+		std::erase_if(resp.gacha_categories, [](const auto& tile) { return tile.gacha_id_list.empty(); });
+	}
+	'''
 
 
 def keys(s):
