@@ -413,7 +413,7 @@ def hit_drops(s):
     s = once(s, "\tif (!MissionArchiver::populatePacket(*missionRecord, resp.mission_num)\n",
              r"""	// CV131: item drops on hits.  Which monsters carry which items is rolled here
 	// and sent as certain drops, so the amount does not grow with the hit count.
-	// Per clear this is 1.35 times what the chests paid; 2.15 times with the farm
+	// Per clear this is 2.7 times what the chests paid; 4.3 times with the farm
 	// friend or her as leader (with her +25% at quest end that makes twice as much).
 	bool farmDrops = req.start_info.reinforce_user_id == "DCF00001";
 	if (!farmDrops)
@@ -426,7 +426,7 @@ def hit_drops(s):
 			identity.userId, req.start_info.deck_num);
 		farmDrops = !leader.empty() && leadingNumber(leader[0]["unit_id"].as<std::string>()) == 830118;
 	}
-	const double dropFactor = farmDrops ? 2.15 : 1.35;
+	const double dropFactor = farmDrops ? 4.3 : 2.7;
 	std::mt19937 dropRng{ std::random_device{}() };
 	std::uniform_real_distribution<double> dropRoll(0.0, 1.0);
 	auto served = *missionRecord;
