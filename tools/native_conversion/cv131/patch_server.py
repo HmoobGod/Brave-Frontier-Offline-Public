@@ -607,8 +607,8 @@ def banners(s):
         "\t\t\t\t\ttile.gacha_id_list = std::to_string(id);\n"
         "\t\t\t\t\trail.push_back(tile);\n"
         "\t\t\t\t};\n"
-        '\t\t\t\tadd(99100, 1, "7 Star and Omni Summon", "cv131_folder_v4_star7.png");\n'
-        '\t\t\t\tadd(99101, 2, "4 to 6 Star Summon", "cv131_folder_v4_star4.png");\n'
+        '\t\t\t\tadd(99100, 1, "7 Star and Omni Summon", "cv131_folder_v5_star7.png");\n'
+        '\t\t\t\tadd(99101, 2, "4 to 6 Star Summon", "cv131_folder_v5_star4.png");\n'
         "\t\t\t}\n"
         "\t\t}\n"
         "\t\t{\n"
@@ -679,11 +679,11 @@ FOLDERS = r"""		{
 				m_areaMst.push_back(tile);
 				LOG_INFO << "CV131: Vortex folder " << name << " holds " << children.size() << " areas";
 			};
-			folder(131001, "Farming", "cv131_folder_v4_farming.png", 99999,
+			folder(131001, "Farming", "cv131_folder_v5_farming.png", 99999,
 				{ kParadeGardenAreaId, 100001, areaOfMission(100000), areaOfMission(100310) });
-			folder(131002, "Power-Up Paradise", "cv131_folder_v4_paradise.png", 9800,
+			folder(131002, "Power-Up Paradise", "cv131_folder_v5_paradise.png", 9800,
 				{ 101420, 102610, 102650, 102710 });
-			folder(131003, "Collaborations", "cv131_folder_v4_collab.png", 9700,
+			folder(131003, "Collaborations", "cv131_folder_v5_collab.png", 9700,
 				{ 104000, 103900, 103400, 105900 });
 		}
 """

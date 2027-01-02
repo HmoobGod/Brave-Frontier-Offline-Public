@@ -111,7 +111,7 @@ edit("route.c", 'if(__atomic_load_n(&published,__ATOMIC_ACQUIRE)!=1)stop("STOP r
 # Vortex folder pictures: the server names three banners no archive holds, drawn here with their names.
 edit("StandIns.java", '{"world_heroes","World Heroes"}};', '{"world_heroes","World Heroes"},\n        {"farming","Farming"},{"paradise","Power-Up Paradise"},{"collab","Collaborations"},\n        {"star7","7 Star & Omni"},{"star4","4-6 Star"}};')
 edit("StandIns.java", 'int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;',
-     'if(file.startsWith("cv131_folder_v4_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
+     'if(file.startsWith("cv131_folder_v5_")&&file.endsWith(".png")){\n            String folder=file.substring(16,file.length()-4);\n            for(int i=10;i<NAMES.length;i++)if(NAMES[i][0].equals(folder))return FIXED+2*i;\n        }\n        int kind=file.startsWith("gacha_bg_")?1:file.startsWith("tile_")?0:-1;')
 edit("StandIns.java", "COUNT=FIXED+2*10,", "COUNT=FIXED+2*15,")
 edit("StandIns.java", "600,background?632:band?150:440,art", "i>=10?640:600,background?632:band?150:i>=10?200:440,art")
 
@@ -121,13 +121,14 @@ edit("ContentCatalog.java", 'byte[] picture=picture("unit_ills_full_"+unit+".png
 # Folder banners: a gold border like the game's own around scenery from the game's packaged pictures
 # (640 wide with clear margins). Farming and Paradise show their monsters facing each other on a sunburst.
 edit("StandIns.java", '{"world_heroes","760006","750317","740247"}};',
-     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png"},{"star4","sp_quest_banner_worldcollabo.png"}};')
+     '{"world_heroes","760006","750317","740247"},\n        {"farming","sp_quest_banner_worldcollabo.png","60133","50132","60142"},\n        {"paradise","sp_quest_banner_worldcollabo.png","10313","10344","50612"},\n        {"collab","sp_quest_banner_worldcollabo.png"},\n        {"star7","sp_quest_banner_worldcollabo.png","10017","20017","50017"},\n        {"star4","sp_quest_banner_worldcollabo.png","30015","40015","60015"}};')
 edit("NameTile.java", "    static byte[] png(String label,int width,int height,byte[][] art)throws java.io.IOException{\n",
      r"""    private static byte[] folder(String label,byte[][] art)throws java.io.IOException{
         Bitmap bitmap=Bitmap.createBitmap(640,224,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(bitmap);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         android.graphics.RectF box=new android.graphics.RectF(30,37,610,193);
+        if(label.startsWith("7")||label.startsWith("4"))canvas.translate(-20,0); // the summon rail sits right of centre
         Bitmap frame=null;java.util.List<Bitmap> units=new java.util.ArrayList<>();
         for(int i=0;art!=null&&i<art.length;i++){
             Bitmap picture=android.graphics.BitmapFactory.decodeByteArray(art[i],0,art[i].length);
@@ -142,13 +143,14 @@ edit("NameTile.java", "    static byte[] png(String label,int width,int height,b
             canvas.drawBitmap(frame,half,new android.graphics.RectF(0,0,640,115),paint);
             canvas.restore();frame.recycle();
         }
-        boolean gold=label.startsWith("Farm"),burst=gold||label.startsWith("Power");
+        boolean gold=label.startsWith("Farm"),omni=label.startsWith("7"),lower=label.startsWith("4");
+        boolean burst=gold||omni||lower||label.startsWith("Power");
         canvas.save();
         android.graphics.Path clip=new android.graphics.Path();
         clip.addRoundRect(box,10,10,android.graphics.Path.Direction.CW);
         canvas.clipPath(clip);
         if(burst){
-            paint.setColor(gold?Color.rgb(196,110,10):Color.rgb(62,24,150));canvas.drawRect(box,paint);
+            paint.setColor(gold?Color.rgb(196,110,10):omni?Color.rgb(150,24,40):lower?Color.rgb(14,84,146):Color.rgb(62,24,150));canvas.drawRect(box,paint);
             // Soft glow in the middle, then rays and sparkles.
             for(int i=12;i>0;i--){
                 paint.setColor(gold?Color.argb(34,255,246,170):Color.argb(34,170,250,255));
@@ -274,7 +276,7 @@ for name in ("AndroidManifest.xml", "MainActivity.java", "WorkerEntry.java", "bu
     p = out / name
     s = p.read_text()
     assert "CV130" in s, name
-    p.write_text(s.replace("CV130", "CV131").replace("130001", "131042"))
+    p.write_text(s.replace("CV130", "CV131").replace("130001", "131043"))
 # Unit pictures for the How to get list, from the local game files.
 edit("ContentCatalog.java", "    private int standInBase()", "    byte[] named(String file){return picture(file);}\n    private int standInBase()")
 edit("OfflineResourcePolicy.java", " static int contentCount(){", " static byte[] picture(String file){ContentCatalog c=content;return c==null?null:c.named(file);}\n static int contentCount(){")

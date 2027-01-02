@@ -152,6 +152,22 @@ static int cv131_rp_tick(int request) {
     return 0;
 }
 
+/* "Stop Repeat" sits 16 points left of the game's spot, flush with the speed button under it. */
+static void *(*cv131_rp_orig_button)(int, float, float, int, void *, void *, void *, void *);
+
+static void *cv131_rp_button(int kind, float x, float y, int tag, void *a, void *b, void *c, void *d) {
+    if (kind == 3 && tag == 0x40b) x -= 16.0f;
+    return cv131_rp_orig_button(kind, x, y, tag, a, b, c, d);
+}
+
+static void cv131_rp_align(void) {
+    *(void **)(&cv131_rp_orig_button) = sym(game_handle,
+        "_ZN12SpriteButton19initForChangeSpriteEiffiPN7cocos2d11CCTexture2DES2_S2_S2_", game_base);
+    _Bool ready = cv112_at((void *)cv131_rp_orig_button, 0xfa8334) &&
+        cv130_swap(0x2838e18, (void *)cv131_rp_orig_button, (void *)cv131_rp_button);
+    logline(ready ? "PASS CV131: Stop Repeat aligned" : "NOTE CV131: Stop Repeat left in place");
+}
+
 static void cv131_rp_bind(void) {
 #define CV131_RP(var, name, offset) \
     do { *(void **)(&var) = sym(game_handle, name, game_base); \

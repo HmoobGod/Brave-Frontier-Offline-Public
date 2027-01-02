@@ -428,6 +428,7 @@ static void cv131_go_bind(void) {
     cv131_ld_bind();
     cv131_sp_bind();
     cv131_rp_bind();
+    cv131_rp_align();
     cv131_lb_bind();
     cv131_in_bind();
 #define CV131_GO(var, name, offset) \
