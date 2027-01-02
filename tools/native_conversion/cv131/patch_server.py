@@ -110,8 +110,16 @@ def gacha(s):
 STAR_POOLS = r'''	// CV131: two summon gates of our own: 99100 is 7 star and Omni only, 99101 is 4 to 6 star only.
 	{
 		std::vector<GachaPull> mid, top;
+		// Normal units only (kind 0, as auto-sell reads it): no frogs, crystals or other fodder,
+		// and only species the client's own unit table knows.
+		std::set<int32_t> normal;
+		for (const auto& row : theServer()->cache().unitMst())
+			if (row.kind == 0)
+				normal.insert(row.id);
 		for (const auto& [id, unit] : UnitArchiver::instance().all())
 		{
+			if (!normal.contains(static_cast<int32_t>(id)))
+				continue;
 			GachaPull pull{};
 			pull.unit_id = id;
 			pull.weight = 1;
