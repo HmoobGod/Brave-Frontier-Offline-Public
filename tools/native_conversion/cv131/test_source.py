@@ -52,7 +52,7 @@ assert "/.DS_Store" in read("adapter/sg/gumi/util/Cv47LocalDownloadManager.java"
 assert "evictCached(a." not in read("RuntimeSupport.java")
 assert "overlapping unpublished" not in read("route.c")
 assert "cv131_folder_v4_" in read("StandIns.java") and "return folder(label,art)" in read("NameTile.java")
-assert "cv131_folder_" in read("StandIns.java") and "COUNT=FIXED+2*13" in read("StandIns.java")
+assert "cv131_folder_" in read("StandIns.java") and "COUNT=FIXED+2*15" in read("StandIns.java")
 print("PASS CV131 generated-source checks")
 
 renderer = (root / "adapter/org/bravefrontier/cv29adapter/ObservedRenderer.java").read_text()
