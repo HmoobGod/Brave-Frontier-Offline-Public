@@ -13,6 +13,8 @@ static void (*cv131_rp_orig_check)(void *);
 static void *cv131_rp_screen;
 static int cv131_rp_ready, cv131_rp_known, cv131_rp_on, cv131_rp_saved_count = 1;
 static int cv131_rp_save_due, cv131_rp_shown, cv131_rp_awake;
+static int (*cv131_rp_dungeon_type)(void *);
+static void *(*cv131_rp_clears)(void);
 
 /* Keep the helper: repeat runs would otherwise draw a new one each time. */
 typedef struct { unsigned char b[24]; } cv131_text; /* libc++ std::string */
@@ -24,6 +26,8 @@ static int (*cv131_rp_deck)(void *), (*cv131_rp_helper_count)(void *);
 static int (*cv131_rp_helper_deck)(void *), (*cv131_rp_helper_points)(void *);
 static _Bool (*cv131_rp_vary)(void *), (*cv131_rp_episode3)(void *);
 static void (*cv131_rp_orig_helper)(void *);
+static cv131_text (*cv131_rp_mission_id)(void *);
+static void *(*cv131_rp_cleared)(void *, cv131_text);
 
 static const unsigned char *cv131_rp_chars(const cv131_text *s, size_t *size) {
     const unsigned char *data = s->b + 1;
@@ -90,10 +94,27 @@ static void cv131_rp_hidden(void *self) {
     cv131_rp_orig_hidden(self);
 }
 
-/* Quest start screen. A running series keeps the flag on, so it is left alone. */
+/* The game's own rule for showing the repeat button: a normal dungeon and a cleared quest. */
+static int cv131_rp_allowed(void *self) {
+    void *dungeon = *(void **)((char *)self + 0x340), *mission = *(void **)((char *)self + 0x348);
+    if (!dungeon || !mission || cv131_rp_dungeon_type(dungeon)) return 0;
+    cv131_text id = cv131_rp_mission_id(mission);
+    size_t size;
+    const unsigned char *text = cv131_rp_chars(&id, &size);
+    if (size >= 23) { cv131_rp_drop(&id); return 0; }
+    cv131_text copy = {{0}}; /* short string: nothing to free after the by-value call */
+    copy.b[0] = (unsigned char)(size << 1);
+    memcpy(copy.b + 1, text, size);
+    cv131_rp_drop(&id);
+    return cv131_rp_cleared(cv131_rp_clears(), copy) != 0;
+}
+
+/* Quest start screen. A running series is always on a cleared quest, so it is left alone. */
 static void cv131_rp_check(void *self) {
     void *config = cv131_rp_config();
-    if (cv131_rp_known && cv131_rp_on && !cv131_rp_repeating(config)) {
+    if (!cv131_rp_allowed(self)) {
+        if (cv131_rp_repeating(config)) cv131_rp_set_flag(config, 0); /* saved choice is kept */
+    } else if (cv131_rp_known && cv131_rp_on && !cv131_rp_repeating(config)) {
         cv131_rp_set_count(config, cv131_rp_saved_count);
         cv131_rp_set_flag(config, 1);
     }
@@ -168,6 +189,10 @@ static void cv131_rp_bind(void) {
     CV131_RP(cv131_rp_vary, "_ZN23MissionRepeatConfigInfo19getReinforcementFlgEv", 0x12684d8);
     CV131_RP(cv131_rp_set_vary, "_ZN23MissionRepeatConfigInfo19setReinforcementFlgEb", 0x12684cc);
     CV131_RP(cv131_rp_orig_helper, "_ZN29MissionResultRepeatCheckScene15resetFriendUnitEv", 0x18c8a80);
+    CV131_RP(cv131_rp_dungeon_type, "_ZN10DungeonMst14getDungeonTypeEv", 0x131da2c);
+    CV131_RP(cv131_rp_mission_id, "_ZN10MissionMst12getMissionIDEv", 0x1331004);
+    CV131_RP(cv131_rp_clears, "_ZN24UserClearMissionInfoList6sharedEv", 0x128adec);
+    CV131_RP(cv131_rp_cleared, "_ZN24UserClearMissionInfoList9getObjectENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", 0x128b2ec);
     *(void **)(&cv131_rp_delete) = dlsym(game_handle, "_ZdlPv");
     if (!cv131_rp_delete) goto off;
 #undef USER
@@ -195,4 +220,39 @@ static void cv131_rp_bind(void) {
     return;
 off:
     logline("NOTE CV131: Quest Repeat extras inactive; original screens retained");
+}
+
+/* Unit lists: some skills have no short name in the game's text, which drew the raw key
+ * (MST_EXTRAPASSIVESKILL_3_NAME) over the unit. Draw nothing for those. */
+static cv131_text (*cv131_lb_orig)(void *);
+static void (*cv131_lb_delete)(void *);
+
+static cv131_text cv131_lb_short_name(void *skill) {
+    cv131_text name = cv131_lb_orig(skill), none = {{0}};
+    const unsigned char *data = name.b + 1;
+    size_t size = name.b[0] >> 1;
+    if (name.b[0] & 1) {
+        memcpy(&size, name.b + 8, sizeof(size));
+        memcpy(&data, name.b + 16, sizeof(data));
+    }
+    if (size < 4 || memcmp(data, "MST_", 4)) return name;
+    if (name.b[0] & 1) cv131_lb_delete((void *)data);
+    return none;
+}
+
+static void cv131_lb_bind(void) {
+    *(void **)(&cv131_lb_orig) = sym(game_handle, "_ZN20ExtraPassiveSkillMst13getSkillNameSEv", game_base);
+    *(void **)(&cv131_lb_delete) = dlsym(game_handle, "_ZdlPv");
+    void **slot = (void **)((char *)game_base + 0x28598b8); /* GOT: getSkillNameS */
+    if ((char *)(uintptr_t)cv131_lb_orig != (char *)game_base + 0x132079c || !cv131_lb_delete ||
+        *slot != (void *)cv131_lb_orig) goto off;
+    uintptr_t size = (uintptr_t)sysconf(_SC_PAGESIZE);
+    void *page = (void *)((uintptr_t)slot & ~(size - 1));
+    if (mprotect(page, size, PROT_READ | PROT_WRITE)) goto off;
+    *slot = (void *)cv131_lb_short_name;
+    if (mprotect(page, size, PROT_READ)) logline("NOTE CV131: vtable page left writable");
+    logline("PASS CV131: unnamed skill labels hidden");
+    return;
+off:
+    logline("NOTE CV131: skill label fix inactive");
 }

@@ -327,6 +327,7 @@ JNIEXPORT jint JNICALL Java_org_bravefrontier_cv29adapter_NativeRoute_goTick(JNI
 
 static void cv131_go_bind(void) {
     cv131_rp_bind();
+    cv131_lb_bind();
 #define CV131_GO(var, name, offset) \
     do { *(void **)(&var) = sym(game_handle, name, game_base); \
          if ((char *)(uintptr_t)var != (char *)game_base + (offset)) goto off; } while (0)
